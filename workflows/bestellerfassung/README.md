@@ -3,7 +3,8 @@
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
 **Status:** aktiv als Demo · ein Workflow, 12 Nodes · **getestet mit n8n 2.34.4** am 01.12.2026 (je ein Lauf mit Text-PDF und
-mit Scan, von außen über das Formular, auf der exportierten Fassung) · **das Formular liegt hinter Basic Auth** mit eigenen
+mit Scan, von außen über das Formular, auf der Fassung vor dem Export, die sich nur in der Schreibweise zweier Zeichen im Code
+unterscheidet) · **das Formular liegt hinter Basic Auth** mit eigenen
 Zugangsdaten nur für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden:
 Lieferant „Lieferant Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
@@ -126,7 +127,8 @@ Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Daue
 
 ## Gemessen, nicht angenommen
 
-- **Läufe von außen über das Formular** am 01.12.2026, auf der exportierten Fassung, je mit `artikelliste.csv`:
+- **Läufe von außen über das Formular** am 01.12.2026, je mit `artikelliste.csv` (Fassung direkt vor dem Export; der Export
+  schreibt nur U+FFFE und U+FFFF im Code als Escape, die Ausgabe ist byte-gleich):
   Text-PDF 1 731 Token Eingabe und 783 Ausgabe, Scan 5 992 und 639 Token; die Datei stand nach 8 bzw. 11 s bereit. Zu
   2 $ / 10 $ je Million Token (Sonnet 5.5) sind das rund 1,1 Cent und 1,8 Cent (US-Dollar) je Bestellung.
 - **Claude formuliert den Grund jedes Mal anders, auch bei gleicher Anfrage.** Zwei Läufe mit byte-gleicher Anfrage ergaben

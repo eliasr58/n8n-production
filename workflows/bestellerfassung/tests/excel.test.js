@@ -108,9 +108,10 @@ test('Druck: A4 quer, eine Seite breit, Seitenzahl in der Fusszeile', () => {
   assert.match(x.blatt, /<oddFooter>&amp;RSeite &amp;P von &amp;N<\/oddFooter>/);
 });
 
-test('Sonderzeichen werden maskiert, Steuerzeichen entfernt', () => {
-  const x = datei([pos({ bezeichnung: 'Rohr <3/4"> & Muffe\u0007' })]);
+test('Sonderzeichen werden maskiert, Steuerzeichen und die Nichtzeichen U+FFFE und U+FFFF entfernt', () => {
+  const x = datei([pos({ bezeichnung: 'Rohr <3/4"> & Muffe\u0007', grund: 'A\uFFFEB\uFFFFC' })]);
   assert.equal(x.zellen.C6.wert, 'Rohr <3/4"> & Muffe');
+  assert.equal(x.zellen.H6.wert, 'ABC');
   assert.match(x.dateien['xl/sharedStrings.xml'], /Rohr &lt;3\/4&quot;&gt; &amp; Muffe</);
 });
 
