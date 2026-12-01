@@ -31,6 +31,10 @@ jobs:
         working-directory: workflows/bewertungsantworten
         run: node --test
 
+      - name: Kerntests Bestellerfassung
+        working-directory: workflows/bestellerfassung
+        run: node --test
+
       - name: Tests des Bereinigers
         run: python3 -m unittest discover -s tools/tests
 

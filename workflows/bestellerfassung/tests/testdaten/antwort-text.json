@@ -1,0 +1,10 @@
+{
+ "model": "claude-sonnet-5-5",
+ "stop_reason": "end_turn",
+ "content": [
+  {
+   "type": "text",
+   "text": "{\"kunde\":\"Kunde Beispiel 01\",\"bestelldatum\":\"01.12.2026\",\"wunschliefertermin\":\"14.12.2026\",\"positionen\":[{\"artikelnummer\":\"VP-1001\",\"bezeichnung\":\"Faltkarton 1-wellig; 300 x 200 x 150 mm\",\"menge\":500,\"einheit\":\"Stk\",\"einzelpreis\":0.48,\"sicher\":true,\"grund\":\"Artikelnummer, Bezeichnung, Menge und Einheit eindeutig angegeben.\"},{\"artikelnummer\":\"VP-1004\",\"bezeichnung\":\"Faltkarton 2-wellig, 400 x 300 x 300 mm\",\"menge\":200,\"einheit\":\"Stück\",\"einzelpreis\":1.12,\"sicher\":true,\"grund\":\"Alle Angaben eindeutig im Beleg.\"},{\"artikelnummer\":\"VP-2010\",\"bezeichnung\":\"Packband PP braun, 50 mm x 66 m\",\"menge\":36,\"einheit\":\"Rolle\",\"einzelpreis\":1.35,\"sicher\":true,\"grund\":\"Alle Angaben eindeutig im Beleg.\"},{\"artikelnummer\":\"VP-2101\",\"bezeichnung\":\"Stretchfolie 500 mm, 23 my, 6 Rollen\",\"menge\":6,\"einheit\":\"Rolle\",\"einzelpreis\":9.15,\"sicher\":false,\"grund\":\"Bezeichnung nennt 6 Rollen, Einheit ist Rolle; unklar, ob 6 Rollen oder 6 Umkartons bestellt sind.\"},{\"artikelnummer\":\"VP-3050\",\"bezeichnung\":\"Luftpolsterfolie 1000 mm x 100 m\",\"menge\":4,\"einheit\":\"Rolle\",\"einzelpreis\":24.9,\"sicher\":true,\"grund\":\"Alle Angaben eindeutig im Beleg.\"},{\"artikelnummer\":\"VP-3001\",\"bezeichnung\":\"Versandtasche DIN A4, selbstklebend, 100 Stück\",\"menge\":null,\"einheit\":\"Pck\",\"einzelpreis\":6.8,\"sicher\":false,\"grund\":\"Die Menge fehlt; die 100 gehört zur Bezeichnung und ist keine bestellte Anzahl.\"}]}"
+  }
+ ]
+}

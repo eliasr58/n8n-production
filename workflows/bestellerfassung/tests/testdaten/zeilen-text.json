@@ -1,0 +1,11 @@
+[
+ ["Kunde", "Kunde Beispiel 01", "Bestelldatum", "01.12.2026", "Wunschliefertermin", "14.12.2026", null, null],
+ [null, null, null, null, null, null, null, null],
+ ["Pos", "Artikelnummer", "Bezeichnung", "Menge", "Einheit", "Preis", "Status", "Grund"],
+ [1, "VP-1001", "Faltkarton 1-wellig; 300 x 200 x 150 mm", 500, "Stk", 0.48, "OK", "Artikelnummer, Bezeichnung, Menge und Einheit eindeutig angegeben."],
+ [2, "VP-1004", "Faltkarton 2-wellig, 400 x 300 x 300 mm", 200, "Stück", 1.12, "OK", "Alle Angaben eindeutig im Beleg."],
+ [3, "VP-2010", "Packband PP braun, 50 mm x 66 m", 36, "Rolle", 1.35, "OK", "Alle Angaben eindeutig im Beleg."],
+ [4, "VP-2101", "Stretchfolie 500 mm, 23 my, 6 Rollen", 6, "Rolle", 9.15, "PRÜFEN", "Bezeichnung nennt 6 Rollen, Einheit ist Rolle; unklar, ob 6 Rollen oder 6 Umkartons bestellt sind.; Einheit Rolle passt nicht zur Artikelliste (Karton)"],
+ [5, "VP-3050", "Luftpolsterfolie 1000 mm x 100 m", 4, "Rolle", 24.9, "PRÜFEN", "Artikelnummer nicht in der Artikelliste"],
+ [6, "VP-3001", "Versandtasche DIN A4, selbstklebend, 100 Stück", null, "Pck", 6.8, "PRÜFEN", "Die Menge fehlt; die 100 gehört zur Bezeichnung und ist keine bestellte Anzahl.; fehlt Menge"]
+]

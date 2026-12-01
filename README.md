@@ -13,6 +13,7 @@ KI-Workflows für Büroarbeit, gebaut mit n8n und Claude, und der Server, auf de
 | [Mahnlauf](workflows/mahnlauf/) | Gleicht offene Rechnungen mit dem Kontoauszug ab und mahnt stufenweise, erst nach Freigabe | 225 |
 | [Bewertungsantworten](workflows/bewertungsantworten/) | Claude entwirft Antworten auf Online-Bewertungen, Code prüft, veröffentlicht wird nur Freigegebenes | 170 |
 | [Wartungserinnerung](workflows/wartungserinnerung/) | Schreibt Kunden vor der fälligen Wartung an, Claude ordnet die Antworten ein | 160 |
+| [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, gleicht sie mit der Artikelliste ab und liefert eine Excel-Datei | 94 |
 | [Kontaktformular](workflows/kontaktformular/) | Nimmt Anfragen von roehrner.eu an, prüft, speichert, benachrichtigt, läuft produktiv | – |
 | [Eingangsrechnungen](workflows/eingangsrechnungen/) | Liest PDF-Rechnungen aus dem Postfach aus und legt sie geordnet ab | – |
 | [Posteingang](workflows/posteingang/) | Ordnet das Geschäftspostfach nach Regeln und, wo keine greift, per Claude | – |

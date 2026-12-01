@@ -1,0 +1,10 @@
+[
+ ["Kunde", "Kunde Beispiel 02", "Bestelldatum", "02.12.2026", "Wunschliefertermin", "KW 51/2026", null, null],
+ [null, null, null, null, null, null, null, null],
+ ["Pos", "Artikelnummer", "Bezeichnung", "Menge", "Einheit", "Preis", "Status", "Grund"],
+ [1, "VP-1001", "Faltkarton 1-wellig; 300 x 200 x 150 mm", 300, "Stk", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
+ [2, "VP-4002", "Papierpolster Füllmaterial, 15 kg", 10, "Sack", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
+ [3, "VP-5001", "Versandetiketten 100 x 150 mm, 500 Stück", 12, "Rolle", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
+ [4, "VP-2010", "Packband PP braun, 50 mm x 66 m", 48, "Rolle", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
+ [5, "VP-1004", "Faltkarton 2-wellig, 400 x 300 x 300 mm", 100, "St.", null, "OK", "Alle Angaben eindeutig lesbar, Einheit St. wie im Beleg, Preis nicht angegeben."]
+]
