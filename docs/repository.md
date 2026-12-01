@@ -8,6 +8,9 @@ workflows/wartungserinnerung/
                     ebenso kern/ und tests/ — 160 Tests mit `node --test`, ohne npm; vorlage/ mit der Tabellenvorlage
 workflows/bewertungsantworten/
                     ebenso kern/ und tests/ — 170 Tests mit `node --test`, ohne npm; vorlage/ mit der Tabellenvorlage
+workflows/bestellerfassung/
+                    ebenso kern/ und tests/ — 94 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
+                    und der echten Excel-Ausgabe
 betrieb/infra/      Caddyfile, docker-compose.yml, .env.example, Dockerfile für Caddy mit Rate-Limit
 betrieb/ops/        Backup, Löschfrist, Alarmweg, Systemprüfung und Workflow-Versionierung: Skripte und systemd-Units
                     smoke-test.sh — Nachweis der Drossel gegen gefälschte Absender-IPs
