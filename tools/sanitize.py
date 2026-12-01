@@ -219,6 +219,15 @@ SUBS.insert(1, (GOOGLE_ID_PFAD, "<GOOGLE_ID>"))
 # Bekannte Konstanten, die wie ein Zufallswert aussehen: die Alphabete von base64 und base64url (Mahnlauf, mime.js).
 BEKANNTE_KONSTANTEN = {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
                        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"}
+# Dazu die festen Beziehungspfade von Office Open XML (Bestellerfassung, excel.js; oeffentliche Namensraeume und
+# Beziehungstypen aus http://schemas.openxmlformats.org/, so wie das Suchmuster sie hinter dem Punkt bzw. Schraegstrich
+# herausschneidet). Nur diese Zeichenketten im Wortlaut, keine Muster.
+BEKANNTE_KONSTANTEN |= {"org/officeDocument/2006/relationships",
+                        "officeDocument/2006/relationships",
+                        "officeDocument/2006/relationships/officeDocument",
+                        "officeDocument/2006/relationships/worksheet",
+                        "officeDocument/2006/relationships/styles",
+                        "officeDocument/2006/relationships/sharedStrings"}
 
 DROP_TOP = {"shared", "versionId", "activeVersionId", "versionCounter",
             "triggerCount", "sourceWorkflowId", "activeVersion", "staticData",
