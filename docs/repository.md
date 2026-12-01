@@ -11,6 +11,9 @@ workflows/bewertungsantworten/
 workflows/bestellerfassung/
                     ebenso kern/ und tests/ — 94 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
                     und der echten Excel-Ausgabe
+workflows/belegabgleich/
+                    ebenso kern/ und tests/ — 74 Tests; drei Module aus der Bestellerfassung wiederverwendet
+                    (kern/WIEDERVERWENDET); beispiele/ mit ABs, Ausgaben und Messtabelle; der Generator in tests/testdaten/
 betrieb/infra/      Caddyfile, docker-compose.yml, .env.example, Dockerfile für Caddy mit Rate-Limit
 betrieb/ops/        Backup, Löschfrist, Alarmweg, Systemprüfung und Workflow-Versionierung: Skripte und systemd-Units
                     smoke-test.sh — Nachweis der Drossel gegen gefälschte Absender-IPs

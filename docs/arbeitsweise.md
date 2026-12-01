@@ -29,10 +29,10 @@ Ein Modell beschleunigt das Bauen, aber es ersetzt die Abnahme nicht.
 
 ## Was hier nicht steht
 
-- **Sieben Workflows, einer davon produktiv.** Zwei sind abgeschaltet; beide stehen als Arbeitsproben hier, weil ihre Bauweise
+- **Acht Workflows, einer davon produktiv.** Zwei sind abgeschaltet; beide stehen als Arbeitsproben hier, weil ihre Bauweise
   unabhängig davon trägt, ob sie gerade laufen. Drei sind fertig getestete Portfolio-Projekte, Mahnlauf, Wartungserinnerung
-  und Bewertungsantworten; keines läuft bei einem Betrieb. Die Bestellerfassung läuft als Demo hinter einem Passwort. Das ist
-  kein Betrieb mit Dutzenden Workflows.
+  und Bewertungsantworten; keines läuft bei einem Betrieb. Die Bestellerfassung läuft als Demo hinter einem Passwort, der
+  Belegabgleich ist eine gemessene Demo, nicht aktiv. Das ist kein Betrieb mit Dutzenden Workflows.
 - **Die Betriebsdateien sind der Stand des letzten Abgleichs** (24.11.2026, über
   [`server-artefakte-holen.sh`](../betrieb/tools/server-artefakte-holen.sh)). Was am Server läuft, entscheidet der Server, nicht
   dieses Repository.
