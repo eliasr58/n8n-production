@@ -1,5 +1,9 @@
 # Mahnlauf
 
+[![Mahnlauf in drei Schritten: offene Rechnungen, Erinnerung aus fester Textvorlage, Bericht an den Betrieb. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
+
+**Aufbau in n8n:**
+
 [![Hauptlauf des Mahnlaufs im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
 **Status:** nicht aktiv · fünf Workflows, 129 Nodes · **getestet mit n8n 2.34.4** am 24. und 25.09.2026 (Testkatalog

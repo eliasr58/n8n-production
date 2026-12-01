@@ -1,5 +1,9 @@
 # Wartungserinnerung
 
+[![Wartungserinnerung in drei Schritten: Anlagen der Kunden, Angebot aus fester Textvorlage, Einordnung der Antworten. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
+
+**Aufbau in n8n:**
+
 [![Hauptlauf der Wartungserinnerung im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
 **Status:** nicht aktiv · vier Workflows, 93 Nodes · **getestet mit n8n 2.34.4** am 26. und 27.09.2026 (Modus `trocken`,

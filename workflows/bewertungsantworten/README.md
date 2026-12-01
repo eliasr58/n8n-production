@@ -1,5 +1,9 @@
 # Bewertungsantworten
 
+[![Bewertungsantworten in drei Schritten: neue Bewertungen, Vorschlag der KI, Prüfung im Code. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
+
+**Aufbau in n8n:**
+
 [![Hauptlauf der Bewertungsantworten im n8n-Editor als eine lange Kette, hier in der Mitte umbrochen.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
 **Status:** nicht aktiv · fünf Workflows, 69 Nodes (dazu 21 im eingebetteten Unterlauf) · **getestet mit n8n 2.34.4** am 27. und
