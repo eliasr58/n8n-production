@@ -1,0 +1,171 @@
+{
+ "beleg": "Scan_20261026_0003.pdf",
+ "versionId": "263ab844-c2bc-439b-9941-605ba01ce0f0",
+ "erfassung": {
+  "lieferant": "Senkbach Elektrokomponenten GmbH",
+  "ab_nr": "2026-11-0052",
+  "bestell_nr": "B-26-0113",
+  "datum": "Mo 26.10.2026",
+  "zahlungsziel": "14 Tage abzgl. 2 % Skonto, 30 Tage rein netto",
+  "incoterm": "CPT Kesselried",
+  "nettosumme": 7222.11,
+  "positionen": [
+   {
+    "artikelnummer": "SE.LT.2500",
+    "bezeichnung": "Leitung H07V-K 2,5 mm2 blau",
+    "menge": 200,
+    "einheit": "m",
+    "einzelpreis": 0.86,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 172.0,
+    "liefertermin": "Fr 18.12.2026",
+    "sicher": true,
+    "grund": "Alle Felder eindeutig lesbar."
+   },
+   {
+    "artikelnummer": "SE.NT.2405",
+    "bezeichnung": "Netzteil 24 V DC 5 A, Hutschiene",
+    "menge": 130,
+    "einheit": "Stk.",
+    "einzelpreis": 48.6,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 6318.0,
+    "liefertermin": "Mi 18.11.2026",
+    "sicher": true,
+    "grund": "Alle Felder eindeutig lesbar."
+   },
+   {
+    "artikelnummer": "SE.EH.0105",
+    "bezeichnung": "Aderendhülse 1,5 mm2, Pkg. 500",
+    "menge": 1,
+    "einheit": "Pkg.",
+    "einzelpreis": 9.51,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 9.51,
+    "liefertermin": "Fr 18.12.2026",
+    "sicher": true,
+    "grund": "Alle Felder eindeutig lesbar; 500 gehört zur Bezeichnung."
+   },
+   {
+    "artikelnummer": "SE.KL.2510",
+    "bezeichnung": "Reihenklemme 2,5 mm2 blau",
+    "menge": 90,
+    "einheit": "Stk.",
+    "einzelpreis": 0.64,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 57.6,
+    "liefertermin": "Mi 25.11.2026",
+    "sicher": true,
+    "grund": "Alle Felder eindeutig lesbar."
+   },
+   {
+    "artikelnummer": "SE.SI.1006",
+    "bezeichnung": "Leitungsschutzschalter B6, 1-polig",
+    "menge": 140,
+    "einheit": "Stk.",
+    "einzelpreis": 4.75,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 665.0,
+    "liefertermin": "Fr 18.12.2026",
+    "sicher": true,
+    "grund": "Alle Felder eindeutig lesbar."
+   }
+  ]
+ },
+ "zeilen": [
+  {
+   "A": "Lieferant",
+   "B": "Senkbach Elektrokomponenten GmbH",
+   "C": "AB-Nr.",
+   "D": "2026-11-0052",
+   "E": "Bestell-Nr.",
+   "F": "B-26-0113"
+  },
+  {
+   "A": "Hinweis",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "Pos.",
+   "B": "Feld",
+   "C": "Bestellung",
+   "D": "AB",
+   "E": "Status",
+   "F": "Grund"
+  },
+  {
+   "A": "",
+   "B": "Zahlungsziel",
+   "C": "14 Tage 2 % Skonto, 30 Tage netto",
+   "D": "14 Tage 2 % Skonto, 30 Tage netto",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "Incoterm",
+   "C": "CPT",
+   "D": "CPT",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "1",
+   "B": "Position",
+   "C": "SE.LT.2500",
+   "D": "SE.LT.2500",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  },
+  {
+   "A": "2",
+   "B": "Position",
+   "C": "SE.NT.2405",
+   "D": "SE.NT.2405",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  },
+  {
+   "A": "3",
+   "B": "Preis",
+   "C": "9,40",
+   "D": "9,51",
+   "E": "ABWEICHUNG",
+   "F": "Preis +1,17 % (Toleranz 0,5 %)"
+  },
+  {
+   "A": "4",
+   "B": "Position",
+   "C": "SE.KL.2510",
+   "D": "SE.KL.2510",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  },
+  {
+   "A": "5",
+   "B": "Position",
+   "C": "SE.SI.1006",
+   "D": "SE.SI.1006",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  }
+ ],
+ "csv": "Beleg;Pos.;Feld;Soll;Ist;art\nScan_20261026_0003.pdf;3;preis;9,40;9,51;abweichung\n"
+}

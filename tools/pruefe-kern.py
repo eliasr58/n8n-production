@@ -12,6 +12,11 @@ Geprueft wird in beide Richtungen:
   2. Jedes Modul in kern/ steht in mindestens einem Code-Node (sonst: Modul fehlt in den Exporten).
 Ein Workflow mit kern/, aber ohne Code-Node mit Marke, gilt als Fehler: ohne Gegenstand meldet ein Pruefer sonst gruen.
 
+Wiederverwendete Module: Steht in kern/ eine Datei WIEDERVERWENDET (je Zeile ein Pfad relativ zu kern/, "#" leitet einen
+Kommentar ein), duerfen die Code-Nodes auch diese Module tragen, byte-gleich mit der Quelle im anderen Ordner. Sie heissen
+in der Ausgabe "<ordner>/<datei>"; Pruefung 2 gilt fuer sie nicht (die prueft ihr eigener Ordner). Ein Pfad ohne Datei
+ist ein Fehler.
+
 Exit 0: alles gleich. Exit 1: mindestens eine Abweichung, ein fehlendes Modul oder ein Ordner ohne Pruefgegenstand.
 """
 import json, pathlib, sys
@@ -47,6 +52,24 @@ def code_nodes(nodes, pfad):
             yield from code_nodes(sub.get("nodes", []), pfad + " / " + n["name"] + " (inline)")
 
 
+def wiederverwendet(ordner):
+    """kern/WIEDERVERWENDET -> ({"<ordner>/<datei>": Text}, [Fehlerzeilen])."""
+    liste = ordner / "kern" / "WIEDERVERWENDET"
+    fremd, fehler = {}, []
+    if not liste.is_file():
+        return fremd, fehler
+    for zeile in liste.read_text(encoding="utf-8").splitlines():
+        z = zeile.split("#", 1)[0].strip()
+        if not z:
+            continue
+        p = (ordner / "kern" / z).resolve()
+        if not p.is_file() or p.suffix != ".js":
+            fehler.append(f"  FEHLER wiederverwendetes Modul fehlt: {z}")
+            continue
+        fremd[p.parent.parent.name + "/" + p.name] = p.read_bytes().decode("utf-8")
+    return fremd, fehler
+
+
 def pruefe(ordner):
     """Gibt (zeilen, fehler) fuer einen Workflow-Ordner zurueck."""
     module = {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))}
@@ -56,11 +79,15 @@ def pruefe(ordner):
         zeilen.append(f"  FEHLER leeres Modul: kern/{n}")
         fehler += 1
     module = {n: t for n, t in module.items() if t}
+    fremd, fehlzeilen = wiederverwendet(ordner)
+    zeilen += fehlzeilen
+    fehler += len(fehlzeilen)
+    alle = dict(module, **{n: t for n, t in fremd.items() if t})
     for export in sorted((ordner / "workflows").glob("*.json")):
         wf = json.loads(export.read_text(encoding="utf-8"))
         for pfad, teil in code_nodes(wf.get("nodes", []), export.name):
             anzahl += 1
-            liste = zerlege(teil, module)
+            liste = zerlege(teil, alle)
             if liste is None:
                 zeilen.append(f"  UNGLEICH {pfad}: Kernteil besteht nicht aus ganzen Modulen von kern/")
                 fehler += 1
@@ -73,8 +100,9 @@ def pruefe(ordner):
     for n in sorted(set(module) - benutzt):
         zeilen.append(f"  FEHLT    kern/{n} steht in keinem Code-Node")
         fehler += 1
-    zeilen.append(f"  {len(module)} Module, {len(benutzt)} in Code-Nodes, {anzahl} Code-Nodes mit Kernteil, "
-                  f"{fehler} Fehler")
+    zusatz = f", {len(fremd)} wiederverwendet ({len(benutzt & set(fremd))} in Code-Nodes)" if fremd else ""
+    zeilen.append(f"  {len(module)} Module, {len(benutzt & set(module))} in Code-Nodes{zusatz}, {anzahl} Code-Nodes mit "
+                  f"Kernteil, {fehler} Fehler")
     return zeilen, fehler
 
 

@@ -35,6 +35,10 @@ jobs:
         working-directory: workflows/bestellerfassung
         run: node --test
 
+      - name: Kerntests Belegabgleich
+        working-directory: workflows/belegabgleich
+        run: node --test
+
       - name: Tests des Bereinigers
         run: python3 -m unittest discover -s tools/tests
 

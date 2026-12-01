@@ -1,0 +1,137 @@
+{
+ "beleg": "AB771291.pdf",
+ "versionId": "263ab844-c2bc-439b-9941-605ba01ce0f0",
+ "erfassung": {
+  "lieferant": "Brakeloh Normteile GmbH",
+  "ab_nr": "771291",
+  "bestell_nr": "B-26-0109",
+  "datum": "19.10.26",
+  "zahlungsziel": "30 TG NETTO",
+  "incoterm": "DAP KESSELRIED",
+  "nettosumme": 400.4,
+  "positionen": [
+   {
+    "artikelnummer": "BN-934-1000",
+    "bezeichnung": "SECHSKANTMUTTER DIN 934 M10 KL. 8 VERZI",
+    "menge": 2000,
+    "einheit": "ST",
+    "einzelpreis": 3.32,
+    "preis_je": 100,
+    "rabatt": null,
+    "positionssumme": null,
+    "liefertermin": "18.12.26",
+    "sicher": true,
+    "grund": "Alle Pflichtangaben eindeutig im Beleg; Bezeichnung ist im Beleg abgeschnitten (VERZI)."
+   },
+   {
+    "artikelnummer": "BN-471-0250",
+    "bezeichnung": "SICHERUNGSRING DIN 471 25X1,2",
+    "menge": 3750,
+    "einheit": "ST",
+    "einzelpreis": 4.8,
+    "preis_je": 100,
+    "rabatt": null,
+    "positionssumme": null,
+    "liefertermin": "11.12.26",
+    "sicher": true,
+    "grund": "Artikelnummer, Menge, Einheit und Preis je 100 eindeutig angegeben."
+   },
+   {
+    "artikelnummer": "BN-985-0600",
+    "bezeichnung": "SICHERUNGSMUTTER DIN 985 M6 A2",
+    "menge": 2750,
+    "einheit": "ST",
+    "einzelpreis": 5.6,
+    "preis_je": 100,
+    "rabatt": null,
+    "positionssumme": null,
+    "liefertermin": "11.12.26",
+    "sicher": true,
+    "grund": "Artikelnummer, Menge, Einheit und Preis je 100 eindeutig angegeben."
+   }
+  ]
+ },
+ "zeilen": [
+  {
+   "A": "Lieferant",
+   "B": "Brakeloh Normteile GmbH",
+   "C": "AB-Nr.",
+   "D": "771291",
+   "E": "Bestell-Nr.",
+   "F": "B-26-0109"
+  },
+  {
+   "A": "Hinweis",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "Pos.",
+   "B": "Feld",
+   "C": "Bestellung",
+   "D": "AB",
+   "E": "Status",
+   "F": "Grund"
+  },
+  {
+   "A": "",
+   "B": "Zahlungsziel",
+   "C": "30 Tage netto",
+   "D": "30 Tage netto",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "Incoterm",
+   "C": "DAP",
+   "D": "DAP",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "1",
+   "B": "Preis",
+   "C": "0,0340",
+   "D": "0,0332",
+   "E": "ABWEICHUNG",
+   "F": "Preis -2,35 % (Toleranz 0,5 %)"
+  },
+  {
+   "A": "1",
+   "B": "Bezeichnung",
+   "C": "Sechskantmutter DIN 934 M10 Kl. 8 verzinkt",
+   "D": "SECHSKANTMUTTER DIN 934 M10 KL. 8 VERZI",
+   "E": "HINWEIS",
+   "F": "Bezeichnung gekürzt"
+  },
+  {
+   "A": "2",
+   "B": "Position",
+   "C": "BN-471-0250",
+   "D": "BN-471-0250",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  },
+  {
+   "A": "3",
+   "B": "Position",
+   "C": "BN-985-0600",
+   "D": "BN-985-0600",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  }
+ ],
+ "csv": "Beleg;Pos.;Feld;Soll;Ist;art\nAB771291.pdf;1;preis;0,0340;0,0332;abweichung\n"
+}

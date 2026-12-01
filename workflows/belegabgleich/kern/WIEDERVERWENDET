@@ -1,0 +1,5 @@
+# Module aus anderen Workflows, die die Code-Nodes dieses Workflows byte-gleich tragen (nicht kopiert).
+# Pfad relativ zu diesem Ordner. tools/pruefe-kern.py liest diese Liste.
+../../bestellerfassung/kern/scan.js
+../../bestellerfassung/kern/artikelliste.js
+../../bestellerfassung/kern/ergebnis.js

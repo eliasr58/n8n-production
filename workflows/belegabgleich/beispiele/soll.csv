@@ -1,0 +1,21 @@
+Beleg;Pos.;Feld;Soll;Ist;art
+AB_26-4471.pdf;2;preis;6,40;6,59;abweichung
+AB_26-4471.pdf;2;termin;13.11.2026;19.11.2026;abweichung
+AB_26-4478.pdf;1;menge;10;8;abweichung
+AB_26-4492.pdf;;incoterm;DAP;EXW;abweichung
+Scan_20261012_0001.pdf;2;menge;500;400;abweichung
+Auftragsbestaetigung_2026-1017.pdf;1;termin;20.11.2026;27.11.2026;abweichung
+Auftragsbestaetigung_2026-1023.pdf;3;position;FK 6010-03;;abweichung
+AB771291.pdf;1;preis;0,0340;0,0332;abweichung
+AB771313.pdf;;zahlungsziel;30 Tage netto;14 Tage netto;abweichung
+AB771324.pdf;2;termin;04.12.2026;01.12.2026;abweichung
+Scan_20261026_0003.pdf;3;preis;9,40;9,51;abweichung
+AB_2026-11-0054.pdf;1;menge;120;100;abweichung
+Scan_20261102_0004.pdf;;zahlungsziel;14 Tage 2 % Skonto, 30 Tage netto;30 Tage netto;abweichung
+OC-26-3398.pdf;2;preis;54,00;54,43;abweichung
+OC-26-3408.pdf;1;termin;15.01.2027;29.01.2027;abweichung
+OC-26-3413.pdf;;bestell_nr;;B-26-0150;abweichung
+Lieferschein_LS-55115.pdf;2;menge;6;4;abweichung
+Scan_20261214_0005.pdf;1;menge;2000;2100;abweichung
+Lieferschein_LS-2026-1206.pdf;2;menge;200;120;status
+Lieferschein_DN-26-7028.pdf;3;menge;12;10;abweichung

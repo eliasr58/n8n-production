@@ -1,0 +1,68 @@
+Bestell-Nr.;Pos.;Lieferant;Artikel-Nr.;Bezeichnung;Menge;Einheit;Preis/Einheit;Wunschtermin;Zahlungsziel;Incoterm
+B-26-0101;1;Quellmoos Antriebstechnik GmbH;QA-61200;Kettenrad 1/2 Zoll z=19;12;Stk;24,75;15.12.2026;30 Tage netto;DAP
+B-26-0101;2;Quellmoos Antriebstechnik GmbH;QA-50110;Passfeder DIN 6885 A 8x7x40, Pkg. 10;3;Pkg;6,40;13.11.2026;30 Tage netto;DAP
+B-26-0101;3;Quellmoos Antriebstechnik GmbH;QA-40135;Flachgetriebe FG-35 i=15;10;Stk;538,50;15.12.2026;30 Tage netto;DAP
+B-26-0102;1;Quellmoos Antriebstechnik GmbH;QA-21040;Elastische Kupplung KE-40;10;Stk;46,80;18.11.2026;30 Tage netto;DAP
+B-26-0102;2;Quellmoos Antriebstechnik GmbH;QA-40135;Flachgetriebe FG-35 i=15;4;Stk;538,50;14.12.2026;30 Tage netto;DAP
+B-26-0102;3;Quellmoos Antriebstechnik GmbH;QA-70300;Motorschutzschalter 1,0-1,6 A;4;Stk;64,10;08.12.2026;30 Tage netto;DAP
+B-26-0102;4;Quellmoos Antriebstechnik GmbH;QA-40112;Stirnradgetriebemotor 0,37 kW i=20;12;Stk;412,00;14.12.2026;30 Tage netto;DAP
+B-26-0103;1;Quellmoos Antriebstechnik GmbH;QA-33025;Antriebswelle D25 x 600 mm;4;Stk;54,20;11.12.2026;30 Tage netto;DAP
+B-26-0103;2;Quellmoos Antriebstechnik GmbH;QA-40112;Stirnradgetriebemotor 0,37 kW i=20;4;Stk;412,00;11.12.2026;30 Tage netto;DAP
+B-26-0104;1;Quellmoos Antriebstechnik GmbH;QA-50110;Passfeder DIN 6885 A 8x7x40, Pkg. 10;11;Pkg;6,40;12.11.2026;30 Tage netto;DAP
+B-26-0104;2;Quellmoos Antriebstechnik GmbH;QA-21040;Elastische Kupplung KE-40;6;Stk;46,80;12.11.2026;30 Tage netto;DAP
+B-26-0104;3;Quellmoos Antriebstechnik GmbH;QA-40135;Flachgetriebe FG-35 i=15;8;Stk;538,50;12.11.2026;30 Tage netto;DAP
+B-26-0104;4;Quellmoos Antriebstechnik GmbH;QA-61200;Kettenrad 1/2 Zoll z=19;8;Stk;24,75;12.11.2026;30 Tage netto;DAP
+B-26-0104;5;Quellmoos Antriebstechnik GmbH;QA-33020;Antriebswelle D20 x 400 mm;7;Stk;38,90;26.11.2026;30 Tage netto;DAP
+B-26-0105;1;Farnwinkel Kunststoffteile KG;FK 7200-16;Distanzhülse PA66 M6x16;700;Stk;0,27;08.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0105;2;Farnwinkel Kunststoffteile KG;FK 8800-10;Schutzkappe LDPE rot 10 mm;500;Stk;0,12;08.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0105;3;Farnwinkel Kunststoffteile KG;FK 5120-40;Kabeldurchführung PA 40 mm;450;Stk;1,36;08.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0106;1;Farnwinkel Kunststoffteile KG;FK 2210-12;Abdeckkappe PA6 schwarz D12;650;Stk;0,44;20.11.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0106;2;Farnwinkel Kunststoffteile KG;FK 6010-03;Griffmulde ABS lichtgrau;800;Stk;3,85;13.11.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;1;Farnwinkel Kunststoffteile KG;FK 2210-12;Abdeckkappe PA6 schwarz D12;450;Stk;0,44;09.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;2;Farnwinkel Kunststoffteile KG;FK 5120-40;Kabeldurchführung PA 40 mm;450;Stk;1,36;15.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;3;Farnwinkel Kunststoffteile KG;FK 3105-25;Gleitbuchse POM 25x28x20;400;Stk;2,47;09.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;4;Farnwinkel Kunststoffteile KG;FK 6010-03;Griffmulde ABS lichtgrau;1700;Stk;3,85;17.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;5;Farnwinkel Kunststoffteile KG;FK 2210-08;Abdeckkappe PA6 schwarz D8;500;Stk;0,38;11.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0107;6;Farnwinkel Kunststoffteile KG;FK 7200-16;Distanzhülse PA66 M6x16;1250;Stk;0,27;09.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0108;1;Farnwinkel Kunststoffteile KG;FK 8800-10;Schutzkappe LDPE rot 10 mm;550;Stk;0,12;23.12.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0108;2;Farnwinkel Kunststoffteile KG;FK 2210-12;Abdeckkappe PA6 schwarz D12;900;Stk;0,44;24.11.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0108;3;Farnwinkel Kunststoffteile KG;FK 6010-03;Griffmulde ABS lichtgrau;150;Stk;3,85;24.11.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0108;4;Farnwinkel Kunststoffteile KG;FK 2210-08;Abdeckkappe PA6 schwarz D8;500;Stk;0,38;24.11.2026;14 Tage 2 % Skonto, 30 Tage netto;FCA
+B-26-0109;1;Brakeloh Normteile GmbH;BN-934-1000;Sechskantmutter DIN 934 M10 Kl. 8 verzinkt;2000;Stk;0,0340;18.12.2026;30 Tage netto;DAP
+B-26-0109;2;Brakeloh Normteile GmbH;BN-471-0250;Sicherungsring DIN 471 25x1,2;3750;Stk;0,0480;11.12.2026;30 Tage netto;DAP
+B-26-0109;3;Brakeloh Normteile GmbH;BN-985-0600;Sicherungsmutter DIN 985 M6 A2;2750;Stk;0,0560;11.12.2026;30 Tage netto;DAP
+B-26-0110;1;Brakeloh Normteile GmbH;BN-7991-0620;Senkschraube DIN 7991 M6x20 A2;4000;Stk;0,1240;01.12.2026;30 Tage netto;DAP
+B-26-0110;2;Brakeloh Normteile GmbH;BN-934-0800;Sechskantmutter DIN 934 M8 Kl. 8 verzinkt;1000;Stk;0,0210;01.12.2026;30 Tage netto;DAP
+B-26-0111;1;Brakeloh Normteile GmbH;BN-985-0600;Sicherungsmutter DIN 985 M6 A2;2000;Stk;0,0560;17.11.2026;30 Tage netto;DAP
+B-26-0111;2;Brakeloh Normteile GmbH;BN-125-0840;Scheibe DIN 125 A 8,4 verzinkt;3750;Stk;0,0095;17.11.2026;30 Tage netto;DAP
+B-26-0111;3;Brakeloh Normteile GmbH;BN-912-0830;Zylinderschraube DIN 912 M8x30 8.8 verzinkt;2250;Stk;0,0850;20.11.2026;30 Tage netto;DAP
+B-26-0111;4;Brakeloh Normteile GmbH;BN-7991-0620;Senkschraube DIN 7991 M6x20 A2;1500;Stk;0,1240;15.12.2026;30 Tage netto;DAP
+B-26-0112;1;Brakeloh Normteile GmbH;BN-125-0840;Scheibe DIN 125 A 8,4 verzinkt;2500;Stk;0,0095;27.11.2026;30 Tage netto;DAP
+B-26-0112;2;Brakeloh Normteile GmbH;BN-7991-0620;Senkschraube DIN 7991 M6x20 A2;500;Stk;0,1240;04.12.2026;30 Tage netto;DAP
+B-26-0112;3;Brakeloh Normteile GmbH;BN-985-0600;Sicherungsmutter DIN 985 M6 A2;1000;Stk;0,0560;20.11.2026;30 Tage netto;DAP
+B-26-0113;1;Senkbach Elektrokomponenten GmbH;SE.LT.2500;Leitung H07V-K 2,5 mm2 blau;200;m;0,86;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0113;2;Senkbach Elektrokomponenten GmbH;SE.NT.2405;Netzteil 24 V DC 5 A, Hutschiene;130;Stk;48,60;18.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0113;3;Senkbach Elektrokomponenten GmbH;SE.EH.0105;Aderendhülse 1,5 mm2, Pkg. 500;1;Pkg;9,40;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0113;4;Senkbach Elektrokomponenten GmbH;SE.KL.2510;Reihenklemme 2,5 mm2 blau;90;Stk;0,64;25.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0113;5;Senkbach Elektrokomponenten GmbH;SE.SI.1006;Leitungsschutzschalter B6, 1-polig;140;Stk;4,75;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0114;1;Senkbach Elektrokomponenten GmbH;SE.NT.2405;Netzteil 24 V DC 5 A, Hutschiene;160;Stk;48,60;26.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0114;2;Senkbach Elektrokomponenten GmbH;SE.EH.0105;Aderendhülse 1,5 mm2, Pkg. 500;200;Pkg;9,40;26.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0114;3;Senkbach Elektrokomponenten GmbH;SE.SI.1006;Leitungsschutzschalter B6, 1-polig;90;Stk;4,75;26.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0115;1;Senkbach Elektrokomponenten GmbH;SE.LT.1500;Leitung H07V-K 1,5 mm2 schwarz;120;m;0,58;11.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0115;2;Senkbach Elektrokomponenten GmbH;SE.EH.0105;Aderendhülse 1,5 mm2, Pkg. 500;1;Pkg;9,40;06.11.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0116;1;Senkbach Elektrokomponenten GmbH;SE.LT.1500;Leitung H07V-K 1,5 mm2 schwarz;150;m;0,58;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0116;2;Senkbach Elektrokomponenten GmbH;SE.KL.2504;Reihenklemme 2,5 mm2 grau;60;Stk;0,62;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0116;3;Senkbach Elektrokomponenten GmbH;SE.TS.3501;Tragschiene TS35 verzinkt, 1 m;70;Stk;3,10;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0116;4;Senkbach Elektrokomponenten GmbH;SE.EH.0105;Aderendhülse 1,5 mm2, Pkg. 500;1;Pkg;9,40;18.12.2026;14 Tage 2 % Skonto, 30 Tage netto;CPT
+B-26-0117;1;Moorlach Industriebedarf GmbH;MI-7731/B;Nitrilhandschuh Gr. L, Box 100;3;Pkg;7,20;11.12.2026;10 Tage 3 % Skonto, 45 Tage netto;DDP
+B-26-0117;2;Moorlach Industriebedarf GmbH;MI-6102;Gehörschutzstöpsel, Spender 500 Paar;15;Stk;54,00;18.11.2026;10 Tage 3 % Skonto, 45 Tage netto;DDP
+B-26-0117;3;Moorlach Industriebedarf GmbH;MI-5005;Schutzbrille klar EN 166;12;Stk;3,95;10.11.2026;10 Tage 3 % Skonto, 45 Tage netto;DDP
+B-26-0118;1;Moorlach Industriebedarf GmbH;MI-7731/B;Nitrilhandschuh Gr. L, Box 100;19;Pkg;7,20;01.12.2026;60 Tage netto;DDP
+B-26-0118;2;Moorlach Industriebedarf GmbH;MI-6102;Gehörschutzstöpsel, Spender 500 Paar;6;Stk;54,00;01.12.2026;60 Tage netto;DDP
+B-26-0118;3;Moorlach Industriebedarf GmbH;MI-2050/A;Gewebeklebeband 50 mm x 50 m silber;25;Rolle;4,85;01.12.2026;60 Tage netto;DDP
+B-26-0118;4;Moorlach Industriebedarf GmbH;MI-3310;Industriereiniger 10 l Kanister;27;Stk;28,40;01.12.2026;60 Tage netto;DDP
+B-26-0118;5;Moorlach Industriebedarf GmbH;MI-4120;Putztuchrolle 2-lagig 1000 Blatt;20;Rolle;19,90;01.12.2026;60 Tage netto;DDP
+B-26-0118;6;Moorlach Industriebedarf GmbH;MI-8840;Absperrband rot/weiß 500 m;5;Rolle;6,30;01.12.2026;60 Tage netto;DDP
+B-26-0119;1;Moorlach Industriebedarf GmbH;MI-7731/B;Nitrilhandschuh Gr. L, Box 100;13;Pkg;7,20;15.01.2027;10 Tage 3 % Skonto, 45 Tage netto;DDP
+B-26-0119;2;Moorlach Industriebedarf GmbH;MI-8840;Absperrband rot/weiß 500 m;28;Rolle;6,30;22.01.2027;10 Tage 3 % Skonto, 45 Tage netto;DDP
+B-26-0119;3;Moorlach Industriebedarf GmbH;MI-5005;Schutzbrille klar EN 166;4;Stk;3,95;04.01.2027;10 Tage 3 % Skonto, 45 Tage netto;DDP

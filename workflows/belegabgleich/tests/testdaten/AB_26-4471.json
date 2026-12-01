@@ -1,0 +1,137 @@
+{
+ "beleg": "AB_26-4471.pdf",
+ "versionId": "263ab844-c2bc-439b-9941-605ba01ce0f0",
+ "erfassung": {
+  "lieferant": "Quellmoos Antriebstechnik GmbH",
+  "ab_nr": "26-4471",
+  "bestell_nr": "B-26-0101",
+  "datum": "08.10.2026",
+  "zahlungsziel": "30 Tage netto",
+  "incoterm": "DAP Kesselried (Incoterms 2020)",
+  "nettosumme": 5701.77,
+  "positionen": [
+   {
+    "artikelnummer": "QA-61200",
+    "bezeichnung": "Kettenrad 1/2 Zoll z=19",
+    "menge": 12,
+    "einheit": "Stk",
+    "einzelpreis": 24.75,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 297.0,
+    "liefertermin": "15.12.2026",
+    "sicher": true,
+    "grund": "Alle Angaben eindeutig im Beleg."
+   },
+   {
+    "artikelnummer": "QA-50110",
+    "bezeichnung": "Passfeder DIN 6885 A 8x7x40, Pkg. 10",
+    "menge": 3,
+    "einheit": "Pkg",
+    "einzelpreis": 6.59,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 19.77,
+    "liefertermin": "19.11.2026",
+    "sicher": true,
+    "grund": "Bezeichnung über zwei Zeilen zusammengefügt; 10 gehört zur Bezeichnung, Menge ist 3 Pkg."
+   },
+   {
+    "artikelnummer": "QA-40135",
+    "bezeichnung": "Flachgetriebe FG-35 i=15",
+    "menge": 10,
+    "einheit": "Stk",
+    "einzelpreis": 538.5,
+    "preis_je": 1,
+    "rabatt": null,
+    "positionssumme": 5385.0,
+    "liefertermin": "15.12.2026",
+    "sicher": true,
+    "grund": "Alle Angaben eindeutig im Beleg."
+   }
+  ]
+ },
+ "zeilen": [
+  {
+   "A": "Lieferant",
+   "B": "Quellmoos Antriebstechnik GmbH",
+   "C": "AB-Nr.",
+   "D": "26-4471",
+   "E": "Bestell-Nr.",
+   "F": "B-26-0101"
+  },
+  {
+   "A": "Hinweis",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "",
+   "C": "",
+   "D": "",
+   "E": "",
+   "F": ""
+  },
+  {
+   "A": "Pos.",
+   "B": "Feld",
+   "C": "Bestellung",
+   "D": "AB",
+   "E": "Status",
+   "F": "Grund"
+  },
+  {
+   "A": "",
+   "B": "Zahlungsziel",
+   "C": "30 Tage netto",
+   "D": "30 Tage netto",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "",
+   "B": "Incoterm",
+   "C": "DAP",
+   "D": "DAP",
+   "E": "GLEICH",
+   "F": ""
+  },
+  {
+   "A": "1",
+   "B": "Position",
+   "C": "QA-61200",
+   "D": "QA-61200",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  },
+  {
+   "A": "2",
+   "B": "Preis",
+   "C": "6,40",
+   "D": "6,59",
+   "E": "ABWEICHUNG",
+   "F": "Preis +2,97 % (Toleranz 0,5 %)"
+  },
+  {
+   "A": "2",
+   "B": "Termin",
+   "C": "13.11.2026",
+   "D": "19.11.2026",
+   "E": "ABWEICHUNG",
+   "F": "Termin 4 Arbeitstage später (Toleranz 2, BY)"
+  },
+  {
+   "A": "3",
+   "B": "Position",
+   "C": "QA-40135",
+   "D": "QA-40135",
+   "E": "GLEICH",
+   "F": "alle Felder gleich"
+  }
+ ],
+ "csv": "Beleg;Pos.;Feld;Soll;Ist;art\nAB_26-4471.pdf;2;preis;6,40;6,59;abweichung\nAB_26-4471.pdf;2;termin;13.11.2026;19.11.2026;abweichung\n"
+}
