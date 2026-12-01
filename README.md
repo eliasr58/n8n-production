@@ -8,16 +8,16 @@ KI-Workflows für Büroarbeit, gebaut mit n8n und Claude, und der Server, auf de
 
 ## Workflows
 
-| Workflow | Was er macht | Tests |
+| Workflow | Was er macht | Automatische Tests |
 |---|---|---|
+| [Belegabgleich](workflows/belegabgleich/) | Prüft Auftragsbestätigungen (PDF oder Scan) gegen den Bestell-Export und liefert eine Abweichungsliste | 74 |
+| [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, gleicht sie mit der Artikelliste ab und liefert eine Excel-Datei | 111 |
 | [Mahnlauf](workflows/mahnlauf/) | Gleicht offene Rechnungen mit dem Kontoauszug ab und mahnt stufenweise, erst nach Freigabe | 225 |
 | [Bewertungsantworten](workflows/bewertungsantworten/) | Claude entwirft Antworten auf Online-Bewertungen, Code prüft, veröffentlicht wird nur Freigegebenes | 170 |
 | [Wartungserinnerung](workflows/wartungserinnerung/) | Schreibt Kunden vor der fälligen Wartung an, Claude ordnet die Antworten ein | 160 |
-| [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, gleicht sie mit der Artikelliste ab und liefert eine Excel-Datei | 111 |
-| [Belegabgleich](workflows/belegabgleich/) | Prüft Auftragsbestätigungen (PDF oder Scan) gegen den Bestell-Export und liefert eine Abweichungsliste | 74 |
-| [Kontaktformular](workflows/kontaktformular/) | Nimmt Anfragen von roehrner.eu an, prüft, speichert, benachrichtigt, läuft produktiv | – |
-| [Eingangsrechnungen](workflows/eingangsrechnungen/) | Liest PDF-Rechnungen aus dem Postfach aus und legt sie geordnet ab | – |
-| [Posteingang](workflows/posteingang/) | Ordnet das Geschäftspostfach nach Regeln und, wo keine greift, per Claude | – |
+| [Kontaktformular](workflows/kontaktformular/) | Nimmt Anfragen von roehrner.eu an, prüft, speichert, benachrichtigt, läuft produktiv | – (läuft produktiv) |
+
+**Frühere Workflows** (August 2026, nicht aktiv, entstanden vor Kern und Tests): [Eingangsrechnungen](workflows/eingangsrechnungen/), [Posteingang](workflows/posteingang/)
 
 Jeder Ordner enthält den Export zum Import in n8n und ein README mit Ablauf, Einrichtung und Grenzen.
 
