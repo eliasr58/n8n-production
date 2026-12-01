@@ -1,5 +1,7 @@
 # Belegabgleich
 
+[![Belegabgleich in drei Schritten: Auftragsbestätigung, Abweichungsliste, Messung an 20 Bestätigungen. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
+
 **Status:** nicht aktiv (Demo) · ein Workflow, 14 Nodes · **getestet mit n8n 2.34.4** am 01.12.2026: alle 20
 Auftragsbestätigungen des Testbestands je einmal über das Formular, ausgewertet gegen die Soll-Liste (siehe
 [Gemessen](#gemessen-nicht-angenommen)) · Formular hinter Basic Auth. Alle Daten in diesem Ordner sind erfunden: fünf

@@ -1,5 +1,7 @@
 # Bestellerfassung
 
+[![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
+
 **Status:** aktiv als Demo · ein Workflow, 12 Nodes · **getestet mit n8n 2.34.4** am 01.12.2026 (je ein Lauf mit Text-PDF und
 mit Scan, von außen über das Formular, auf der exportierten Fassung) · **das Formular liegt hinter Basic Auth** mit eigenen
 Zugangsdaten nur für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden:
