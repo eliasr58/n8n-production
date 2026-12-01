@@ -1,10 +1,10 @@
 [
- ["Kunde", "Kunde Beispiel 02", "Bestelldatum", "02.12.2026", "Wunschliefertermin", "KW 51/2026", null, null],
- [null, null, null, null, null, null, null, null],
- ["Pos", "Artikelnummer", "Bezeichnung", "Menge", "Einheit", "Preis", "Status", "Grund"],
- [1, "VP-1001", "Faltkarton 1-wellig; 300 x 200 x 150 mm", 300, "Stk", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
- [2, "VP-4002", "Papierpolster Füllmaterial, 15 kg", 10, "Sack", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
- [3, "VP-5001", "Versandetiketten 100 x 150 mm, 500 Stück", 12, "Rolle", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
- [4, "VP-2010", "Packband PP braun, 50 mm x 66 m", 48, "Rolle", null, "OK", "Alle Angaben eindeutig lesbar, Preis nicht angegeben."],
- [5, "VP-1004", "Faltkarton 2-wellig, 400 x 300 x 300 mm", 100, "St.", null, "OK", "Alle Angaben eindeutig lesbar, Einheit St. wie im Beleg, Preis nicht angegeben."]
+ {"A": "Kunde", "B": "Kunde Beispiel 02", "C": "Bestelldatum", "D": "02.12.2026", "E": "Wunschliefertermin", "F": "KW 51/2026", "G": "", "H": ""},
+ {"A": "", "B": "", "C": "", "D": "", "E": "", "F": "", "G": "", "H": ""},
+ {"A": "Pos", "B": "Artikelnummer", "C": "Bezeichnung", "D": "Menge", "E": "Einheit", "F": "Preis", "G": "Status", "H": "Grund"},
+ {"A": 1, "B": "VP-1001", "C": "Faltkarton 1-wellig; 300 x 200 x 150 mm", "D": 300, "E": "Stk", "F": "", "G": "OK", "H": "Alle Angaben eindeutig lesbar; kein Preis angegeben."},
+ {"A": 2, "B": "VP-4002", "C": "Papierpolster Füllmaterial, 15 kg", "D": 10, "E": "Sack", "F": "", "G": "OK", "H": "Alle Angaben eindeutig lesbar; kein Preis angegeben."},
+ {"A": 3, "B": "VP-5001", "C": "Versandetiketten 100 x 150 mm, 500 Stück", "D": 12, "E": "Rolle", "F": "", "G": "OK", "H": "Alle Angaben eindeutig lesbar; kein Preis angegeben."},
+ {"A": 4, "B": "VP-2010", "C": "Packband PP braun, 50 mm x 66 m", "D": 48, "E": "Rolle", "F": "", "G": "OK", "H": "Alle Angaben eindeutig lesbar; kein Preis angegeben."},
+ {"A": 5, "B": "VP-1004", "C": "Faltkarton 2-wellig, 400 x 300 x 300 mm", "D": 100, "E": "St.", "F": "", "G": "OK", "H": "Alle Angaben eindeutig lesbar; Einheit 'St.' wie im Beleg übernommen; kein Preis angegeben."}
 ]

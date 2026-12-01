@@ -9,7 +9,7 @@ workflows/wartungserinnerung/
 workflows/bewertungsantworten/
                     ebenso kern/ und tests/ — 170 Tests mit `node --test`, ohne npm; vorlage/ mit der Tabellenvorlage
 workflows/bestellerfassung/
-                    ebenso kern/ und tests/ — 94 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
+                    ebenso kern/ und tests/ — 111 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
                     und der echten Excel-Ausgabe
 workflows/belegabgleich/
                     ebenso kern/ und tests/ — 74 Tests; drei Module aus der Bestellerfassung wiederverwendet

@@ -39,7 +39,7 @@ flowchart TB
     J --> A
     A --> C["Claude fragen<br/>Messages API, Structured Outputs"]
     C --> E["Ergebnis bauen<br/>kern/ergebnis.js: Prüfung je Position"]
-    E --> XL["Als Excel-Datei"]
+    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Kopf, Farben, Euro-Format, Druck"]
     XL --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
 ```
 
@@ -56,8 +56,12 @@ flowchart TB
    Beleg steht; Unleserliches bleibt leer und heißt `sicher=false`.
 5. **Prüfung im Code.** Eine Position ist nur `OK`, wenn alle Regeln unten halten. Eine abgeschnittene Antwort
    (`stop_reason` nicht `end_turn`, etwa `max_tokens`) bricht den Lauf ab, statt Positionen still zu verlieren.
-6. **Excel-Datei** mit Kopfzeile (Kunde, Bestelldatum, Wunschliefertermin), dann Pos, Artikelnummer, Bezeichnung, Menge,
-   Einheit, Preis, Status, Grund. Die Abschlussseite bietet sie zum Herunterladen an.
+6. **Excel-Datei**, gebaut im Code-Node „Excel-Datei bauen“ (`kern/excel.js`, ohne Bibliothek): Zeilen 1–3 der Kopf
+   untereinander (Kunde, Bestelldatum, Wunschliefertermin; Beschriftung fett, Wert in Spalte C, Daten als echtes
+   Excel-Datum, eine Kalenderwoche bleibt Text), Zeile 4 leer, Zeile 5 der Tabellenkopf fett auf Grau, fixiert und beim Druck
+   auf jeder Seite wiederholt. Ab Zeile 6 die Positionen in den Spalten A–H: Pos, Artikelnummer, Bezeichnung, Menge,
+   Einheit, Preis (Euro-Format), Status, Grund. `OK` grün, `PRÜFEN` orange, die ganze `PRÜFEN`-Zeile hellorange. A4 quer, eine
+   Seite breit. Die Abschlussseite bietet die Datei zum Herunterladen an.
 
 **Prüfregeln je Position** (`kern/ergebnis.js`), jede mit eigenem Grund in der Spalte „Grund“:
 
@@ -73,7 +77,7 @@ Artikelnummern werden ohne Leerraum und ohne Groß- und Kleinschreibung verglich
 „Stueck“, „Stk“ und „St“ gelten als dieselbe Einheit. Ohne Artikelliste entfällt der Abgleich. Ein fehlender Preis ändert den
 Status nicht.
 
-Die Logik steckt in vier JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau diese Bytes vor der Marke
+Die Logik steckt in fünf JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau diese Bytes vor der Marke
 `// ==== Treiber, nicht Teil des Kerns ====`; dahinter steht nur, was n8n braucht (Items lesen, Binärdaten holen). Die Tests
 unter [`tests/`](tests/) prüfen dieselben Dateien, `tools/pruefe-kern.py` den Gleichstand mit dem Export.
 
@@ -94,10 +98,10 @@ Liefertermin „KW 51/2026“ wörtlich.
 | PDF-Text lesen | Extract from File 1.1, PDF | Textebene, alle Seiten zusammen | – |
 | Ohne Textebene? | If 2.2 | Text leer → Scan-Zweig | – |
 | Claude fragen | HTTP Request 4.2 | `POST https://api.anthropic.com/v1/messages`, Zeitgrenze 120 s, Wiederholung bei Fehler | Anthropic (`anthropicApi`) |
-| Als Excel-Datei | Convert to File 1.1, XLSX | Blatt „Bestellung“, ohne Kopfzeile aus Feldnamen | – |
+| Excel-Datei bauen | Code 2 | formatierte XLSX, Blatt „Bestellung“ (`kern/excel.js`); Convert to File kennt weder Schrift, Füllung, Spaltenbreite noch Druckeinrichtung | – |
 | Abschlussseite | Form 2.3, Abschluss | gibt die Excel-Datei zurück, wartet höchstens 15 Minuten | – |
 
-Dazu vier Code-Nodes (v2): „Artikelliste und PDF bereitstellen“, „JPEG aus Scan lösen“, „Anfrage bauen“, „Ergebnis bauen“.
+Dazu vier weitere Code-Nodes (v2): „Artikelliste und PDF bereitstellen“, „JPEG aus Scan lösen“, „Anfrage bauen“, „Ergebnis bauen“.
 Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Dauer des Laufs.
 
 ## Einrichtung
@@ -116,20 +120,20 @@ Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Daue
 7. **Erreichbarkeit.** Liegt n8n hinter einem Proxy mit eigener Anmeldung, braucht der Formularpfad (`/form/<Pfad>`) und der
    Rückweg der Abschlussseite (`/form-waiting/*`) eine Ausnahme. In meiner Instanz ist das eine Caddy-Regel mit Drossel je IP;
    ohne sie stünde das Formular hinter zwei Passwörtern.
-8. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/): die Excel-Datei muss in den Spalten A bis G
-   [`ergebnis-text.xlsx`](beispiele/ergebnis-text.xlsx) gleichen. Spalte H trägt bei `OK` den Grund von Claude, und der ist von
-   Lauf zu Lauf anders formuliert (siehe unten).
+8. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/): Kopf in Zeilen 1–3 und ab Zeile 6 Pos, Artikelnummer, Menge,
+   Einheit, Preis und Status (Spalten A, B, D bis G) wie in [`ergebnis-text.xlsx`](beispiele/ergebnis-text.xlsx). Bezeichnung und
+   Grund (C und H) schreibt Claude von Lauf zu Lauf leicht anders ab bzw. formuliert sie anders (siehe unten).
 
 ## Gemessen, nicht angenommen
 
 - **Läufe von außen über das Formular** am 01.12.2026, auf der exportierten Fassung, je mit `artikelliste.csv`:
-  Text-PDF 1 731 Token Eingabe und 775 Ausgabe, Scan 5 992 und 637 Token; die Datei stand nach 6 bis 8 s bereit. Zu
+  Text-PDF 1 731 Token Eingabe und 783 Ausgabe, Scan 5 992 und 639 Token; die Datei stand nach 8 bzw. 11 s bereit. Zu
   2 $ / 10 $ je Million Token (Sonnet 5.5) sind das rund 1,1 Cent und 1,8 Cent (US-Dollar) je Bestellung.
 - **Claude formuliert den Grund jedes Mal anders, auch bei gleicher Anfrage.** Zwei Läufe mit byte-gleicher Anfrage ergaben
   in fünf von sechs Positionen einen anderen Grund und einmal `sicher` = falsch statt wahr — die Position stand ohnehin auf
-  `PRÜFEN`, weil die Einheit nicht zur Liste passt. Artikelnummer, Bezeichnung, Menge, Einheit und Preis waren in allen Läufen
-  gleich, in drei Läufen je Beleg. Deshalb entscheidet über den Status der Code, und der Probelauf vergleicht nur die Spalten A
-  bis G.
+  `PRÜFEN`, weil die Einheit nicht zur Liste passt. Artikelnummer, Menge, Einheit und Preis waren in allen vier Läufen je
+  Beleg gleich; die Bezeichnung einmal nicht - im vierten Lauf ließ Claude bei einer Position den Zusatz „100 Stück“ weg (Status
+  unverändert `PRÜFEN`). Deshalb entscheidet über den Status der Code, und der Probelauf vergleicht nur Status und Zahlen.
 - **Erfolgreiche Läufe:** Solange die Abschlussseite wartet, steht der Lauf mit allen Daten in n8n; danach markiert n8n ihn als
   gelöscht und entfernt ihn rund eine Stunde später endgültig, Datenbank und Binärdateien (gemessen am 30.11.2026 in 4-Minuten-
   Abständen).
@@ -138,7 +142,7 @@ Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Daue
 
 ## Testabdeckung
 
-- **Kernlogik:** 94 Tests, ohne Abhängigkeiten, ohne npm:
+- **Kernlogik:** 111 Tests, ohne Abhängigkeiten, ohne npm:
 
   ```bash
   cd workflows/bestellerfassung && node --test        # Node 22 oder neuer
@@ -146,9 +150,11 @@ Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Daue
 
   Je Modul die Regeln und Fehlerfälle: CSV-Trenner, Anführungszeichen, BOM, Spaltenvarianten (`artikelliste`); Länge,
   Zeilenenden, Filterketten, fehlendes `endstream`, unvollständiges JPEG (`scan`); Modell, Systemtext, Schema (`anfrage`);
-  jeder Grund der Spalte „Grund“ mit eigenem Test, `stop_reason`, Einheiten (`ergebnis`). Dazu ein Test, der aus der
-  aufgezeichneten Antwort von Claude und der Beispiel-Artikelliste genau die Zeilen der Beispiel-Excel-Datei baut.
-  42 Regeln, jede einzeln im Code ausgebaut (Mutation): jede macht mindestens einen Test rot.
+  jeder Grund der Spalte „Grund“ mit eigenem Test, `stop_reason`, Einheiten (`ergebnis`); Kopf in Zeilen 1–3 mit Datum,
+  Tabellenkopf fett, grau und fixiert, Euro-Format, Farben je Status, Spalten A–H, Druck, ZIP und CRC (`excel`, gelesen aus der
+  erzeugten Datei). Dazu Tests, die aus der aufgezeichneten Antwort von Claude und der Beispiel-Artikelliste genau die Zeilen
+  des Laufs und Byte für Byte die heruntergeladene Excel-Datei bauen. 68 Regeln (42 in den ersten vier Modulen, 26 in
+  `excel.js`), jede einzeln im Code ausgebaut (Mutation): jede macht mindestens einen Test rot.
 - **In n8n:** je ein Lauf mit Text-PDF und mit Scan von außen über das Formular (siehe oben). Nicht in n8n gemessen: XLSX-
   Artikelliste in dieser Fassung (der Zweig lief am 30.11.2026 in der Fassung davor), Fehlerläufe, mehrseitige Scans.
 
@@ -170,7 +176,7 @@ Kein Postfach, keine Tabelle, keine Datenbank: die Daten leben nur für die Daue
 
 ```
 workflows/   der Workflow, bereinigt (Credential-IDs und Webhook-IDs entfernt)
-kern/        vier Module, byte-gleich mit den Code-Nodes
-tests/       94 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Excel-Zeilen
+kern/        fünf Module, byte-gleich mit den Code-Nodes
+tests/       111 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen des Laufs
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, echte Excel-Ausgabe des Workflows
 ```

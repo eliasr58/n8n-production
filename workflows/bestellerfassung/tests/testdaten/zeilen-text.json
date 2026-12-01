@@ -1,11 +1,11 @@
 [
- ["Kunde", "Kunde Beispiel 01", "Bestelldatum", "01.12.2026", "Wunschliefertermin", "14.12.2026", null, null],
- [null, null, null, null, null, null, null, null],
- ["Pos", "Artikelnummer", "Bezeichnung", "Menge", "Einheit", "Preis", "Status", "Grund"],
- [1, "VP-1001", "Faltkarton 1-wellig; 300 x 200 x 150 mm", 500, "Stk", 0.48, "OK", "Artikelnummer, Bezeichnung, Menge und Einheit eindeutig angegeben."],
- [2, "VP-1004", "Faltkarton 2-wellig, 400 x 300 x 300 mm", 200, "Stück", 1.12, "OK", "Alle Angaben eindeutig im Beleg."],
- [3, "VP-2010", "Packband PP braun, 50 mm x 66 m", 36, "Rolle", 1.35, "OK", "Alle Angaben eindeutig im Beleg."],
- [4, "VP-2101", "Stretchfolie 500 mm, 23 my, 6 Rollen", 6, "Rolle", 9.15, "PRÜFEN", "Bezeichnung nennt 6 Rollen, Einheit ist Rolle; unklar, ob 6 Rollen oder 6 Umkartons bestellt sind.; Einheit Rolle passt nicht zur Artikelliste (Karton)"],
- [5, "VP-3050", "Luftpolsterfolie 1000 mm x 100 m", 4, "Rolle", 24.9, "PRÜFEN", "Artikelnummer nicht in der Artikelliste"],
- [6, "VP-3001", "Versandtasche DIN A4, selbstklebend, 100 Stück", null, "Pck", 6.8, "PRÜFEN", "Die Menge fehlt; die 100 gehört zur Bezeichnung und ist keine bestellte Anzahl.; fehlt Menge"]
+ {"A": "Kunde", "B": "Kunde Beispiel 01", "C": "Bestelldatum", "D": "01.12.2026", "E": "Wunschliefertermin", "F": "14.12.2026", "G": "", "H": ""},
+ {"A": "", "B": "", "C": "", "D": "", "E": "", "F": "", "G": "", "H": ""},
+ {"A": "Pos", "B": "Artikelnummer", "C": "Bezeichnung", "D": "Menge", "E": "Einheit", "F": "Preis", "G": "Status", "H": "Grund"},
+ {"A": 1, "B": "VP-1001", "C": "Faltkarton 1-wellig; 300 x 200 x 150 mm", "D": 500, "E": "Stk", "F": 0.48, "G": "OK", "H": "Alle Felder eindeutig im Beleg angegeben."},
+ {"A": 2, "B": "VP-1004", "C": "Faltkarton 2-wellig, 400 x 300 x 300 mm", "D": 200, "E": "Stück", "F": 1.12, "G": "OK", "H": "Alle Felder eindeutig im Beleg angegeben."},
+ {"A": 3, "B": "VP-2010", "C": "Packband PP braun, 50 mm x 66 m", "D": 36, "E": "Rolle", "F": 1.35, "G": "OK", "H": "Alle Felder eindeutig im Beleg angegeben."},
+ {"A": 4, "B": "VP-2101", "C": "Stretchfolie 500 mm, 23 my, 6 Rollen", "D": 6, "E": "Rolle", "F": 9.15, "G": "PRÜFEN", "H": "Bezeichnung nennt 6 Rollen, Einheit ist Rolle; unklar, ob 6 Rollen oder 6 Umkartons gemeint sind.; Einheit Rolle passt nicht zur Artikelliste (Karton)"},
+ {"A": 5, "B": "VP-3050", "C": "Luftpolsterfolie 1000 mm x 100 m", "D": 4, "E": "Rolle", "F": 24.9, "G": "PRÜFEN", "H": "Artikelnummer nicht in der Artikelliste"},
+ {"A": 6, "B": "VP-3001", "C": "Versandtasche DIN A4, selbstklebend", "D": "", "E": "Pck", "F": 6.8, "G": "PRÜFEN", "H": "Menge fehlt; 100 Stück gehört zur Bezeichnung (Packungsinhalt), die bestellte Anzahl Packungen ist nicht angegeben.; fehlt Menge"}
 ]
