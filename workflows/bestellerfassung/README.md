@@ -19,6 +19,10 @@ Betriebs. Claude liest die Bestellung und gibt Kunde, Daten und Positionen als f
 entscheidet danach Code, nicht das Modell:** Jede Position wird gegen feste Regeln und die Artikelliste geprüft. Heraus kommt
 eine Excel-Datei mit einer Zeile je Position und dem Status `OK` oder `PRÜFEN`, bei `PRÜFEN` mit allen Gründen.
 
+Die Excel-Datei ist nur das Ausgabeformat dieser Demo. Die Prüfung liefert Zeilen mit Status und Grund; im Betrieb gehen sie
+dorthin, wo sie gebraucht werden, etwa als CSV-Import in die Warenwirtschaft oder direkt an ein ERP. Dafür wird nur der letzte
+Schritt getauscht.
+
 **Für wen sie sich lohnt:** Betriebe mit vielen wiederkehrenden B2B-Bestellungen per Mail oder PDF, etwa Verbrauchsmaterial,
 Verpackung oder Komponenten, deren Artikelstamm als Liste vorliegt.
 
