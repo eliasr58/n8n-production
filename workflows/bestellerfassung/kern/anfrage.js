@@ -1,13 +1,15 @@
-// Bestellerfassung, Kernlogik: die Anfrage an Claude (Messages API) bauen.
+// Bestellerfassung, Kernlogik: die Anfrage an das Modell bauen (Chat Completions, OpenAI-Format; IONOS AI Model Hub).
 //
 // Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Ein Text-PDF geht als Text in die Nachricht, ein Scan als
-// JPEG-Bild. Die Antwort ist festes JSON nach ANFRAGE_SCHEMA, erzwungen ueber Structured Outputs
-// (output_config.format, JSON-Schema); ergebnis.js prueft sie danach Position fuer Position.
-// Feste Modell-ID; ein Wechsel ist eine Aenderung an genau dieser Stelle mit neuem Testlauf. Das Modell kennt weder
-// temperature noch eine erzwungene Werkzeugwahl; Denken auf der niedrigsten Stufe (thinking between_tools).
+// JPEG-Bild (image_url mit data-URL). Die Antwort ist ein JSON-Objekt (response_format json_object); das Schema
+// ANFRAGE_SCHEMA steht im Systemtext, antwort.js prueft die Antwort selbst dagegen. Kein json_schema: damit lief das
+// Modell am 03.12.2026 nach einem typografischen Anfuehrungszeichen in eine Leerraum-Schleife bis max_tokens (Lauf 17503).
+// Deshalb auch die Regel gegen Anfuehrungszeichen in Textfeldern.
+// Feste Modell-ID; ein Wechsel ist eine Aenderung an genau dieser Stelle mit neuem Testlauf. temperature 0.
+// Das Modell denkt vor der Antwort (Denk-Token zaehlen in max_tokens); 8000 wie im Lesetest (hoechstens 5813).
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
-var ANFRAGE_MODELL = 'claude-sonnet-5-5';
+var ANFRAGE_MODELL = 'Qwen/Qwen3.8-27B';
 
 var ANFRAGE_SYSTEM = [
   'Du überträgst eine Kundenbestellung (zum Beispiel ein Bestellformular) in das vorgegebene JSON-Format.',
@@ -20,7 +22,14 @@ var ANFRAGE_SYSTEM = [
   '- sicher=true nur, wenn Artikelnummer, Bezeichnung, Menge und Einheit eindeutig im Beleg stehen. grund: ein kurzer Satz.',
   '- Daten im Format TT.MM.JJJJ, wie im Beleg. Steht statt eines Datums etwas anderes da (zum Beispiel eine Kalenderwoche), übernimm es wörtlich.',
   '- Kopfzeilen, Summen, leere Zeilen und Hinweise sind keine Positionen.',
+  "- In Textfeldern keine Anführungszeichen, auch keine typografischen. Stattdessen einfache Apostrophe (') oder weglassen.",
 ].join('\n');
+
+// Systemnachricht: die Regeln, dann das Schema, nach dem antwort.js die Antwort prueft.
+function anfrageSystem() {
+  return ANFRAGE_SYSTEM + '\n\nAntworte nur mit einem JSON-Objekt nach diesem JSON-Schema, ohne Text davor oder danach:\n' +
+    JSON.stringify(ANFRAGE_SCHEMA);
+}
 
 var ANFRAGE_SCHEMA = {
   type: 'object',
@@ -56,7 +65,7 @@ function anfrageBauen(jpegBase64, text) {
   let inhalt;
   if (typeof jpegBase64 === 'string') {
     inhalt = [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegBase64 } },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + jpegBase64 } },
       { type: 'text', text: 'Die Bestellung liegt als Scan vor (Bild oben). Erfasse sie.' },
     ];
   } else {
@@ -66,14 +75,13 @@ function anfrageBauen(jpegBase64, text) {
   }
   return {
     model: ANFRAGE_MODELL,
+    temperature: 0,
     max_tokens: 8000,
-    thinking: { type: 'between_tools' },
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANFRAGE_SCHEMA } },
-    system: ANFRAGE_SYSTEM,
-    messages: [{ role: 'user', content: inhalt }],
+    response_format: { type: 'json_object' },
+    messages: [{ role: 'system', content: anfrageSystem() }, { role: 'user', content: inhalt }],
   };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { ANFRAGE_MODELL, ANFRAGE_SYSTEM, ANFRAGE_SCHEMA, anfrageBauen };
+  module.exports = { ANFRAGE_MODELL, ANFRAGE_SYSTEM, ANFRAGE_SCHEMA, anfrageSystem, anfrageBauen };
 }
