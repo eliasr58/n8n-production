@@ -2,14 +2,15 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · ein Workflow, 16 Nodes · **getestet mit n8n 2.34.4** am 04.12.2026 (zwei Läufe mit Text-PDF und
-einer mit Scan, von außen über das Formular, auf der Fassung, deren Export hier liegt) · **das Formular liegt hinter Basic Auth**
+**Status:** aktiv als Demo · ein Workflow, 16 Nodes · **getestet mit n8n 2.34.4** am 04. und 07.12.2026 (drei Läufe mit
+Text-PDF und zwei mit Scan, von außen über das Formular, auf der Fassung, deren Export hier liegt) · **das Formular liegt hinter Basic Auth**
 mit eigenen Zugangsdaten nur für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind
 erfunden: Lieferant „Lieferant Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
 **Modell:** seit 04.12.2026 `Qwen/Qwen3.8-27B` über den IONOS AI Model Hub. Bis dahin fragte die Demo Claude
-(`claude-sonnet-5-5`); aus dieser Fassung stammen die Beispieldateien, das Bild oben und die aufgezeichneten Antworten unter
-`tests/testdaten/` (siehe [Gemessen, nicht angenommen](#gemessen-nicht-angenommen)).
+(`claude-sonnet-5-5`); aus dieser Fassung stammen die Beispieldateien und die aufgezeichneten Antworten unter
+`tests/testdaten/`. Das Bild oben zeigt einen Lauf mit IONOS vom 07.12.2026 (siehe
+[Gemessen, nicht angenommen](#gemessen-nicht-angenommen)).
 
 ## Problem und für wen
 
@@ -165,6 +166,9 @@ Dauer des Laufs.
   Scan (4 344 und 847 Token). Zu 0,40 € / 2,70 € je Million Token Ein-/Ausgabe (IONOS, netto) sind das 0,88–0,95 Cent je
   Text-PDF und 0,40 Cent je Scan, berechnet aus den Token der Antwort. Text: drei `OK`, drei `PRÜFEN` wie im Beispiel; Scan:
   fünf `OK`, Kopf „KW 51/2026“. In keinem Lauf war ein neuer Versuch nötig.
+- **Läufe für das Bild oben** am 07.12.2026, gleiche Belege und Fassung: Text-PDF 908 Token Eingabe und 3 638 Ausgabe
+  (3 161 davon Denken), 1,02 Cent, die Datei stand nach 22 s bereit; Scan 4 344 und 956 Token, 0,43 Cent, Datei nach 6 s
+  (gemessen vom Aufruf des Formulars bis zur heruntergeladenen Datei). Status wie oben, kein neuer Versuch.
 - **Vor dem Einspielen sieben Aufrufe direkt gegen die API** (fünfmal derselbe Text, dazu Text- und Scan-Beispiel): alle mit
   `finish_reason` `stop`, alle gültig, kein neuer Versuch, Status je Beleg gleich. Die Ausgabe-Token schwankten beim
   selben Text zwischen 2 883 und 4 065, fast nur im Denken.
@@ -206,13 +210,13 @@ Dauer des Laufs.
   einzeln im Code ausgebaut: jede machte mindestens einen Test rot. Seitdem neu bzw. geändert: `antwort.js` und `anfrage.js`.
   In `antwort.js` sind zwei Regeln so geprüft (nur `finish_reason` `stop` ist gültig; ungültig heißt `PRÜFEN`), beide machen
   einen Test rot; die übrigen neuen Regeln nicht.
-- **In n8n:** zwei Läufe mit Text-PDF, einer mit Scan und einer mit falschem Token, von außen über das Formular (siehe oben).
+- **In n8n:** drei Läufe mit Text-PDF, zwei mit Scan und einer mit falschem Token, von außen über das Formular (siehe oben).
   Nicht in n8n gemessen: der neue Versuch („IONOS erneut fragen“ ist am Server nie gelaufen), XLSX-Artikelliste in dieser
   Fassung (der Zweig lief am 30.11.2026 in einer früheren Fassung), mehrseitige Scans.
 
 ## Grenzen
 
-- **Der neue Versuch ist an echten Antworten nicht vorgekommen** (0 von 10 Aufrufen). Belegt ist er nur in den Tests und
+- **Der neue Versuch ist an echten Antworten nicht vorgekommen** (0 von 12 Aufrufen). Belegt ist er nur in den Tests und
   offline mit einer aufgezeichneten ungültigen Antwort.
 - **Die Kosten schwanken mit dem Denken des Modells.** Dieselbe Anfrage brauchte zwischen 2 883 und 4 065
   Ausgabe-Token.
