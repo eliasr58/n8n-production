@@ -4,7 +4,8 @@
 //
 // Aufbau des Blatts "Bestellung":
 //   Zeilen 1-3  Kopfblock untereinander: Beschriftung (fett, ueber A:B) und Wert in C; Daten als echtes Excel-Datum
-//   Zeile 4     leer
+//   Zeile 4     Hinweis (fett, orange, Beschriftung ueber A:B, Text ab C), wenn die Kopfzeile G = 'Hinweis' und in H einen
+//               Text traegt (pruefung.js, seit 08.12.2026); sonst leer - dann ist die Datei byte-gleich wie vorher
 //   Zeile 5     Tabellenkopf fett auf Grau, fixiert und beim Druck auf jeder Seite wiederholt
 //   ab Zeile 6  Positionen; Bezeichnung und Grund breit mit Umbruch, Preis im Euro-Format, Status OK gruen,
 //               PRUEFEN orange, die ganze Zeile einer PRUEFEN-Position hellorange
@@ -111,7 +112,15 @@ function xlBlatt(zeilen) {
     blatt.zellen.push(zeile);
     blatt.verbunden.push('A' + (i + 1) + ':B' + (i + 1));
   });
-  blatt.zellen.push([null, null, null, null, null, null, null, null]);
+  const hinweis = k.G === 'Hinweis' ? xlText(k.H) : '';
+  if (hinweis) {
+    blatt.zellen.push([{ t: 's', v: 'Hinweis', stil: 'kopfTitel' }, null, { t: 's', v: hinweis, stil: 'kopfHinweis' },
+      null, null, null, null, null]);
+    blatt.verbunden.push('A4:B4');
+    blatt.hinweis = true;
+  } else {
+    blatt.zellen.push([null, null, null, null, null, null, null, null]);
+  }
 
   blatt.zellen.push(XL_SPALTEN.map((s) => ({ t: 's', v: xlText(kopf[s]), stil: 'tabKopf' + s })));
   blatt.hoehen[XL_KOPFZEILE] = 20;
@@ -312,6 +321,8 @@ function xlZip(dateien) {
 function xlDatei(zeilen) {
   const blatt = xlBlatt(zeilen);
   const stile = xlStile();
+  // Stil des Hinweises nur bei Bedarf und zuletzt: die Nummern der anderen Stile bleiben, ohne Hinweis aendert sich nichts
+  if (blatt.hinweis) stile.kopfHinweis = { schrift: 3, fuell: 0, rand: 0, fmt: 0, h: 'left' };
   const index = Object.fromEntries(Object.keys(stile).map((n, i) => [n, i]));
   const strings = { map: new Map(), liste: [] };
   const sheet = xlSheetXml(blatt, index, strings);

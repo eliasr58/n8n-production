@@ -139,3 +139,22 @@ test('Datei: gleiche Eingabe, gleiche Bytes; ZIP ohne Kompression mit richtiger 
   assert.equal(xl.XL_DATEINAME, 'Bestellung erfasst.xlsx');
   assert.equal(xl.XL_MIME, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 });
+
+// Seit 08.12.2026: Hinweis aus pruefung.js (Kopfzeile G = 'Hinweis', H = Text) in Zeile 4; ohne Hinweis bleibt alles wie vorher.
+test('Hinweis in Zeile 4: Beschriftung fett ueber A:B, Text fett und orange ab C; Stil nur bei Bedarf', () => {
+  const z = zeilen([pos({})]);
+  z[0] = Object.assign({}, z[0], { G: 'Hinweis', H: 'Möglicherweise unvollständig - gelesen 1 von 2 Seiten' });
+  const x = liesXlsx(xl.xlDatei(z));
+  assert.equal(x.zellen.A4.wert, 'Hinweis');
+  assert.equal(x.zellen.A4.stil.fett, true);
+  assert.equal(x.zellen.C4.wert, 'Möglicherweise unvollständig - gelesen 1 von 2 Seiten');
+  assert.equal(x.zellen.C4.stil.fett, true);
+  assert.equal(x.zellen.C4.stil.schrift, 'FF843C0C');
+  assert.match(x.blatt, /<mergeCell ref="A4:B4"\/>/);
+  assert.equal(x.zellen.A5.wert, 'Pos', 'Tabellenkopf bleibt in Zeile 5');
+  const ohne = xl.xlDatei(zeilen([pos({})]));
+  const leer = zeilen([pos({})]);
+  leer[0] = Object.assign({}, leer[0], { G: 'Hinweis', H: '  ' });
+  assert.ok(xl.xlDatei(leer).equals(ohne), 'leerer Hinweis: Datei byte-gleich wie ohne');
+  assert.ok(!liesXlsx(ohne).stile.some((s) => s.schrift === 'FF843C0C' && !s.fuell), 'ohne Hinweis kein zusaetzlicher Stil');
+});

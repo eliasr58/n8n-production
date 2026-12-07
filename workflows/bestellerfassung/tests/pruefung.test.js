@@ -1,0 +1,172 @@
+'use strict';
+// pruefung.js: Zahlenformat, Preiseinheit, Rechenprobe, Vollstaendigkeit, Kunde gegen Empfaenger, Einheiten.
+// Faelle nach der Lesepruefung vom 07.12.2026 (L21, S06, S12, S13, L22, Kopf Kunde). Alle Werte erfunden.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const pf = require('../kern/pruefung.js');
+const er = require('../kern/ergebnis.js');
+const aw = require('../kern/antwort.js');
+
+const EMPF = 'Lieferant Beispiel GmbH';
+const K = { empfaenger: EMPF, seiten: 1 };
+const pos = (menge, einzelpreis, gesamtpreis, extra = {}) => ({ artikelnummer: 'VP-1001', bezeichnung: 'Faltkarton', menge,
+  einheit: 'Stk', einzelpreis, preiseinheit: '', rabatt: '', gesamtpreis, sicher: true, grund: 'eindeutig', ...extra });
+const erf = (positionen, extra = {}) => ({ kunde: 'Kunde Beispiel 01', bestelldatum: '01.12.2026', wunschliefertermin: '14.12.2026',
+  seiten: 1, seiten_laut_beleg: null, anzahl_positionen: positionen.length, anzahl_bestellungen: 1, belegsumme: '', positionen, ...extra });
+const zeilen = (e, k = K, liste = null) => pf.pfZeilen(e, liste, k, er.ergZeilen);
+const status = (z) => z.slice(3).map((x) => x.G);
+const hinweis = (z) => (z[0].G === 'Hinweis' ? z[0].H : '');
+
+test('Zahl wie gedruckt: eindeutig, mehrdeutig, nicht lesbar', () => {
+  assert.deepEqual(pf.pfZahl('0,92').werte, [0.92]);
+  assert.deepEqual(pf.pfZahl('3.485,00').werte, [3485]);
+  assert.deepEqual(pf.pfZahl('9,730.00').werte, [9730]);
+  assert.deepEqual(pf.pfZahl('0.650').werte, [0.65], 'fuehrende 0: Dezimaltrenner');
+  assert.deepEqual(pf.pfZahl('1.000.000').werte, [1000000]);
+  assert.deepEqual(pf.pfZahl('5,000').werte, [5000, 5], 'mehrdeutig');
+  assert.deepEqual(pf.pfZahl('1.250').werte, [1250, 1.25], 'mehrdeutig');
+  assert.deepEqual(pf.pfZahl('4,35 €').werte, [4.35]);
+  assert.deepEqual(pf.pfZahl(12).werte, [12]);
+  assert.equal(pf.pfZahl('').leer, true);
+  assert.deepEqual(pf.pfZahl('lt. RV').werte, []);
+  assert.deepEqual(pf.pfZahl('1,2,3').werte, []);
+});
+
+test('Zahlenformat je Beleg: belegt, keins, Widerspruch', () => {
+  assert.equal(pf.pfFormat(['0,92', '5,000'].map(pf.pfZahl)), ',');
+  assert.equal(pf.pfFormat(['3,250.00', '5,000'].map(pf.pfZahl)), '.');
+  assert.equal(pf.pfFormat(['5,000', '500'].map(pf.pfZahl)), null);
+  assert.equal(pf.pfFormat(['0,92', '0.65'].map(pf.pfZahl)), 'widerspruch');
+  assert.deepEqual(pf.pfLesarten(pf.pfZahl('5,000'), '.'), [5000]);
+  assert.deepEqual(pf.pfLesarten(pf.pfZahl('5,000'), ','), [5]);
+});
+
+test('Preiseinheit: Ziffern, C, Tausend, sonst 1 ("je m" ist Meter)', () => {
+  for (const [t, w] of [['', 1], ['je 100', 100], ['Preis/100 Stk', 100], ['per C', 100], ['pro 1000', 1000], ['je Tausend', 1000],
+    ['je Stück', 1], ['je m', 1], [null, 1]]) assert.equal(pf.pfPreiseinheit(t), w, String(t));
+});
+
+test('L21: "Preis je 100" - mit Preiseinheit umgerechnet und OK, ohne Preiseinheit PRUEFEN (vorher 92 € OK)', () => {
+  const mit = zeilen(erf([pos('2.000', '92,00', '1.840,00', { preiseinheit: 'je 100' })], { belegsumme: '1.840,00' }));
+  assert.deepEqual(status(mit), ['OK']);
+  assert.equal(mit[3].F, 0.92);
+  assert.equal(mit[3].D, 2000);
+  assert.match(mit[3].H, /^Preis je 100 umgerechnet \(92,00\)/);
+  assert.equal(hinweis(mit), '');
+  const ohne = zeilen(erf([pos('2.000', '92,00', '1.840,00')]));
+  assert.deepEqual(status(ohne), ['PRÜFEN']);
+  assert.match(ohne[3].H, /^Preiseinheit unklar - der Positionsbetrag passt nur zu Preis je 100/);
+});
+
+test('S06: "5,000" und "1,250" - englisches Format aus den Betraegen, dann eindeutig (vorher 5 und 1,25)', () => {
+  const e = erf([pos('5,000', '0.650', '3,250.00'), pos('1,250', '2.400', '3,000.00')], { belegsumme: '6,250.00' });
+  const z = zeilen(e);
+  assert.deepEqual(z.slice(3).map((x) => x.D), [5000, 1250]);
+  assert.deepEqual(status(z), ['OK', 'OK']);
+});
+
+test('mehrdeutige Zahl ohne Format: Rechenprobe entscheidet, sonst PRUEFEN', () => {
+  const probe = zeilen(erf([pos('1,250', '3', '3750')]));
+  assert.equal(probe[3].D, 1250, '1250 x 3 = 3750, 1,25 x 3 nicht');
+  assert.deepEqual(status(probe), ['OK']);
+  const belegt = zeilen(erf([pos('1,250', '2,4', '3000')]));
+  assert.deepEqual(status(belegt), ['PRÜFEN'], '2,4 belegt das Dezimalkomma: 1,25 x 2,4 passt nicht zu 3000');
+  const ohne = zeilen(erf([pos('1,250', '', '', { einheit: 'kg' })]));
+  assert.deepEqual(status(ohne), ['PRÜFEN']);
+  assert.match(ohne[3].H, /^Zahl mehrdeutig \(1,250\)/);
+});
+
+test('Stueckzahlen sind ganz: "2.500 Stk" ist ohne weitere Zahl eindeutig 2500', () => {
+  const z = zeilen(erf([pos('2.500', 'lt. RV', '')]));
+  assert.equal(z[3].D, 2500);
+  assert.deepEqual(status(z), ['OK']);
+  assert.equal(z[3].F, '', 'lt. RV ist kein Preis');
+  assert.match(z[3].H, /Preis laut Beleg lt\. RV/);
+  assert.deepEqual(status(zeilen(erf([pos('500', '4,3,5', '')]))), ['PRÜFEN'], 'Ziffern, aber nicht lesbar');
+  assert.deepEqual(status(zeilen(erf([pos('5,000', '', '')]))), ['PRÜFEN'], '5,000 und 5 sind beide ganz');
+});
+
+test('Rechenprobe mit Rabatt; passt sie nicht: PRUEFEN mit Grund', () => {
+  assert.deepEqual(status(zeilen(erf([pos('1.000', '0,291', '282,27', { rabatt: '3,0' })]))), ['OK']);
+  const falsch = zeilen(erf([pos('360', '4,95', '1.188,00')]));
+  assert.deepEqual(status(falsch), ['PRÜFEN']);
+  assert.match(falsch[3].H, /^Menge x Preis passt nicht zum Positionsbetrag \(1\.188,00\)/);
+});
+
+test('Belegsumme fehlt im Ergebnis (Seite 2 nicht gelesen): Hinweis oben, ganzer Beleg PRUEFEN', () => {
+  const z = zeilen(erf([pos('500', '4,35', '2.175,00'), pos('200', '2,10', '420,00')], { belegsumme: '3.485,00' }));
+  assert.match(hinweis(z), /^Möglicherweise unvollständig - Belegsumme 3\.485,00 weicht von der Summe der Positionen 2595,00 ab$/);
+  assert.deepEqual(status(z), ['PRÜFEN', 'PRÜFEN']);
+  assert.ok(z.slice(3).every((x) => x.H.startsWith('Beleg prüfen, siehe Hinweis oben')));
+});
+
+test('Vollstaendigkeit: Seiten, Zahl der Positionen, Seite x von y, nicht gemeldet', () => {
+  const p2 = [pos('500', '', ''), pos('200', '', '')];
+  assert.match(hinweis(zeilen(erf(p2, { seiten: 1 }), { empfaenger: EMPF, seiten: 2 })), /gelesen 1 von 2 Seiten/);
+  assert.match(hinweis(zeilen(erf(p2, { anzahl_positionen: 3 }))), /der Beleg nennt 3 Positionen, übertragen 2/);
+  assert.match(hinweis(zeilen(erf(p2, { seiten_laut_beleg: 2 }))), /der Beleg nennt 2 Seiten, die Datei hat 1/);
+  assert.match(hinweis(zeilen(erf(p2, { anzahl_positionen: null, seiten: null }))), /Zahl der Positionen nicht gemeldet; Seitenzahl nicht gemeldet/);
+  assert.match(hinweis(zeilen(erf(p2), { empfaenger: EMPF, seiten: 2, bilder: 1 })), /1 Bilder für 2 Seiten/);
+  assert.equal(hinweis(zeilen(erf(p2))), '');
+});
+
+test('S13: zwei Bestellungen in einer Datei - Hinweis, ganzer Beleg PRUEFEN', () => {
+  const z = zeilen(erf([pos('500', '', ''), pos('200', '', '')], { anzahl_bestellungen: 2 }));
+  assert.equal(hinweis(z), 'Mehrere Bestellungen in einer Datei (2) - bitte einzeln erfassen');
+  assert.deepEqual(status(z), ['PRÜFEN', 'PRÜFEN']);
+});
+
+test('keine Position: Hinweis und eine Zeile PRUEFEN', () => {
+  const z = zeilen(erf([]));
+  assert.match(hinweis(z), /keine Position erkannt/);
+  assert.equal(z.length, 4);
+  assert.equal(z[3].G, 'PRÜFEN');
+});
+
+test('Kunde: leer, gleich dem Empfaenger (auch verstuemmelt), Empfaenger fehlt -> Hinweis, PRUEFEN', () => {
+  const p = [pos('500', '', '')];
+  for (const kunde of ['Lieferant Beispiel GmbH', 'Lieferant Beispiel', 'ferant Beispiel GmbH', 'Lieferant Beispeil GmbH']) {
+    const z = zeilen(erf(p, { kunde }));
+    assert.equal(hinweis(z), 'Kunde unklar - erfasst ist der Empfänger Lieferant Beispiel GmbH', kunde);
+    assert.deepEqual(status(z), ['PRÜFEN']);
+  }
+  assert.equal(hinweis(zeilen(erf(p, { kunde: '' }))), 'Kunde fehlt');
+  assert.equal(hinweis(zeilen(erf(p), { seiten: 1 })), 'Kunde nicht prüfbar - Empfänger nicht angegeben');
+  assert.equal(hinweis(zeilen(erf(p, { kunde: 'Kunde Beispiel 01' }))), '');
+  assert.equal(pf.pfGleicheFirma('Huber Kunststofftechnik GmbH', 'Beispielwerk Kunststoffteile GmbH'), false);
+});
+
+test('Einheiten: pcs, pc, EA, each, St. gelten als Stk - im Beleg und in der Artikelliste; fehlende bleibt PRUEFEN', () => {
+  for (const e of ['pcs', 'pc', 'EA', 'each', 'St.', 'Stück', 'STK']) assert.equal(pf.pfEinheit(e), 'Stk', e);
+  const liste = [{ artikelnummer: 'VP-1001', einheit: 'ST' }];
+  assert.deepEqual(status(zeilen(erf([pos('500', '', '', { einheit: 'pcs' })]), K, liste)), ['OK'], 'L22: vorher PRUEFEN');
+  assert.deepEqual(status(zeilen(erf([pos('500', '', '', { einheit: '' })]), K, liste)), ['PRÜFEN']);
+});
+
+test('ungueltige Antwort (antwZeilen): Kopf mit Hinweis, alle Zeilen PRUEFEN mit dem festen Grund', () => {
+  const p = { ok: false, erfassung: null, fehler: 'Antwort unvollstaendig - finish_reason length' };
+  const z = aw.antwZeilen(p, null, (e, l) => pf.pfZeilen(e, l, { ...K, antwort_ok: false }, er.ergZeilen));
+  assert.match(hinweis(z), /^Möglicherweise unvollständig - KI-Antwort unvollständig oder ungültig/);
+  assert.deepEqual(status(z), ['PRÜFEN']);
+  assert.equal(z[3].H, aw.ANTW_GRUND_UNGUELTIG);
+});
+
+test('Meldung statt Ergebnis: Kopf mit Hinweis, eine Zeile PRUEFEN, Aufbau wie ergZeilen', () => {
+  const z = pf.pfMeldungZeilen('Beleg nicht lesbar - JBIG2');
+  assert.equal(z[0].A, 'Kunde');
+  assert.equal(z[2].A, 'Pos');
+  assert.equal(hinweis(z), 'Beleg nicht lesbar - JBIG2');
+  assert.deepEqual(status(z), ['PRÜFEN']);
+});
+
+test('nie OK, wenn ein Hinweis da ist', () => {
+  const faelle = [
+    erf([pos('500', '', '')], { anzahl_bestellungen: 2 }), erf([pos('500', '', '')], { kunde: EMPF }),
+    erf([pos('500', '4,35', '2.175,00')], { belegsumme: '9.999,00' }), erf([pos('500', '', '')], { anzahl_positionen: 7 }),
+  ];
+  for (const e of faelle) {
+    const z = zeilen(e);
+    assert.ok(hinweis(z), JSON.stringify(e).slice(0, 80));
+    assert.ok(status(z).every((s) => s === 'PRÜFEN'));
+  }
+});

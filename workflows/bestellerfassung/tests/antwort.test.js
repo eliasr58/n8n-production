@@ -10,11 +10,15 @@ const er = require('../kern/ergebnis.js');
 const S = an.ANFRAGE_SCHEMA;
 const GRUND = 'KI-Antwort unvollständig, bitte von Hand prüfen';
 const LISTE = [{ artikelnummer: 'VP-1001', einheit: 'Stk' }, { artikelnummer: 'VP-2010', einheit: 'Rolle' }];
+// Seit 08.12.2026 mit den neuen Feldern (Zahlen duerfen Text oder Zahl sein); ergZeilen liest nur Zahlen, daher hier Zahlen.
 const ERFASSUNG = {
   kunde: 'Kunde Beispiel 01', bestelldatum: '01.12.2026', wunschliefertermin: '14.12.2026',
+  seiten: 1, seiten_laut_beleg: null, anzahl_positionen: 2, anzahl_bestellungen: 1, belegsumme: '',
   positionen: [
-    { artikelnummer: 'VP-1001', bezeichnung: 'Faltkarton', menge: 500, einheit: 'Stk', einzelpreis: 0.48, sicher: true, grund: 'eindeutig' },
-    { artikelnummer: 'VP-2010', bezeichnung: 'Packband', menge: 36, einheit: 'Rolle', einzelpreis: null, sicher: true, grund: 'eindeutig' },
+    { artikelnummer: 'VP-1001', bezeichnung: 'Faltkarton', menge: 500, einheit: 'Stk', einzelpreis: 0.48, preiseinheit: '', rabatt: '',
+      gesamtpreis: '', sicher: true, grund: 'eindeutig' },
+    { artikelnummer: 'VP-2010', bezeichnung: 'Packband', menge: 36, einheit: 'Rolle', einzelpreis: null, preiseinheit: '', rabatt: '',
+      gesamtpreis: '', sicher: true, grund: 'eindeutig' },
   ],
 };
 const antwort = (content, finish = 'stop') => ({
@@ -65,7 +69,8 @@ test('nie eine Zeile OK ohne gueltige Antwort', () => {
     antwort('{kaputt'),
     antwort(''),
     antwort(JSON.stringify({ ...ERFASSUNG, extra: 1 })),
-    antwort(JSON.stringify({ ...ERFASSUNG, positionen: [{ ...ERFASSUNG.positionen[0], menge: '500' }] })),
+    // seit 08.12.2026 ist Menge als Text gueltig (wie gedruckt); ungueltig bleibt ein anderer Typ
+    antwort(JSON.stringify({ ...ERFASSUNG, positionen: [{ ...ERFASSUNG.positionen[0], menge: true }] })),
     { choices: [] },
     null,
   ];
