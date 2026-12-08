@@ -225,3 +225,75 @@ test('S16: verdeckter Preis mit gedruckter Belegsumme - Hinweis oben, der ganze 
   assert.match(hinweis(z), /^Möglicherweise unvollständig - Belegsumme nicht prüfbar/);
   assert.deepEqual(status(z), ['PRÜFEN', 'PRÜFEN', 'PRÜFEN', 'PRÜFEN']);
 });
+
+// Artikelliste als Ergebnis von liLesen (liste.js, Auftrag 08.12.2026): Preis, Einheit, doppelte Nummern, Meldung, Infozeile
+Object.assign(global, require('../kern/inflate.js'), pf);
+const li = require('../kern/liste.js');
+const liste = (text) => li.liLesen(Buffer.from(text), 'liste.csv');
+const vp = (nr, menge, preis, einheit = 'Stk', extra = {}) => pos(menge, preis, '', { artikelnummer: nr, einheit, ...extra });
+
+test('Liste mit Preis: Abweichung ueber 0,5 Cent und 0,1 % -> PRUEFEN mit Grund; innerhalb: OK', () => {
+  const l = liste('Artikelnummer;Einheit;Preis\nVP-1001;Stk;0,45\nVP-1004;Stk;1,12\nVP-2010;Rolle;1,354\n');
+  const z = zeilen(erf([vp('VP-1001', '500', '0,48'), vp('VP-1004', '200', '1,12'), vp('VP-2010', '36', '1,35', 'Rolle')]), K, l);
+  assert.deepEqual(status(z), ['PRÜFEN', 'OK', 'OK']);
+  assert.match(z[3].H, /^Preis 0,48 weicht von der Artikelliste ab \(0,45\)/);
+  assert.equal(z[0].I, 'Kopfzeile 1, 3 Artikel | Spalten Artikelnummer = Artikelnummer, Einheit = Einheit, Preis = Preis');
+});
+
+test('Liste mit Preiseinheit: Listenpreis 48,00 je 100 gegen Belegpreis 0,48 je Stueck -> OK; ohne Belegpreis keine Preispruefung', () => {
+  const l = liste('Artikelnummer;Einheit;Preis;PE\nVP-1001;Stk;48,00;100\n');
+  assert.deepEqual(status(zeilen(erf([vp('VP-1001', '500', '0,48')]), K, l)), ['OK']);
+  assert.deepEqual(status(zeilen(erf([vp('VP-1001', '500', '')]), K, l)), ['OK']);
+  assert.deepEqual(status(zeilen(erf([vp('VP-1001', '500', '4,80', 'Stk', { preiseinheit: 'je 10' })]), K, l)), ['OK'], 'Beleg je 10');
+});
+
+test('andere Einheit als in der Liste: Grund Einheit, keine zweite Meldung zum Preis', () => {
+  const l = liste('Artikelnummer;Einheit;Preis\nVP-2101;Karton;54,90\n');
+  const z = zeilen(erf([vp('VP-2101', '6', '9,15', 'Rolle')]), K, l);
+  assert.deepEqual(status(z), ['PRÜFEN']);
+  assert.equal(z[3].H, 'Einheit Rolle passt nicht zur Artikelliste (Karton)');
+});
+
+test('Liste ohne Einheit: Einheit nicht geprueft, Preis schon; Infozeile sagt es', () => {
+  const l = liste('Artikelnummer;Preis\nVP-2101;54,90\nVP-1001;0,48\n');
+  const z = zeilen(erf([vp('VP-1001', '500', '0,48', 'Karton'), vp('VP-2101', '6', '9,15', 'Rolle')]), K, l);
+  assert.deepEqual(status(z), ['OK', 'PRÜFEN']);
+  assert.equal(z[4].H.split('; ')[0], 'Preis 9,15 weicht von der Artikelliste ab (54,90)');
+  assert.match(z[0].I, /ohne Spalte Einheit - Einheit nicht geprüft/);
+});
+
+test('Liste ohne Preis: nur Nummer und Einheit, Infozeile sagt "Preis nicht geprueft"', () => {
+  const l = liste('Artikelnummer;Einheit\nVP-1001;Stk\n');
+  const z = zeilen(erf([vp('VP-1001', '500', '9,99'), vp('VP-9999', '1', '1,00')]), K, l);
+  assert.deepEqual(status(z), ['OK', 'PRÜFEN']);
+  assert.match(z[4].H, /^Artikelnummer nicht in der Artikelliste/);
+  assert.match(z[0].I, /ohne Spalte Preis - Preis nicht geprüft$/);
+});
+
+test('doppelte Nummer mit unterschiedlichen Angaben: die Position dazu PRUEFEN, die anderen nicht', () => {
+  const l = liste('Artikelnummer;Einheit;Preis\nVP-1001;Stk;0,48\nVP-1004;Stk;1,12\nVP-1001;Stk;0,52\n');
+  const z = zeilen(erf([vp('VP-1001', '500', '0,48'), vp('VP-1004', '200', '1,12')]), K, l);
+  assert.deepEqual(status(z), ['PRÜFEN', 'OK']);
+  assert.match(z[3].H, /^Artikelnummer mehrfach in der Artikelliste mit unterschiedlichen Angaben \(Zeilen 2, 4\)/);
+  assert.match(z[0].I, /1 Artikelnummer mehrfach mit unterschiedlichen Angaben \(VP-1001 Zeilen 2\/4\)/);
+});
+
+test('Liste nicht verwendbar: Hinweis mit den gefundenen Spalten, Abgleich ohne Liste, alle Positionen PRUEFEN', () => {
+  const l = liste('Code;Text;ME\nVP-1001;Karton;Stk\n');
+  const z = zeilen(erf([vp('VP-1001', '500', '0,48')]), K, l);
+  assert.deepEqual(status(z), ['PRÜFEN']);
+  assert.match(hinweis(z), /^Artikelliste nicht verwendbar - keine Spalte für die Artikelnummer erkannt \(gefundene Spalten in Zeile 1 sind Code, Text, ME\)/);
+  assert.equal(z[0].I, undefined);
+});
+
+test('Standardliste als liLesen-Ergebnis: Zeilen gleich wie mit dem Array (alter Weg), nur die Infozeile kommt dazu', () => {
+  const text = 'Artikelnummer;Einheit\nVP-1001;Stk\nVP-2010;Rolle\nvp-2101 ;Karton\n';
+  const al = require('../kern/artikelliste.js');
+  const e = erf([vp('VP-1001', '500', ''), vp('VP-2010', '36', '', 'Rolle'), vp('VP-2101', '6', '', 'Rolle'), vp('VP-7777', '1', ''),
+    vp('', '2', ''), vp('VP-1001', '5', '', 'pcs')]);
+  const alt = zeilen(e, K, al.alArtikel(al.alCsvZeilen(text)));
+  const neu = zeilen(e, K, liste(text));
+  assert.deepEqual(neu.slice(1), alt.slice(1));
+  assert.deepEqual(Object.assign({}, neu[0], { I: undefined }), Object.assign({}, alt[0], { I: undefined }));
+  assert.ok(neu[0].I && !alt[0].I);
+});

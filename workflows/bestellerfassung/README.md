@@ -2,11 +2,11 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · ein Workflow, 21 Nodes · **getestet mit n8n 2.34.4** am 08.12.2026 auf der Fassung, deren Export
-hier liegt: 57 erfundene Belege im Prüfstand und ein Lauf von außen über das Formular (Scan mit verdecktem Preis ohne
-Belegsumme); die vier Läufe von außen vom 07.12.2026 (Fax, Scan mit zwei Seiten, Text-PDF mit 33 Positionen, Scan in einem
-nicht lesbaren Bildformat) liefen auf der Fassung davor, die sich nur in der Regel für fehlende Preise, Mengen und
-Positionsbeträge unterscheidet · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
+**Status:** aktiv als Demo · ein Workflow, 19 Nodes · **getestet mit n8n 2.34.4** am 08.12.2026 auf der Fassung, deren Export
+hier liegt: drei Läufe von außen über das Formular (Artikelliste mit fremden Spaltennamen, zweiseitiger Scan mit Flate-Bildern,
+Artikelliste mit 10.000 Zeilen), 17 Testlisten und die 57 erfundenen Belege des Prüfstands, deren Anfragen an das Modell
+gegenüber der Fassung davor Byte für Byte gleich sind; frühere Läufe von außen (Fax, Scan mit zwei Seiten, Text-PDF mit 33
+Positionen, nicht lesbares Bildformat, verdeckter Preis) liefen auf früheren Fassungen · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
 für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden: Lieferant „Lieferant
 Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
@@ -42,17 +42,14 @@ Artikelnummern.
 
 ```mermaid
 flowchart TB
-    F["Formular „Bestellung hochladen“<br/>Basic Auth · PDF, optional Artikelliste, Pflichtfeld Empfänger"] --> S{"Artikelliste?"}
-    S -- "XLSX" --> X["Artikelliste lesen<br/>Extract from File"]
-    S -- "CSV oder keine" --> B
-    X --> B["Artikelliste und PDF bereitstellen<br/>kern/artikelliste.js"]
+    F["Formular „Bestellung hochladen“<br/>Basic Auth · PDF, optional Artikelliste, Pflichtfeld Empfänger"] --> B["Artikelliste und PDF bereitstellen<br/>kern/liste.js: XLSX, XLS oder CSV, Kopfzeile und Spalten selbst gefunden"]
     B --> T["PDF-Text lesen<br/>Extract from File, alle Seiten"]
     T --> O{"Ohne Textebene?"}
     O -- "ja, Scan" --> J["Bilder aus Scan lösen<br/>kern/scan.js, kern/bilder.js: alle Bilder in Seitenfolge"]
     J --> L{"Bilder lesbar?"}
-    L -- "nein: JBIG2, JPEG 2000, Flate …" --> M["Meldung bauen<br/>kern/pruefung.js"]
+    L -- "nein: JBIG2, JPEG 2000, CMYK …" --> M["Meldung bauen<br/>kern/pruefung.js"]
     L -- "ja" --> FX{"Fax umwandeln?"}
-    FX -- "ja, CCITT" --> G["Fax-Bild umwandeln<br/>Edit Image: TIFF → JPEG"]
+    FX -- "ja, Fax oder Flate" --> G["Fax-Bild umwandeln<br/>Edit Image: TIFF oder PNG → JPEG"]
     FX -- "nein" --> A
     G --> A
     O -- "nein" --> A["Anfrage bauen<br/>kern/anfrage.js: Text oder alle Bilder, Empfänger"]
@@ -63,24 +60,25 @@ flowchart TB
     I2 --> P2["Zweite Antwort prüfen<br/>kern/antwort.js"]
     N -- "nein" --> E
     P2 --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position"]
-    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Farben, Druck"]
+    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck"]
     M --> XL
     XL --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
     AB --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
 ```
 
-1. **Formular.** Pflichtfeld „Bestellung“ (PDF), optional „Artikelliste“ (XLSX oder CSV mit den Spalten Artikelnummer und
-   Einheit), **Pflichtfeld „Empfänger“**: die eigene Firma, an die die Bestellung gerichtet ist. Ohne diesen Namen hielt das
-   Modell den Adressblock oft für den Kunden.
-2. **Artikelliste.** CSV mit `;`, `,` oder Tabulator (erkannt an der Kopfzeile), Felder in Anführungszeichen, BOM am Anfang,
-   LF oder CRLF. Spalten werden am Namen erkannt, auch als „Art.-Nr.“, „Artikel-Nr.“, „Mengeneinheit“ oder „ME“.
+1. **Formular.** Pflichtfeld „Bestellung“ (PDF), optional „Artikelliste“ (XLSX, XLS oder CSV), **Pflichtfeld „Empfänger“**:
+   die eigene Firma, an die die Bestellung gerichtet ist. Ohne diesen Namen hielt das Modell den Adressblock oft für den Kunden.
+2. **Artikelliste** (`kern/liste.js`, Abschnitt [Artikelliste](#artikelliste)): so, wie sie im Betrieb vorliegt. Die Liste geht
+   nie an das Modell; sie wird nur im Code mit den Positionen verglichen (gemessen in den Laufdaten, siehe unten).
 3. **Text oder Bild.** Hat das PDF eine Textebene, geht der Text aller Seiten an das Modell, mit Seitenmarken, wenn sich die
    Seiten trennen lassen. Ohne Textebene löst ein Code-Node **alle Bilder** des PDF in Seitenfolge (Seitenbaum, sonst
    Objektfolge; Masken zählen nicht), ohne Bibliothek und ohne OCR, höchstens 20. JPEG (`DCTDecode`) geht unverändert weiter.
-   Ein **Fax** (`CCITTFaxDecode`, Group 3 oder 4) wird ohne Umrechnung in ein TIFF gefasst; der Knoten „Edit Image“ macht
-   daraus mit GraphicsMagick ein JPEG. Andere Formate (JBIG2, JPEG 2000, Flate, Filterketten) werden nicht gelesen: Die Datei
-   trägt oben die Meldung „Beleg nicht lesbar – das Bildformat … wird nicht unterstützt“, danach endet der Lauf mit einem
-   Fehler, damit ein Fehler-Workflow Bescheid gibt.
+   Ein **Fax** (`CCITTFaxDecode`, Group 3 oder 4) wird ohne Umrechnung in ein TIFF gefasst. **Flate-Bilder** (`FlateDecode`,
+   Grau, RGB oder mit Farbtabelle, 1 bis 8 Bit) werden ebenfalls nicht entpackt: Mit PNG-Predictor tragen die Zeilen schon die
+   Filterbytes eines PNG, die Daten werden unverändert dessen Bildteil; sonst entsteht ein TIFF mit Deflate. Der Knoten
+   „Edit Image“ macht aus TIFF und PNG mit GraphicsMagick ein JPEG. Nicht gelesen werden JBIG2, JPEG 2000, Filterketten und bei
+   Flate CMYK, Lab und Sonderfarben: Die Datei trägt oben die Meldung „Beleg nicht lesbar – das Bildformat … wird nicht
+   unterstützt“ mit dem Grund, danach endet der Lauf mit einem Fehler, damit ein Fehler-Workflow Bescheid gibt.
 4. **Modell** (`Qwen/Qwen3.8-27B`, feste Modell-ID, `temperature` 0, `max_tokens` 16 000) überträgt die Bestellung in ein
    festes JSON-Schema: Kunde (der Besteller, nie der Empfänger), Bestelldatum, Wunschliefertermin, Seiten, Seitenzahl laut
    Beleg („Seite x von y“), Zahl der Positionen, Zahl der Bestellungen, Belegsumme und je Position Artikelnummer, Bezeichnung,
@@ -92,11 +90,26 @@ flowchart TB
    auf `PRÜFEN` mit dem Grund „KI-Antwort unvollständig, bitte von Hand prüfen“, und oben steht „Möglicherweise
    unvollständig“. Ohne gültige Antwort wird keine Zeile `OK`.
 6. **Nachrechnen und Vollständigkeit** (`kern/pruefung.js`), Regeln unten.
-7. **Prüfung je Position** (`kern/ergebnis.js`) gegen Pflichtfelder und Artikelliste.
+7. **Prüfung je Position** (`kern/ergebnis.js`, mit Artikelliste über `kern/pruefung.js`) gegen Pflichtfelder und Artikelliste:
+   Artikelnummer, Einheit und Preis je Einheit, soweit die Liste die Spalte hat.
 8. **Excel-Datei** (`kern/excel.js`, ohne Bibliothek): Zeilen 1–3 der Kopf, **Zeile 4 der Hinweis** (fett, orange), wenn am
-   Beleg etwas nicht stimmt, Zeile 5 der Tabellenkopf, ab Zeile 6 die Positionen in den Spalten A–H: Pos, Artikelnummer,
-   Bezeichnung, Menge, Einheit, Preis je Einheit (Euro-Format), Status, Grund. `OK` grün, `PRÜFEN` orange. Ohne Hinweis ist
-   die Datei Byte für Byte dieselbe wie vor dem Umbau.
+   Beleg etwas nicht stimmt, **Zeile 5 die Artikelliste** (welches Blatt, welche Kopfzeile, welche Spalten, was nicht geprüft
+   wird, doppelte Nummern), wenn eine hochgeladen wurde, darunter der Tabellenkopf und die Positionen in den Spalten A–H: Pos,
+   Artikelnummer, Bezeichnung, Menge, Einheit, Preis je Einheit (Euro-Format), Status, Grund. `OK` grün, `PRÜFEN` orange.
+   Ohne Hinweis und ohne Artikelliste ist die Datei Byte für Byte dieselbe wie vor dem Umbau.
+
+### Artikelliste
+
+| | |
+|---|---|
+| Formate | Excel als XLSX und als XLS (Excel 97–2003), CSV mit `;`, `,` oder Tabulator in UTF-8, UTF-16 mit BOM oder Windows-1252, Dezimalkomma oder -punkt, Felder in Anführungszeichen auch über mehrere Zeilen. Gelesen ohne Bibliothek im Code-Node (eigener ZIP-, XML- und XLS-Leser, Deflate in `kern/inflate.js`) |
+| Kopfzeile | die erste Zeile in den ersten 50 mit einer Spalte für die Artikelnummer; Titel- und Leerzeilen davor fallen weg. Bei mehreren Blättern gilt das erste mit einer solchen Kopfzeile; Zeile 5 der Datei nennt es |
+| Spalten | am Namen, ohne Groß-/Kleinschreibung, Punkte, Bindestriche und Leerzeichen; „netto“, „EUR“ am Ende zählen nicht. Artikelnummer: Artikelnummer, Artikel-Nr., Art.-Nr., ArtNr (stark) oder Nummer, Item, SKU (schwach). Bezeichnung: Bezeichnung, Artikelbezeichnung, Beschreibung, Text. Einheit: Einheit, Mengeneinheit, ME. Preis: Preis, Einzelpreis, Listenpreis, VK. Preiseinheit: Preiseinheit, PE, je |
+| Pflicht | nur die Artikelnummer. Fehlen Einheit oder Preis, wird ohne diese Prüfung abgeglichen, und Zeile 5 sagt es („ohne Spalte Preis – Preis nicht geprüft“) |
+| Werte | Artikelnummern als Text: führende Nullen bleiben (auch aus einem Zahlenformat wie `000000`), „4711.0“ wird „4711“. Preis je Einheit = Preis / Preiseinheit |
+| Nicht eindeutig | zwei Spalten für die Artikelnummer: kein Abbruch, oben die Meldung mit den gefundenen Spaltennamen, alle Positionen `PRÜFEN`. Zwei Spalten für Einheit oder Preis: diese Prüfung entfällt, Zeile 5 nennt die Spalten |
+| Doppelt | dieselbe Artikelnummer mehrmals mit unterschiedlichen Angaben: Zeile 5 nennt sie, die Positionen dazu stehen auf `PRÜFEN`; mit gleichen Angaben ohne Folge |
+| Unbrauchbar | keine Spalte für die Artikelnummer, beschädigte oder fremde Datei: kein Abbruch, oben die Meldung (gefundene Spalten, erwartete Namen), Abgleich ohne Liste, alle Positionen `PRÜFEN` |
 
 **Warum `json_object` und nicht `json_schema`:** Mit `json_schema` lief das Modell am 03.12.2026 nach einem typografischen
 Anführungszeichen in eine Schleife aus Leerraum, bis `max_tokens` erreicht war. Deshalb verlangt die Anfrage nur ein
@@ -126,7 +139,9 @@ JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das
 | Artikelnummer, Bezeichnung, Menge oder Einheit fehlt | „fehlt Menge“, bei mehreren „fehlt Artikelnummer, Menge“ |
 | Preis, Menge oder Positionsbetrag fehlt (oder steht ohne Ziffer da, etwa „lt. RV“), während eine andere Position desselben Belegs einen hat; ein Beleg ganz ohne Preise bleibt unberührt | „Preis fehlt – andere Positionen im Beleg haben einen Preis“ |
 | Artikelnummer steht nicht in der Artikelliste | „Artikelnummer nicht in der Artikelliste“ |
-| Einheit weicht von der Artikelliste ab | „Einheit Rolle passt nicht zur Artikelliste (Karton)“ |
+| Einheit weicht von der Artikelliste ab (nur wenn die Liste eine Spalte Einheit hat) | „Einheit Rolle passt nicht zur Artikelliste (Karton)“ |
+| Preis je Einheit weicht vom Listenpreis je Einheit ab, um mehr als 0,5 Cent und 0,1 % (nur wenn Liste und Beleg einen Preis haben und die Einheit passt) | „Preis 0,48 weicht von der Artikelliste ab (0,45)“ |
+| Artikelnummer mehrfach in der Liste, mit unterschiedlichen Angaben | „Artikelnummer mehrfach in der Artikelliste mit unterschiedlichen Angaben (Zeilen 2, 9)“ |
 | alles erfüllt | Status `OK`, in der Spalte der Grund des Modells |
 
 Als Stück gelten „Stück“, „Stk“, „St“, „pcs“, „pc“, „EA“, „each“, im Beleg wie in der Artikelliste. Eine fehlende Einheit bleibt
@@ -148,13 +163,11 @@ formuliert).
 | Node | Typ | Wofür | Credential |
 |---|---|---|---|
 | Bestellung hochladen | Form Trigger 2.3 | Formular: zwei Dateifelder, Textfeld Empfänger | Basic Auth (`httpBasicAuth`) |
-| Artikelliste? | Switch 3.2 | nach Endung: XLSX, CSV, keine | – |
-| Artikelliste lesen | Extract from File 1.1, XLSX | Zeilen der XLSX-Artikelliste | – |
 | PDF-Text lesen | Extract from File 1.1, PDF | Textebene, alle Seiten zusammen | – |
 | Ohne Textebene? | If 2.2 | Text leer → Scan-Zweig | – |
 | Bilder lesbar? | If 2.2 | nicht lesbares Format → Meldung | – |
-| Fax umwandeln? | If 2.2 | ein TIFF dabei → alle Bilder durch „Fax-Bild umwandeln“ | – |
-| Fax-Bild umwandeln | Edit Image 1 | GraphicsMagick: TIFF (Fax) → JPEG, Größe 100 %, Qualität 90 | – |
+| Fax umwandeln? | If 2.2 | ein TIFF oder PNG dabei → alle Bilder durch „Fax-Bild umwandeln“ | – |
+| Fax-Bild umwandeln | Edit Image 1 | GraphicsMagick: TIFF (Fax, Flate) oder PNG (Flate) → JPEG, Größe 100 %, Qualität 90 | – |
 | IONOS fragen | HTTP Request 4.2 | `POST https://openai.inference.de-txl.ionos.com/v1/chat/completions`, Zeitgrenze 300 s, Wiederholung bei Fehler | Header Auth (`httpHeaderAuth`) |
 | Neuer Versuch nötig? | If 2.2 | `pruefung.ok` ist `false` → neuer Versuch | – |
 | IONOS erneut fragen | HTTP Request 4.2 | wie „IONOS fragen“, mit der Anfrage aus „Antwort prüfen“ | Header Auth (`httpHeaderAuth`) |
@@ -167,7 +180,7 @@ Tabelle, keine Datenbank: die Daten leben nur für die Dauer des Laufs.
 ## Einrichtung
 
 1. **n8n 2.34.4.** Gemessen ist nur diese Version. „Edit Image“ braucht GraphicsMagick; im offiziellen Image von n8n 2.34.4
-   ist es enthalten (gemessen: `GraphicsMagick 1.3.47`, TIFF mit Group 3/4).
+   ist es enthalten (gemessen: `GraphicsMagick 1.3.47`, TIFF mit Group 3/4 und Deflate, PNG mit libpng 1.6.58).
 2. **Credentials** anlegen: „Header Auth“ mit Name `Authorization` und Wert `Bearer <Token>` (Token des IONOS AI Model Hub)
    und „Basic Auth“ mit eigenem Benutzer und Passwort für das Formular.
 3. **Importieren:** neuen Workflow anlegen, *⋯ → Import from file…*,
@@ -222,7 +235,37 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
   („nenne je Position die verdeckten Felder“) erfand das Modell bei einem Beispielbeleg eine fehlende Menge und nannte die
   Position sicher (4 von 6 bzw. 2 von 6 Läufen in zwei Formulierungen, ohne die Zeile 0 von 9), und lesbare Werte unter einem
   Stempel oder Fleck kippten auf `PRÜFEN`. Die Regel steht deshalb nur im Code.
-- **Läufe von außen über das Formular** (07.12.2026, Fassung des Exports): Fax mit CCITT Group 4 über „Fax-Bild umwandeln“
+- **Artikelliste und Flate-Scans** (08.12.2026, Fassung des Exports). 17 erzeugte Testlisten mit derselben Modellantwort zum
+  Beispielbeleg, vorher (Weg der Fassung davor: XLSX nur erstes Blatt mit Kopf in Zeile 1, CSV nur UTF-8) gegen nachher:
+
+  | Testliste | vorher | nachher |
+  |---|---|---|
+  | Spalten SKU, Beschreibung, Mengeneinheit, VK (Komma als Trenner) | Abbruch | erkannt, 3 `OK`, 3 `PRÜFEN` wie mit der Standardliste |
+  | Kopf in Zeile 4 unter Titelzeilen (XLSX) | Abbruch | erkannt, Kopfzeile 4 |
+  | Windows-1252, Semikolon, Dezimalkomma | lief, Umlaute verstümmelt | erkannt, Umlaute richtig |
+  | führende Nullen (Text und Zahlenformat 000000), „4713.0“ | 2 von 4 Nummern „nicht in der Artikelliste“ | 4 von 4 gefunden |
+  | ohne Preisspalte | lief | lief, Zeile 5 „Preis nicht geprüft“ |
+  | zwei Blätter, das erste ohne Tabelle | Abbruch | zweites Blatt, in Zeile 5 genannt |
+  | doppelte Nummer mit zwei Preisen | lief, nicht bemerkt | Position `PRÜFEN`, Zeile 5 nennt die Zeilen |
+  | ohne Spalte Artikelnummer (Code, Text, ME, VK) | Abbruch | kein Abbruch: Meldung mit den gefundenen Spalten, alle `PRÜFEN` |
+  | XLS, zwei Schreiber (xlwt, SheetJS), mit Preiseinheit 100 | nicht annehmbar | erkannt, Preis je Stück 0,48 |
+  | ohne Spalte Einheit | alle `PRÜFEN` („Einheit passt nicht“) | Einheit nicht geprüft, Preis schon |
+  | Listenpreis 0,45 gegen Belegpreis 0,48 | lief, nicht bemerkt | `PRÜFEN` „Preis 0,48 weicht von der Artikelliste ab (0,45)“ |
+  | zwei Spalten für die Artikelnummer | lief (erste genommen) | Meldung „nicht eindeutig“, alle `PRÜFEN` |
+  | Tabulator, BOM, Titelzeile, „Preis netto“ | Abbruch | erkannt, Kopfzeile 2 |
+  | 10.000 Zeilen (XLSX), 3.000 und 3.007 Zeilen (XLS) | XLSX lief, XLS nicht annehmbar | gelesen in 89, 23 und 15 ms |
+
+  Der eigene XLSX- und XLS-Leser liefert auf allen zehn Excel-Testdateien Zelle für Zelle dasselbe wie SheetJS 0.20.3 (66.257
+  Zellen, 0 abweichend, roh oder mit Zahlenformat verglichen), auch bei Texten über mehrere CONTINUE-Sätze. **Gegenprobe:** Die 57 Belege und 7 Beispielläufe des Prüfstands
+  schicken Byte für Byte dieselbe Anfrage an das Modell wie vorher; mit den Standardlisten sind alle Positionszeilen gleich
+  (128 von 128 Ergebnissen, mit und ohne Liste), neu ist nur Zeile 5; 0 falsch `OK`, 0 unnötig `PRÜFEN`.
+  **Flate:** zehn Varianten (Grau, RGB, Farbtabelle als Text und als Flate-Strom, 1 bis 8 Bit, Predictor 1, 2 und 15,
+  `/Decode [1 0]`, Bildmaske) ergeben durch GraphicsMagick im Container Pixel für Pixel das erwartete Bild (10 von 10, vorher
+  10-mal „nicht lesbar“); der zweiseitige Scan mit Flate-Bildern liest dieselben 30 Positionen wie die JPEG-Fassung.
+  **Von außen über das Formular:** Liste mit fremden Spaltennamen wie erwartet, die Anfrage an das Modell enthält keinen Text
+  der Liste (Laufdaten); Flate-Scan über „Fax-Bild umwandeln“, 30 von 30 Positionen; Liste mit 10.000 Zeilen in 0,6 s gelesen,
+  Datei nach 22 s.
+- **Läufe von außen über das Formular** (07.12.2026, frühere Fassung): Fax mit CCITT Group 4 über „Fax-Bild umwandeln“
   gelesen, die handschriftlich geänderte Menge auf `PRÜFEN`; Scan mit zwei Seiten: beide Bilder an das Modell, 30 von 30
   Positionen; Text-PDF mit 33 Positionen: 6 975 von 16 000 Token, Datei nach 31 s; Bildformat JBIG2: Datei mit der Meldung in
   Zeile 4, danach Fehlerlauf und die Mail des Fehler-Workflows. Alle Ergebnisse Zeile für Zeile gleich dem Prüfstand.
@@ -236,30 +279,34 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ## Testabdeckung
 
-- **Kernlogik:** 157 Tests, ohne Abhängigkeiten, ohne npm:
+- **Kernlogik:** 194 Tests, ohne Abhängigkeiten, ohne npm:
 
   ```bash
   cd workflows/bestellerfassung && node --test        # Node 22 oder neuer
   ```
 
-  Je Modul die Regeln und Fehlerfälle: CSV (`artikelliste`); Bilder in Seitenfolge, Masken, CCITT als TIFF mit Photometrie
-  nach `BlackIs1` und `Decode`, nicht lesbare Formate mit Meldung (`bilder`); Zahlenformat, Preiseinheit, Rechenprobe,
+  Je Modul die Regeln und Fehlerfälle: Deflate gegen Node-zlib in allen Stufen und Strategien (`inflate`); XLSX, XLS (zwei
+  Schreiber, CONTINUE-Sätze, Zahlenformat), CSV in drei Kodierungen, Kopfzeile, Synonyme, nicht eindeutige Spalten, Duplikate,
+  beschädigte Dateien (`liste`, 15 Testlisten unter `tests/testdaten/listen/`); Bilder in Seitenfolge, Masken, CCITT als TIFF
+  mit Photometrie nach `BlackIs1` und `Decode`, Flate als PNG oder TIFF mit nachgerechneten Pixeln, nicht lesbare Formate mit
+  Meldung (`bilder`); Listenprüfung mit Preis, Einheit, Duplikaten und unbrauchbarer Liste, Zahlenformat, Preiseinheit, Rechenprobe,
   Vollständigkeit, zwei Bestellungen, Kunde gegen Empfänger, Stück-Einheiten, fehlende Preise, Mengen und Beträge neben
   vorhandenen, „nie `OK` mit Hinweis“ (`pruefung`); Schema,
   Seitenmarken, mehrere Bilder, Empfänger (`anfrage`); `finish_reason`, Schemafehler, neuer Versuch (`antwort`); jeder Grund
   der Spalte „Grund“ (`ergebnis`); Hinweis in Zeile 4, Kopf, Farben, Druck, ZIP (`excel`). Dazu Tests, die aus der
   aufgezeichneten Antwort der Fassung vom 01.12.2026 Byte für Byte die damals heruntergeladene Excel-Datei bauen.
 - **Mutation:** am 01.12.2026 für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
-  `pruefung.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
-- **In n8n:** die vier Läufe oben, von außen über das Formular. Nicht in n8n gemessen: Fax mit Group 3 (nur im Unit-Test), eine
+  `pruefung.js`, `liste.js`, `inflate.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
+- **In n8n:** die Läufe oben, von außen über das Formular. Nicht in n8n gemessen: Fax mit Group 3 (nur im Unit-Test), eine
   abgeschnittene Antwort (`finish_reason` `length`, kam nicht vor), der neue Versuch am Server.
 
 ## Grenzen
 
 - **Nur erfundene Belege.** 57 Eingaben, sauber erzeugt bzw. künstlich verschlechtert; kein echter Scanner, kein echtes Fax,
   kein echtes Handyfoto. Wie gut echte Bestellungen gelesen werden, ist nicht gemessen.
-- **JBIG2, JPEG 2000 und Flate werden nicht gelesen.** Der Beleg bekommt eine Meldung statt eines Ergebnisses. Im Container
-  gibt es dafür keinen Dekoder, der Code-Node darf keine Bibliothek laden.
+- **JBIG2 und JPEG 2000 werden nicht gelesen**, bei Flate nicht CMYK, Lab, Sonderfarben, 16 Bit ohne PNG-Predictor und
+  Predictor 2 unter 8 Bit. Der Beleg bekommt eine Meldung mit dem Grund statt eines Ergebnisses. Im Container gibt es dafür
+  keinen Dekoder, der Code-Node darf keine Bibliothek laden.
 - **Kein seitenweises Lesen.** Sehr lange Belege gehen in einer Anfrage an das Modell; reicht `max_tokens` nicht, wird die
   Antwort ungültig, alles `PRÜFEN` und oben „Möglicherweise unvollständig“. Ab wie vielen Positionen das passiert, ist nicht
   ausgemessen (33 Positionen brauchten 6 975 Token).
@@ -267,9 +314,12 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
   Positionsbetrag) oder die Belegsumme nicht passt. Das Modell meldet verdeckte Felder nicht einzeln (siehe oben, gemessen).
 - **Kunde:** Eine Verstümmelung des Empfängernamens, die weder enthalten noch zu 80 % ähnlich ist, fällt nicht auf.
 - **Ein PDF mit Textebene und zusätzlich gescannten Seiten** wird nur über den Text gelesen.
-- **CSV nur in UTF-8.** Felder über mehrere Zeilen werden nicht unterstützt.
-- **Abgleich nur über Artikelnummer und Einheit.** Kein Preisabgleich mit Vertrags- oder Listenpreisen; Varianten, Rabatte,
-  Duplikate, Änderungen bestehender Bestellungen, abweichende Lieferadressen und fremde Absender prüft der Code nicht.
+- **Artikelliste:** XLS nur ab Excel 97 (kein Excel 5/95), XLSX nicht verschlüsselt und ohne ZIP64, kein ODS; XLS mit Formeln
+  ist nicht getestet. Die Kopfzeile muss in den ersten 50 Zeilen stehen, die Spalten müssen einen der genannten Namen tragen.
+  Alle Testlisten sind erzeugt; wie echte Listen von Betrieben aussehen, ist nicht gemessen.
+- **Abgleich über Artikelnummer, Einheit und Listenpreis.** Staffel-, Kunden- und Vertragspreise und Rabatte kennt der Code
+  nicht: ein Vertragspreis unter dem Listenpreis ergibt `PRÜFEN`. Varianten, Änderungen bestehender Bestellungen, abweichende
+  Lieferadressen und fremde Absender prüft der Code nicht.
 - **Kein Ziel außer der Datei.** Siehe nächster Abschnitt.
 
 ## Nächster Schritt: Übergabe ins ERP (geplant)
@@ -288,10 +338,10 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ```
 workflows/   der Workflow, bereinigt (Credential-IDs und Webhook-IDs entfernt)
-kern/        acht Module, byte-gleich mit den Code-Nodes (scan.js, artikelliste.js und ergebnis.js trägt auch der
-             Belegabgleich)
-tests/       157 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
-             der Fassung vom 01.12.2026
+kern/        zehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+             artikelliste.js steht seit liste.js nur noch dort)
+tests/       194 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+             der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau)
 ```

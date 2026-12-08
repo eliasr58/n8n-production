@@ -17,7 +17,14 @@
 //   Luecken       (Auftrag 08.12.2026, ohne das Modell) Hat eine Position keinen Preis, waehrend mindestens eine andere
 //                 Position desselben Belegs einen hat: PRUEFEN. Ebenso fuer Menge und Positionsbetrag. "Vorhanden" heisst:
 //                 der Wert enthaelt eine Ziffer ('lt. RV' zaehlt als fehlend). Belege ganz ohne Preise bleiben unberuehrt.
-// Der Hinweis steht in der Kopfzeile (G "Hinweis", H Text); excel.js zeigt ihn in Zeile 4 der Datei.
+//   Artikelliste  (Auftrag 08.12.2026) Als Liste kommt entweder wie bisher ein Array [{ artikelnummer, einheit }] (Pruefung
+//                 wie ergZeilen) oder das Ergebnis von liLesen (liste.js). Dann je Position: Artikelnummer in der Liste,
+//                 Einheit nur, wenn die Liste eine eindeutige Spalte Einheit hat, Preis je Einheit gegen den Listenpreis je
+//                 Einheit (Abweichung ueber 0,5 Cent und 0,1 %: PRUEFEN), wenn beide einen Preis haben und die Einheit passt;
+//                 steht die Nummer mehrfach mit unterschiedlichen Angaben in der Liste: PRUEFEN. Ist die Liste nicht
+//                 verwendbar (meldung): Hinweis, Abgleich ohne Liste, ganzer Beleg PRUEFEN. Was erkannt wurde, steht in I.
+// Der Hinweis steht in der Kopfzeile (G "Hinweis", H Text), die Angaben zur Artikelliste in I; excel.js zeigt sie in
+// Zeile 4 bzw. 5 der Datei.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
 var PF_STUECK = ['stück', 'stueck', 'stk', 'stck', 'st', 'pcs', 'pc', 'pce', 'piece', 'pieces', 'ea', 'each'];
@@ -128,6 +135,16 @@ function pfGleicheFirma(a, b) {
   if (x === y) return true;
   if (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x))) return true;
   return pfDice(x, y) >= 0.8;
+}
+
+function pfSchluessel(s) {
+  return pfText(s).toUpperCase().replace(/\s+/g, '');
+}
+
+// Preis fuer einen Grund: 2 Nachkommastellen, mehr nur wenn noetig (hoechstens 4), Dezimalkomma
+function pfPreisText(x) {
+  const r = Math.round(x * 10000) / 10000;
+  return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : String(r)).replace('.', ',');
 }
 
 function pfGanzzahl(v) {
@@ -255,9 +272,44 @@ function pfZeilen(e, liste, kontext, zeilenBauen) {
     });
   });
   const hinweise = pfHinweise(erf, pos, k, format);
-  const listeN = Array.isArray(liste) ? liste.map((a) => Object.assign({}, a, { einheit: pfEinheit(a.einheit) })) : liste;
-  const zeilen = zeilenBauen({ kunde: erf.kunde, bestelldatum: erf.bestelldatum, wunschliefertermin: erf.wunschliefertermin,
-    positionen: pos.map((p) => p.norm) }, listeN);
+  const lst = liste && !Array.isArray(liste) && typeof liste === 'object' && Array.isArray(liste.artikel) ? liste : null;
+  const kopfDaten = { kunde: erf.kunde, bestelldatum: erf.bestelldatum, wunschliefertermin: erf.wunschliefertermin };
+  let zeilen;
+  if (!lst) {
+    const listeN = Array.isArray(liste) ? liste.map((a) => Object.assign({}, a, { einheit: pfEinheit(a.einheit) })) : liste;
+    zeilen = zeilenBauen(Object.assign({}, kopfDaten, { positionen: pos.map((p) => p.norm) }), listeN);
+  } else if (lst.meldung) {
+    hinweise.push(lst.meldung);
+    zeilen = zeilenBauen(Object.assign({}, kopfDaten, { positionen: pos.map((p) => p.norm) }), null);
+  } else {
+    // je Position wie ergZeilen mit einer Liste aus genau dem Artikel, den ergZeilen finden wuerde (letzter mit der Nummer)
+    const katalog = new Map();
+    for (const a of lst.artikel) katalog.set(pfSchluessel(a.artikelnummer), a);
+    const doppelt = new Map((lst.doppelt || []).map((d) => [pfSchluessel(d.artikelnummer), d]));
+    const mitEinheit = !!(lst.spalten && lst.spalten.einheit);
+    const mitPreis = !!(lst.spalten && lst.spalten.preis);
+    const gleicheEinheit = (a, b) => pfEinheit(a).toLowerCase().replace(/[.\s]/g, '') === pfEinheit(b).toLowerCase().replace(/[.\s]/g, '');
+    zeilen = zeilenBauen(Object.assign({}, kopfDaten, { positionen: [] }), null).slice(0, 3);
+    pos.forEach((p, i) => {
+      const schluessel = pfSchluessel(p.norm.artikelnummer);
+      const a = schluessel ? katalog.get(schluessel) : undefined;
+      const einzeln = a ? [{ artikelnummer: a.artikelnummer, einheit: pfEinheit(mitEinheit ? a.einheit : p.norm.einheit) }] : [];
+      const z = Object.assign({}, zeilenBauen(Object.assign({}, kopfDaten, { positionen: [p.norm] }), einzeln)[3], { A: i + 1 });
+      zeilen.push(z);
+      if (!a) return;
+      const d = doppelt.get(schluessel);
+      if (d) {
+        p.pruefen = true;
+        p.gruende.push('Artikelnummer mehrfach in der Artikelliste mit unterschiedlichen Angaben (Zeilen ' + d.zeilen.join(', ') + ')');
+      } else if (mitPreis && a.preis !== null && a.preis !== undefined && p.norm.einzelpreis !== null &&
+        (!mitEinheit || gleicheEinheit(a.einheit, p.norm.einheit)) &&
+        Math.abs(p.norm.einzelpreis - a.preis) > 0.005 + 0.001 * Math.abs(a.preis)) {
+        p.pruefen = true;
+        p.gruende.push('Preis ' + pfPreisText(p.norm.einzelpreis) + ' weicht von der Artikelliste ab (' + pfPreisText(a.preis) + ')');
+      }
+    });
+  }
+  if (lst && lst.info) zeilen[0] = Object.assign({}, zeilen[0], { I: lst.info });
   pos.forEach((p, i) => {
     const z = zeilen[3 + i];
     if (!z || !p.gruende.length) return;
@@ -288,5 +340,5 @@ function pfMeldungZeilen(meldung) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { PF_STUECK, PF_UNVOLLSTAENDIG, PF_LUECKEN, pfText, pfEinheit, pfZahl, pfFormat, pfLesarten, pfPreiseinheit,
-    pfNahe, pfName, pfDice, pfGleicheFirma, pfPosition, pfHinweise, pfZeilen, pfMeldungZeilen };
+    pfNahe, pfName, pfDice, pfGleicheFirma, pfSchluessel, pfPreisText, pfPosition, pfHinweise, pfZeilen, pfMeldungZeilen };
 }

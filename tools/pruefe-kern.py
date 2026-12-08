@@ -12,6 +12,10 @@ Geprueft wird in beide Richtungen:
   2. Jedes Modul in kern/ steht in mindestens einem Code-Node (sonst: Modul fehlt in den Exporten).
 Ein Workflow mit kern/, aber ohne Code-Node mit Marke, gilt als Fehler: ohne Gegenstand meldet ein Pruefer sonst gruen.
 
+Ein Modul, das in keinem Code-Node des eigenen Ordners steht, aber in einem anderen Workflow ueber dessen WIEDERVERWENDET
+(seit 08.12.2026: artikelliste.js der Bestellerfassung, die der Belegabgleich traegt, die Bestellerfassung selbst seit liste.js
+nicht mehr), fehlt nicht: "nur dort". main() sammelt dafuer zuerst, welche wiederverwendeten Module wo in Code-Nodes stehen.
+
 Wiederverwendete Module: Steht in kern/ eine Datei WIEDERVERWENDET (je Zeile ein Pfad relativ zu kern/, "#" leitet einen
 Kommentar ein), duerfen die Code-Nodes auch diese Module tragen, byte-gleich mit der Quelle im anderen Ordner. Sie heissen
 in der Ausgabe "<ordner>/<datei>"; Pruefung 2 gilt fuer sie nicht (die prueft ihr eigener Ordner). Ein Pfad ohne Datei
@@ -70,8 +74,21 @@ def wiederverwendet(ordner):
     return fremd, fehler
 
 
-def pruefe(ordner):
-    """Gibt (zeilen, fehler) fuer einen Workflow-Ordner zurueck."""
+def fremd_benutzt(ordner):
+    """Welche wiederverwendeten Module ("<ordner>/<datei>") stehen in Code-Nodes der Exporte dieses Workflows?"""
+    module = {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))}
+    fremd, _ = wiederverwendet(ordner)
+    alle = dict({n: t for n, t in module.items() if t}, **{n: t for n, t in fremd.items() if t})
+    aus = set()
+    for export in sorted((ordner / "workflows").glob("*.json")):
+        wf = json.loads(export.read_text(encoding="utf-8"))
+        for _, teil in code_nodes(wf.get("nodes", []), export.name):
+            aus.update(n for n in (zerlege(teil, alle) or []) if n in fremd)
+    return aus
+
+
+def pruefe(ordner, anderswo=frozenset()):
+    """Gibt (zeilen, fehler) fuer einen Workflow-Ordner zurueck; anderswo: wiederverwendete Module in anderen Workflows."""
     module = {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))}
     zeilen, fehler, benutzt, anzahl = [], 0, set(), 0
     leer = [n for n, t in module.items() if not t]
@@ -98,6 +115,9 @@ def pruefe(ordner):
         zeilen.append("  FEHLER kein Code-Node mit Kernteil in workflows/*.json")
         fehler += 1
     for n in sorted(set(module) - benutzt):
+        if f"{ordner.name}/{n}" in anderswo:
+            zeilen.append(f"  nur dort  kern/{n} steht nur in Code-Nodes anderer Workflows (WIEDERVERWENDET)")
+            continue
         zeilen.append(f"  FEHLT    kern/{n} steht in keinem Code-Node")
         fehler += 1
     zusatz = f", {len(fremd)} wiederverwendet ({len(benutzt & set(fremd))} in Code-Nodes)" if fremd else ""
@@ -113,8 +133,9 @@ def main(argv):
         print(f"Kein Workflow mit kern/ unter {wurzel}", file=sys.stderr)
         return 1
     gesamt = 0
+    anderswo = set().union(*(fremd_benutzt(o) for o in ordner))
     for o in ordner:
-        zeilen, fehler = pruefe(o)
+        zeilen, fehler = pruefe(o, anderswo)
         print(o.name)
         print("\n".join(zeilen))
         gesamt += fehler

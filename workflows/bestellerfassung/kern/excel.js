@@ -6,7 +6,10 @@
 //   Zeilen 1-3  Kopfblock untereinander: Beschriftung (fett, ueber A:B) und Wert in C; Daten als echtes Excel-Datum
 //   Zeile 4     Hinweis (fett, orange, Beschriftung ueber A:B, Text ab C), wenn die Kopfzeile G = 'Hinweis' und in H einen
 //               Text traegt (pruefung.js, seit 08.12.2026); sonst leer - dann ist die Datei byte-gleich wie vorher
-//   Zeile 5     Tabellenkopf fett auf Grau, fixiert und beim Druck auf jeder Seite wiederholt
+//   Zeile 5     nur wenn eine Artikelliste gelesen wurde (Kopfzeile I, liste.js, seit 08.12.2026): "Artikelliste" und was
+//               erkannt wurde (Blatt, Kopfzeile, Spalten, was nicht geprueft wird, doppelte Nummern); dann ruecken
+//               Tabellenkopf und Positionen eine Zeile tiefer. Ohne I ist die Datei byte-gleich wie vorher.
+//   Zeile 5     Tabellenkopf fett auf Grau, fixiert und beim Druck auf jeder Seite wiederholt (mit Artikelliste Zeile 6)
 //   ab Zeile 6  Positionen; Bezeichnung und Grund breit mit Umbruch, Preis im Euro-Format, Status OK gruen,
 //               PRUEFEN orange, die ganze Zeile einer PRUEFEN-Position hellorange
 // Druck: A4 quer, eine Seite breit, Seitenzahl in der Fusszeile.
@@ -18,7 +21,7 @@ var XL_DATEINAME = 'Bestellung erfasst.xlsx';
 var XL_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 var XL_BLATT = 'Bestellung';
 var XL_SPALTEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-var XL_KOPFZEILE = 5; // Zeile des Tabellenkopfs (1-basiert)
+var XL_KOPFZEILE = 5; // Zeile des Tabellenkopfs (1-basiert) ohne Zeile Artikelliste; mit ihr eine tiefer (blatt.kopfzeile)
 var XL_FARBE = {
   kopf: 'FFD9D9D9', rand: 'FFBFBFBF',
   okFuell: 'FFC6EFCE', okSchrift: 'FF006100',
@@ -121,9 +124,17 @@ function xlBlatt(zeilen) {
   } else {
     blatt.zellen.push([null, null, null, null, null, null, null, null]);
   }
+  const info = xlText(k.I);
+  if (info) {
+    blatt.zellen.push([{ t: 's', v: 'Artikelliste', stil: 'kopfTitel' }, null, { t: 's', v: info, stil: 'kopfInfo' },
+      null, null, null, null, null]);
+    blatt.verbunden.push('A5:B5');
+    blatt.info = true;
+  }
+  blatt.kopfzeile = XL_KOPFZEILE + (info ? 1 : 0);
 
   blatt.zellen.push(XL_SPALTEN.map((s) => ({ t: 's', v: xlText(kopf[s]), stil: 'tabKopf' + s })));
-  blatt.hoehen[XL_KOPFZEILE] = 20;
+  blatt.hoehen[blatt.kopfzeile] = 20;
 
   for (const p of pos) {
     const pruefen = p.G !== 'OK';
@@ -146,9 +157,9 @@ function xlBlatt(zeilen) {
   const breiten = {};
   XL_SPALTEN.forEach((s, i) => {
     let max = 0;
-    for (let r = XL_KOPFZEILE - 1; r < blatt.zellen.length; r++) {
+    for (let r = blatt.kopfzeile - 1; r < blatt.zellen.length; r++) {
       const c = blatt.zellen[r][i];
-      if (c) max = Math.max(max, xlLaenge(c) + (r === XL_KOPFZEILE - 1 ? 3 : 2));
+      if (c) max = Math.max(max, xlLaenge(c) + (r === blatt.kopfzeile - 1 ? 3 : 2));
     }
     breiten[s] = Math.min(Math.max(max, grenzen[s][0]), grenzen[s][1]);
   });
@@ -158,7 +169,7 @@ function xlBlatt(zeilen) {
   blatt.breiten = breiten;
 
   // Hoehen der Positionszeilen aus dem Umbruch von Bezeichnung und Grund
-  for (let r = XL_KOPFZEILE; r < blatt.zellen.length; r++) {
+  for (let r = blatt.kopfzeile; r < blatt.zellen.length; r++) {
     const n = Math.max(xlUmbruchZeilen(blatt.zellen[r][2].v, breiten.C), xlUmbruchZeilen(blatt.zellen[r][7].v, breiten.H));
     if (n > 1) blatt.hoehen[r + 1] = n * 15;
   }
@@ -247,13 +258,13 @@ function xlSheetXml(blatt, index, strings) {
     return '<row r="' + nr + '"' + ht + '>' + zellen + '</row>';
   }).join('');
   const cols = XL_SPALTEN.map((s, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + blatt.breiten[s] + '" customWidth="1"/>').join('');
-  const oben = 'A' + (XL_KOPFZEILE + 1);
+  const oben = 'A' + (blatt.kopfzeile + 1);
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     '<dimension ref="A1:H' + letzte + '"/>' +
-    '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="' + XL_KOPFZEILE + '" topLeftCell="' + oben +
+    '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="' + blatt.kopfzeile + '" topLeftCell="' + oben +
     '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="' + oben + '" sqref="' + oben + '"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="15"/>' +
     '<cols>' + cols + '</cols>' +
@@ -323,6 +334,7 @@ function xlDatei(zeilen) {
   const stile = xlStile();
   // Stil des Hinweises nur bei Bedarf und zuletzt: die Nummern der anderen Stile bleiben, ohne Hinweis aendert sich nichts
   if (blatt.hinweis) stile.kopfHinweis = { schrift: 3, fuell: 0, rand: 0, fmt: 0, h: 'left' };
+  if (blatt.info) stile.kopfInfo = { schrift: 0, fuell: 0, rand: 0, fmt: 0, h: 'left' };
   const index = Object.fromEntries(Object.keys(stile).map((n, i) => [n, i]));
   const strings = { map: new Map(), liste: [] };
   const sheet = xlSheetXml(blatt, index, strings);
@@ -345,8 +357,8 @@ function xlDatei(zeilen) {
       '<workbook xmlns="' + ns + 'spreadsheetml/2006/main" xmlns:r="' + ns + 'officeDocument/2006/relationships">' +
       '<bookViews><workbookView/></bookViews>' +
       '<sheets><sheet name="' + XL_BLATT + '" sheetId="1" r:id="rId1"/></sheets>' +
-      '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">' + XL_BLATT + '!$' + XL_KOPFZEILE + ':$' +
-      XL_KOPFZEILE + '</definedName></definedNames>' +
+      '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">' + XL_BLATT + '!$' + blatt.kopfzeile + ':$' +
+      blatt.kopfzeile + '</definedName></definedNames>' +
       '</workbook>' },
     { name: 'xl/_rels/workbook.xml.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
       '<Relationships xmlns="' + ns + 'package/2006/relationships">' +

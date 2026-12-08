@@ -158,3 +158,21 @@ test('Hinweis in Zeile 4: Beschriftung fett ueber A:B, Text fett und orange ab C
   assert.ok(xl.xlDatei(leer).equals(ohne), 'leerer Hinweis: Datei byte-gleich wie ohne');
   assert.ok(!liesXlsx(ohne).stile.some((s) => s.schrift === 'FF843C0C' && !s.fuell), 'ohne Hinweis kein zusaetzlicher Stil');
 });
+
+test('Infozeile Artikelliste (I): Zeile 5, Tabellenkopf in Zeile 6, fixiert und Drucktitel dort; ohne I unveraendert', () => {
+  const kopf = { A: 'Kunde', B: 'Kunde Beispiel 01', C: 'Bestelldatum', D: '01.12.2026', E: 'Wunschliefertermin', F: '14.12.2026' };
+  const rest = [{}, { A: 'Pos', B: 'Artikelnummer', C: 'Bezeichnung', D: 'Menge', E: 'Einheit', F: 'Preis', G: 'Status', H: 'Grund' },
+    { A: 1, B: 'VP-1001', C: 'Faltkarton', D: 500, E: 'Stk', F: 0.48, G: 'OK', H: 'eindeutig' }];
+  const ohne = xl.xlBlatt([kopf, ...rest]);
+  assert.equal(ohne.kopfzeile, 5);
+  const mit = xl.xlBlatt([Object.assign({}, kopf, { I: 'Blatt Artikel, Kopfzeile 4, 7 Artikel' }), ...rest]);
+  assert.equal(mit.kopfzeile, 6);
+  assert.equal(mit.zellen[4][0].v, 'Artikelliste');
+  assert.equal(mit.zellen[4][2].v, 'Blatt Artikel, Kopfzeile 4, 7 Artikel');
+  assert.equal(mit.zellen[5][1].v, 'Artikelnummer');
+  assert.ok(mit.verbunden.includes('A5:B5'));
+  const datei = xl.xlDatei([Object.assign({}, kopf, { I: 'Blatt Artikel' }), ...rest]).toString('latin1');
+  assert.ok(datei.includes('<pane ySplit="6" topLeftCell="A7"'));
+  assert.ok(datei.includes('Bestellung!$6:$6'));
+  assert.ok(!xl.xlDatei([kopf, ...rest]).toString('latin1').includes('Artikelliste'));
+});

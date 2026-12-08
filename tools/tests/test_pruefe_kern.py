@@ -86,6 +86,32 @@ class PruefeKern(unittest.TestCase):
         self.assertEqual(fehler, 1)
         self.assertIn("  FEHLT    kern/b.js steht in keinem Code-Node", zeilen)
 
+    def test_modul_nur_in_anderem_workflow_fehlt_nicht(self):
+        # quelle/f.js steht in keinem Code-Node von quelle, aber neu traegt es (WIEDERVERWENDET): kein Fehler (08.12.2026,
+        # artikelliste.js der Bestellerfassung steht seit dem Listenleser liste.js nur noch im Belegabgleich)
+        o = self.baue("../../quelle/kern/f.js\n")
+        export(o / "workflows" / "w.json", FREMD + "\n" + A + "\n" + B)
+        q = o.parent / "quelle"
+        (q / "kern" / "g.js").write_text("function g() { return 4; }\n", encoding="utf-8")
+        (q / "workflows").mkdir()
+        export(q / "workflows" / "q.json", "function g() { return 4; }\n")
+        self.assertEqual(pk.fremd_benutzt(o), {"quelle/f.js"})
+        zeilen, fehler = pk.pruefe(q)
+        self.assertEqual(fehler, 1, "ohne Wissen ueber andere Workflows wie bisher")
+        zeilen, fehler = pk.pruefe(q, anderswo={"quelle/f.js"})
+        self.assertEqual(fehler, 0)
+        self.assertIn("  nur dort  kern/f.js steht nur in Code-Nodes anderer Workflows (WIEDERVERWENDET)", zeilen)
+        self.assertEqual(pk.main([str(o.parent)]), 0)
+
+    def test_modul_in_keinem_workflow_bleibt_fehler(self):
+        o = self.baue()
+        export(o / "workflows" / "w.json", A + "\n" + B)
+        q = o.parent / "quelle"
+        (q / "workflows").mkdir()
+        (q / "kern" / "g.js").write_text("function g() { return 4; }\n", encoding="utf-8")
+        export(q / "workflows" / "q.json", "function g() { return 4; }\n")
+        self.assertEqual(pk.main([str(o.parent)]), 1, "f.js traegt niemand")
+
 
 if __name__ == "__main__":
     unittest.main()

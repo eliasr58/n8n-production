@@ -125,3 +125,144 @@ test('/Length direkt, auch wenn "endstream" in den Daten steht; ohne /Length bis
 test('Fehlertext ohne ": " (der Code-Node schneidet bis dorthin ab)', () => {
   assert.throws(() => bd.bdBilder(latin1('3 0 obj\n<< /Subtype /Image >>\nstream\nabc')), (e) => !e.message.includes(': '));
 });
+
+// FlateDecode (seit 08.12.2026): PNG bei PNG-Predictor, TIFF mit Deflate sonst. Pixel ueber Node-zlib nachgerechnet; dass
+// GraphicsMagick im Container dieselben Pixel liest, prueft der Pruefstand des Betriebs.
+const zlib = require('node:zlib');
+Object.assign(global, require('../kern/inflate.js'));
+
+const pngTeile = (b) => {
+  assert.ok(b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])));
+  const teile = {};
+  for (let o = 8; o < b.length;) {
+    const n = b.readUInt32BE(o);
+    const typ = b.toString('latin1', o + 4, o + 8);
+    const daten = b.subarray(o + 8, o + 8 + n);
+    assert.equal(b.readUInt32BE(o + 8 + n), zlib.crc32(b.subarray(o + 4, o + 8 + n)), 'CRC ' + typ);
+    teile[typ] = Buffer.concat([teile[typ] || Buffer.alloc(0), daten]);
+    o += 12 + n;
+  }
+  return teile;
+};
+const tiffTags = (b) => {
+  const o = b.readUInt32LE(4);
+  const t = {};
+  for (let i = 0; i < b.readUInt16LE(o); i++) {
+    const e = o + 2 + i * 12;
+    const typ = b.readUInt16LE(e + 2);
+    const n = b.readUInt32LE(e + 4);
+    const gr = (typ === 3 ? 2 : 4) * n;
+    const ab = gr <= 4 ? e + 8 : b.readUInt32LE(e + 8);
+    t[b.readUInt16LE(e)] = Array.from({ length: n }, (_, k) => (typ === 3 ? b.readUInt16LE(ab + 2 * k) : b.readUInt32LE(ab + 4 * k)));
+  }
+  return t;
+};
+// PNG-Filter rueckgaengig (fuer 8 Bit, bpp Byte je Pixel)
+const entfiltern = (roh, zeilenByte, bpp) => {
+  const aus = [];
+  let vor = Buffer.alloc(zeilenByte);
+  for (let o = 0; o < roh.length; o += zeilenByte + 1) {
+    const f = roh[o];
+    const z = Buffer.from(roh.subarray(o + 1, o + 1 + zeilenByte));
+    for (let i = 0; i < zeilenByte; i++) {
+      const a = i >= bpp ? z[i - bpp] : 0; const b = vor[i]; const c = i >= bpp ? vor[i - bpp] : 0;
+      const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c);
+      z[i] = (z[i] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 0xff;
+    }
+    aus.push(z);
+    vor = z;
+  }
+  return Buffer.concat(aus);
+};
+const grau = (w, h) => Buffer.from(Array.from({ length: w * h }, (_, i) => (i * 7 + (i % w) * 3) & 0xff));
+// PNG-Filter Sub (1) je Zeile, wie ein PDF-Schreiber mit /Predictor 15
+const filternSub = (roh, zeilenByte, bpp) => {
+  const teile = [];
+  for (let o = 0; o < roh.length; o += zeilenByte) {
+    const z = roh.subarray(o, o + zeilenByte);
+    teile.push(Buffer.from([1]), Buffer.from(z.map((v, i) => (v - (i >= bpp ? z[i - bpp] : 0)) & 0xff)));
+  }
+  return Buffer.concat(teile);
+};
+const bildF = (nr, kopf, daten) => objekt(nr, '/Type /XObject /Subtype /Image ' + kopf, daten);
+const flateBild = (nr, kopf, roh) => bildF(nr, '/Filter /FlateDecode ' + kopf, zlib.deflateSync(roh));
+
+test('Flate Grau 8 Bit mit PNG-Predictor 15: PNG mit unveraendertem IDAT, Pixel wie im PDF', () => {
+  const px = grau(37, 11);
+  const strom = zlib.deflateSync(filternSub(px, 37, 1));
+  const b = bd.bdBilder(pdf(bildF(3, '/Filter /FlateDecode /Width 37 /Height 11 /ColorSpace /DeviceGray /BitsPerComponent 8 ' +
+    '/DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns 37 >>', strom)));
+  assert.equal(bd.bdMeldung(b), null);
+  assert.equal(b.bilder[0].art, 'png');
+  const t = pngTeile(b.bilder[0].daten);
+  assert.deepEqual([t.IHDR.readUInt32BE(0), t.IHDR.readUInt32BE(4), t.IHDR[8], t.IHDR[9]], [37, 11, 8, 0]);
+  assert.ok(t.IDAT.equals(strom));
+  assert.ok(entfiltern(zlib.inflateSync(t.IDAT), 37, 1).equals(px));
+});
+
+test('Flate Grau und RGB ohne Predictor: TIFF mit Deflate, Streifen unveraendert; RGB mit drei BitsPerSample', () => {
+  const px = grau(20, 9);
+  const g = bd.bdBilder(pdf(flateBild(3, '/Width 20 /Height 9 /ColorSpace /DeviceGray /BitsPerComponent 8', px))).bilder[0];
+  assert.equal(g.art, 'tiff');
+  const tg = tiffTags(g.daten);
+  assert.deepEqual([tg[259][0], tg[262][0], tg[258], tg[277][0], tg[256][0], tg[257][0]], [8, 1, [8], 1, 20, 9]);
+  assert.ok(zlib.inflateSync(g.daten.subarray(tg[273][0], tg[273][0] + tg[279][0])).equals(px));
+  const rgb = Buffer.concat([px, px, px]);
+  const r = bd.bdBilder(pdf(flateBild(3, '/Width 20 /Height 9 /ColorSpace /DeviceRGB /BitsPerComponent 8', rgb))).bilder[0];
+  const tr = tiffTags(r.daten);
+  assert.deepEqual([tr[262][0], tr[258], tr[277][0]], [2, [8, 8, 8], 3]);
+  assert.ok(zlib.inflateSync(r.daten.subarray(tr[273][0], tr[273][0] + tr[279][0])).equals(rgb));
+});
+
+test('Flate 1 Bit mit /Decode [1 0]: im TIFF WhiteIsZero, im PNG eine umgekehrte Graupalette', () => {
+  const roh = Buffer.from([0b10110000, 0b01000000, 0b11110000]);
+  const t = bd.bdBilder(pdf(flateBild(3, '/Width 4 /Height 3 /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0]', roh))).bilder[0];
+  assert.equal(tiffTags(t.daten)[262][0], 0);
+  const n = bd.bdBilder(pdf(flateBild(3, '/Width 4 /Height 3 /ColorSpace /DeviceGray /BitsPerComponent 1', roh))).bilder[0];
+  assert.equal(tiffTags(n.daten)[262][0], 1);
+  const mitFilter = Buffer.concat([[0, roh[0]], [0, roh[1]], [0, roh[2]]].map((x) => Buffer.from(x)));
+  const p = bd.bdBilder(pdf(flateBild(3, '/Width 4 /Height 3 /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] ' +
+    '/DecodeParms << /Predictor 10 /Columns 4 /BitsPerComponent 1 >>', mitFilter))).bilder[0];
+  const tp = pngTeile(p.daten);
+  assert.deepEqual([tp.IHDR[8], tp.IHDR[9]], [1, 3]);
+  assert.deepEqual([...tp.PLTE], [255, 255, 255, 0, 0, 0]);
+});
+
+test('Flate indiziert: Farbtabelle als Hex-Text (PNG) und als Flate-Strom per Verweis (TIFF mit ColorMap)', () => {
+  const idx = Buffer.from([0, 1, 2, 1, 0, 2]);
+  const p = bd.bdBilder(pdf(flateBild(3, '/Width 3 /Height 2 /ColorSpace [/Indexed /DeviceRGB 2 <FF0000 00FF00 0000FF>] ' +
+    '/BitsPerComponent 8 /DecodeParms << /Predictor 15 /Columns 3 >>', Buffer.from([0, 0, 1, 2, 0, 1, 0, 2])))).bilder[0];
+  const tp = pngTeile(p.daten);
+  assert.equal(tp.IHDR[9], 3);
+  assert.deepEqual([...tp.PLTE], [255, 0, 0, 0, 255, 0, 0, 0, 255]);
+  const tabelle = zlib.deflateSync(Buffer.from([10, 20, 30, 40, 50, 60, 70, 80, 90]));
+  const t = bd.bdBilder(pdf(flateBild(3, '/Width 3 /Height 2 /ColorSpace [/Indexed /DeviceRGB 2 4 0 R] /BitsPerComponent 8', idx),
+    objekt(4, '/Filter /FlateDecode', tabelle))).bilder[0];
+  const tt = tiffTags(t.daten);
+  assert.equal(tt[262][0], 3);
+  assert.equal(tt[320].length, 3 * 256);
+  assert.deepEqual([tt[320][0], tt[320][1], tt[320][2], tt[320][256], tt[320][512 + 2]], [10 * 257, 40 * 257, 70 * 257, 20 * 257, 90 * 257]);
+});
+
+test('Flate ICCBased (Verweis, N 3) ist RGB; Bildmaske ist 1 Bit Grau; TIFF-Predictor 2 bei 8 Bit', () => {
+  const rgb = bd.bdBilder(pdf(flateBild(3, '/Width 2 /Height 1 /ColorSpace 5 0 R /BitsPerComponent 8', Buffer.from([1, 2, 3, 4, 5, 6])),
+    roh(5, '[/ICCBased 6 0 R]'), objekt(6, '/N 3', Buffer.from('icc')))).bilder[0];
+  assert.equal(tiffTags(rgb.daten)[262][0], 2);
+  const m = bd.bdBilder(pdf(flateBild(3, '/Width 8 /Height 1 /ImageMask true', Buffer.from([0x0f])))).bilder[0];
+  assert.deepEqual([tiffTags(m.daten)[258][0], tiffTags(m.daten)[262][0]], [1, 1]);
+  const p2 = bd.bdBilder(pdf(flateBild(3, '/Width 4 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /DecodeParms << /Predictor 2 /Columns 4 >>',
+    Buffer.from([10, 1, 1, 1])))).bilder[0];
+  assert.equal(tiffTags(p2.daten)[317][0], 2);
+});
+
+test('Flate nicht lesbar: CMYK, 1 Bit mit Predictor 2, 16 Bit ohne PNG-Predictor, Predictor passt nicht - Meldung nennt den Grund', () => {
+  for (const [kopf, wort] of [['/Width 2 /Height 1 /ColorSpace /DeviceCMYK /BitsPerComponent 8', 'Flate (CMYK)'],
+    ['/Width 8 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 1 /DecodeParms << /Predictor 2 /Columns 8 /BitsPerComponent 1 >>', 'Predictor 2 mit 1 Bit'],
+    ['/Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 16', '16 Bit ohne PNG-Predictor'],
+    ['/Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /DecodeParms << /Predictor 15 /Columns 3 >>', 'Predictor-Angaben passen nicht']]) {
+    const b = bd.bdBilder(pdf(flateBild(3, kopf, Buffer.from([1, 2, 3, 4]))));
+    assert.equal(b.bilder.length, 0, kopf);
+    const m = bd.bdMeldung(b);
+    assert.ok(m.includes(wort) && !m.includes(': '), m);
+  }
+});
