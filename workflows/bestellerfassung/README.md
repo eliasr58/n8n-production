@@ -2,11 +2,12 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · ein Workflow, 19 Nodes · **getestet mit n8n 2.34.4** am 08.12.2026 auf der Fassung, deren Export
-hier liegt: drei Läufe von außen über das Formular (Artikelliste mit fremden Spaltennamen, zweiseitiger Scan mit Flate-Bildern,
-Artikelliste mit 10.000 Zeilen), 17 Testlisten und die 57 erfundenen Belege des Prüfstands, deren Anfragen an das Modell
-gegenüber der Fassung davor Byte für Byte gleich sind; frühere Läufe von außen (Fax, Scan mit zwei Seiten, Text-PDF mit 33
-Positionen, nicht lesbares Bildformat, verdeckter Preis) liefen auf früheren Fassungen · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
+**Status:** aktiv als Demo · zwei Workflows: Erfassung (24 Nodes) und Kennzahlen mit Wochenbericht (8 Nodes) · **getestet mit
+n8n 2.34.4** am 08.12.2026 auf den Fassungen, deren Export hier liegt: sechs Läufe von außen über das Formular (drei Scans, ein
+Text-PDF mit Artikelliste, ein nicht lesbarer Beleg, ein Fehlerlauf) mit je genau einer Zählzeile, ein Wochenbericht und ein
+Löschlauf im Prüfrahmen, die 57 erfundenen Belege des Prüfstands und 7 Demo-Tests mit unveränderten Ergebnissen; frühere Läufe
+von außen (Artikelliste mit fremden Spaltennamen und 10.000 Zeilen, Flate-Scan, Fax, Scan mit zwei Seiten, Text-PDF mit 33
+Positionen, verdeckter Preis) liefen auf früheren Fassungen · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
 für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden: Lieferant „Lieferant
 Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
@@ -42,7 +43,8 @@ Artikelnummern.
 
 ```mermaid
 flowchart TB
-    F["Formular „Bestellung hochladen“<br/>Basic Auth · PDF, optional Artikelliste, Pflichtfeld Empfänger"] --> B["Artikelliste und PDF bereitstellen<br/>kern/liste.js: XLSX, XLS oder CSV, Kopfzeile und Spalten selbst gefunden"]
+    F["Formular „Bestellung hochladen“<br/>Basic Auth · PDF, optional Artikelliste, Pflichtfeld Empfänger"] --> ZA["Zählzeile anlegen<br/>Postgres: Zeile „läuft“ mit Betrieb und Fassung"]
+    ZA --> B["Artikelliste und PDF bereitstellen<br/>kern/liste.js: XLSX, XLS oder CSV, Kopfzeile und Spalten selbst gefunden"]
     B --> T["PDF-Text lesen<br/>Extract from File, alle Seiten"]
     T --> O{"Ohne Textebene?"}
     O -- "ja, Scan" --> J["Bilder aus Scan lösen<br/>kern/scan.js, kern/bilder.js: alle Bilder in Seitenfolge"]
@@ -62,7 +64,8 @@ flowchart TB
     P2 --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position"]
     E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck"]
     M --> XL
-    XL --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
+    XL --> ZB["Zählzeile bauen und abschließen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
+    ZB --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
     AB --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
 ```
 
@@ -158,6 +161,69 @@ dieselben Dateien, `tools/pruefe-kern.py` den Gleichstand mit dem Export.
 wörtlich. Die Excel-Dateien daneben sind die Ausgabe der Fassung vom 01.12.2026 (Status und Zahlen gleich, Gründe anders
 formuliert).
 
+## Kennzahlen und Wochenbericht
+
+**Eine Zählzeile je Lauf.** Jeder Lauf legt gleich nach dem Formular eine Zeile mit dem Ergebnis „läuft“ an und schließt sie vor
+der Abschlussseite ab; bricht der Lauf ab, setzt der Fehler-Workflow sie auf „Fehler“. So hat jeder Lauf genau eine Zeile, auch
+ein nicht lesbarer Beleg und ein Fehlerlauf. Die Zeile liegt in einer eigenen Postgres-Datenbank
+([`kennzahlen/schema.sql`](kennzahlen/schema.sql)) und enthält nur:
+
+| Feld | Inhalt |
+|---|---|
+| Zeitpunkt, Lauf-ID | Start des Laufs, Ausführungs-ID von n8n |
+| Betrieb | das Formularfeld „Empfänger“ (der Betrieb, nicht der Besteller) |
+| Eingangsweg | „Formular“ |
+| Seiten, Positionen, davon OK, davon PRÜFEN | Zahlen aus der Excel-Tabelle des Laufs |
+| Prüfgründe | Zähler je fester Kategorie, etwa „nicht in der Artikelliste“, „Einheit“, „Preis weicht ab“, „Lücke“, „unsicher“ (16 Kategorien) |
+| Hinweis „Möglicherweise unvollständig“, mit Artikelliste | Ja/Nein |
+| Ergebnis | verarbeitet, nicht lesbar oder Fehler |
+| Dauer, Token, Kosten | Hochladen bis fertige Datei; Token beider Anfragen; Kosten in Cent aus den Token |
+| Fassung | Kennung aus dem Inhalt des Workflows (n8n gibt die `versionId` im Lauf nicht heraus) |
+
+**Nie in der Zeile:** Belegnummer, Name oder Anschrift des Bestellers, Artikelnummern, Bezeichnungen, Preise, Dateinamen,
+Freitext aus dem Beleg. `kern/zaehlung.js` liest aus der Tabelle nur den Status und ordnet jeden Grund über ein festes Muster
+einer Kategorie zu; der Text des Grundes wird verworfen. Die Tabelle sperrt sich selbst gegen Text: Ergebnis, Eingangsweg und
+Fassung nur aus festen Werten, Prüfgründe nur mit bekannten Schlüsseln und ganzen Zahlen, Positionen müssen aufgehen.
+Gemessen: in 128 Zählzeilen aus dem Prüfstand und in allen Zeilen der Läufe von außen kein einziger Wert aus den Belegen
+(Positivkontrolle über dieselbe Suche in den Ergebnisdateien schlägt an). Aufbewahrung 12 Monate, ein Löschlauf jeden Tag um
+03:30; erfolgreiche Läufe speichert n8n weiterhin nicht.
+
+**Wochenbericht.** Ein eigener Workflow schreibt jeden Montag um 07:00 (Europe/Berlin) je Betrieb eine Mail über die Woche von
+Montag bis Sonntag davor (`kern/bericht.js`, fester Textbaustein, jede Zahl aus den Zählzeilen):
+
+- Zahl der Bestellungen und Positionen, Anteil OK und PRÜFEN,
+- die drei häufigsten Prüfgründe im Klartext (Zahl der Positionen),
+- nicht lesbare und fehlgeschlagene Belege, mittlere Durchlaufzeit,
+- Vergleich zur Vorwoche, Summe seit Beginn der Zählung,
+- „Geschätzte Zeitersparnis, auf Basis Ihrer Angabe von X Minuten je Bestellung“, nur wenn der Betrieb seine Minuten je
+  Bestellung von Hand angegeben hat (Bestellungen × Minuten).
+
+Eine Woche ohne Bestellungen ergibt einen kurzen Bericht mit Nullen. Empfänger und Minuten stehen je Betrieb in der Tabelle
+`betriebe`; ohne Empfänger geht der Bericht an die eigene Adresse. Ein Fehler im Bericht löst den Fehler-Workflow aus.
+
+```
+Guten Tag,
+
+hier die Zahlen der Bestellerfassung für <Betrieb> in der Woche von Montag, 07.12.2026, bis Sonntag, 13.12.2026.
+
+Bestellungen verarbeitet: 1 (Vorwoche: 0)
+Positionen: 6 (Vorwoche: 0)
+  davon OK: 3 (50,0 %)
+  davon PRÜFEN: 3 (50,0 %)
+Häufigste Prüfgründe (Zahl der Positionen):
+  1. Artikelnummer nicht in der Artikelliste: 1
+  2. Einheit weicht von der Artikelliste ab: 1
+  3. Artikelnummer, Bezeichnung, Menge oder Einheit fehlt: 1
+Nicht lesbare Belege: 1
+Fehlgeschlagene Läufe: 1
+Mittlere Durchlaufzeit je Beleg: 26,1 Sekunden
+
+Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
+…
+```
+
+(Wortlaut aus dem Prüfrahmen vom 08.12.2026, Betriebsname ersetzt.)
+
 ## Konnektoren
 
 | Node | Typ | Wofür | Credential |
@@ -172,10 +238,16 @@ formuliert).
 | Neuer Versuch nötig? | If 2.2 | `pruefung.ok` ist `false` → neuer Versuch | – |
 | IONOS erneut fragen | HTTP Request 4.2 | wie „IONOS fragen“, mit der Anfrage aus „Antwort prüfen“ | Header Auth (`httpHeaderAuth`) |
 | Abschlussseite | Form 2.3, Abschluss | gibt die Excel-Datei zurück, wartet höchstens 15 Minuten | – |
+| Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres, Rolle mit Lesen, Anlegen, Ändern |
 
-Dazu neun Code-Nodes (v2): „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung bauen“, „Anfrage bauen“,
-„Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Excel-Datei bauen“, „Lesefehler melden“. Kein Postfach, keine
-Tabelle, keine Datenbank: die Daten leben nur für die Dauer des Laufs.
+Dazu zwölf Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung
+bauen“, „Anfrage bauen“, „Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Excel-Datei bauen“, „Zählzeile bauen“,
+„Datei übergeben“, „Lesefehler melden“. Bestellung, Artikelliste und Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt
+nur die Zählzeile.
+
+Workflow „Kennzahlen Bestellerfassung“ ([`workflows/kennzahlen.json`](workflows/kennzahlen.json)): Schedule Trigger 1.2
+(`0 7 * * 1` und `30 3 * * *`), Postgres 2.5 (Zählzeilen und Betriebe lesen; alte Zeilen löschen mit einer Rolle, die nur
+lesen und löschen darf), zwei Code-Nodes, Send Email 2.1 (SMTP).
 
 ## Einrichtung
 
@@ -195,7 +267,12 @@ Tabelle, keine Datenbank: die Daten leben nur für die Dauer des Laufs.
    einen neuen Pfad.
 7. **Erreichbarkeit.** Liegt n8n hinter einem Proxy mit eigener Anmeldung, braucht der Formularpfad (`/form/<Pfad>`) und der
    Rückweg der Abschlussseite (`/form-waiting/*`) eine Ausnahme. In meiner Instanz ist das eine Caddy-Regel mit Drossel je IP.
-8. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
+8. **Kennzahlen:** Datenbank und Rollen nach [`kennzahlen/schema.sql`](kennzahlen/schema.sql) anlegen (Passwörter der Rollen
+   selbst wählen), je Rolle eine Postgres-Credential, [`workflows/kennzahlen.json`](workflows/kennzahlen.json) importieren,
+   Credentials zuordnen, Zeitzone „Europe/Berlin“ und Fehler-Workflow setzen, veröffentlichen. Betriebe mit Minuten und
+   Empfängern in `betriebe` eintragen. Der eigene Fehler-Workflow setzt bei einem Fehlerlauf der Erfassung die Zeile auf
+   „Fehler“ (Abfrage im Beleg der Instanz, nicht im Export).
+9. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
    `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
 
 ## Gemessen, nicht angenommen
@@ -279,7 +356,7 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ## Testabdeckung
 
-- **Kernlogik:** 194 Tests, ohne Abhängigkeiten, ohne npm:
+- **Kernlogik:** 212 Tests, ohne Abhängigkeiten, ohne npm:
 
   ```bash
   cd workflows/bestellerfassung && node --test        # Node 22 oder neuer
@@ -293,7 +370,9 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
   Vollständigkeit, zwei Bestellungen, Kunde gegen Empfänger, Stück-Einheiten, fehlende Preise, Mengen und Beträge neben
   vorhandenen, „nie `OK` mit Hinweis“ (`pruefung`); Schema,
   Seitenmarken, mehrere Bilder, Empfänger (`anfrage`); `finish_reason`, Schemafehler, neuer Versuch (`antwort`); jeder Grund
-  der Spalte „Grund“ (`ergebnis`); Hinweis in Zeile 4, Kopf, Farben, Druck, ZIP (`excel`). Dazu Tests, die aus der
+  der Spalte „Grund“ (`ergebnis`); Hinweis in Zeile 4, Kopf, Farben, Druck, ZIP (`excel`); Zählzeile je Ergebnisart, Kategorie
+je Grund, kein Text aus dem Beleg, Schema-Sperre (`zaehlung`); Woche in Europe/Berlin über die Zeitumstellung, Zahlen,
+Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`). Dazu Tests, die aus der
   aufgezeichneten Antwort der Fassung vom 01.12.2026 Byte für Byte die damals heruntergeladene Excel-Datei bauen.
 - **Mutation:** am 01.12.2026 für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
   `pruefung.js`, `liste.js`, `inflate.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
@@ -337,10 +416,11 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 ## Dateien
 
 ```
-workflows/   der Workflow, bereinigt (Credential-IDs und Webhook-IDs entfernt)
-kern/        zehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
+kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
+kern/        zwölf Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort)
-tests/       194 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       212 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau)

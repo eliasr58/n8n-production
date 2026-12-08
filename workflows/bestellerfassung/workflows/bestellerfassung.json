@@ -52,6 +52,42 @@
       }
     },
     {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d24",
+      "name": "Zählzeile anlegen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        520
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO zaehlzeile (lauf_id, betrieb, eingangsweg, ergebnis, fassung, mit_artikelliste) VALUES ($1, NULLIF($2, ''), 'Formular', 'läuft', $3, $4) RETURNING id",
+        "options": {
+          "queryReplacement": "={{ [ $execution.id, String($json['Empfänger'] ?? '').trim().slice(0, 200), '0ecdf3d7', !!($input.item.binary && $input.item.binary.Artikelliste) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Kennzahlen Bestellerfassung (App)",
+          "id": "<CREDENTIAL_ID>"
+        }
+      }
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d25",
+      "name": "Formular übernehmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Nach \"Zählzeile anlegen\" (Postgres, gibt nur die neue Zeilen-ID aus): das Formular-Item unverändert weiterreichen\n// (Felder und Binärdaten Bestellung, Artikelliste), damit \"Artikelliste und PDF bereitstellen\" dieselbe Eingabe sieht wie\n// vorher direkt vom Formular. Kein Kernmodul.\nconst f = $('Bestellung hochladen').first();\nreturn [{ json: f.json, binary: f.binary }];\n"
+      }
+    },
+    {
       "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d04",
       "name": "Artikelliste und PDF bereitstellen",
       "type": "n8n-nodes-base.code",
@@ -430,6 +466,56 @@
       }
     },
     {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d26",
+      "name": "Zählzeile bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Bestellerfassung, Kennzahlen (seit 08.12.2026): aus den Zeilen der Excel-Tabelle eines Laufs (pfZeilen, antwZeilen oder\n// pfMeldungZeilen) genau eine Zaehlzeile - nur Zahlen, Ja/Nein und feste Kategorien.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Nie in der Zaehlzeile: Belegnummer, Name oder Anschrift des\n// Bestellers, Artikelnummer, Bezeichnung, Preis, Dateiname oder anderer Text aus dem Beleg. Dafuer liest zlZeile aus den\n// Zeilen nur die Spalte G (Status) und ordnet die Gruende in Spalte H ueber feste Muster einer Kategorie zu; der Text der\n// Gruende wird verworfen. Was keinem Muster folgt, zaehlt als \"modell_unsicher\" (das Modell nannte die Position unsicher)\n// oder als \"sonstige\" - der Text geht nie mit.\n//\n// Zaehlweise der Pruefgruende: je Position mit Status PRUEFEN zaehlt jede ihrer Kategorien einmal. Ein Hinweis zum ganzen\n// Beleg (Zeile 4 der Datei: \"Moeglicherweise unvollstaendig\", \"Mehrere Bestellungen\", \"Kunde unklar\", \"Artikelliste nicht\n// verwendbar\") zaehlt fuer jede Position, die er auf PRUEFEN gesetzt hat (\"Beleg pruefen, siehe Hinweis oben\").\n// Kosten in Cent netto aus den Token (Preise je 1 Mio. Token, IONOS AI Model Hub, Qwen/Qwen3.8-27B).\n\nvar ZL_PREIS_EIN = 0.40;\nvar ZL_PREIS_AUS = 2.70;\nvar ZL_ERGEBNISSE = ['läuft', 'verarbeitet', 'nicht lesbar', 'Fehler'];\n\n// Kategorie, Klartext fuer den Wochenbericht; die Reihenfolge entscheidet bei gleicher Zahl\nvar ZL_KATEGORIEN = [\n  ['nicht_in_liste', 'Artikelnummer nicht in der Artikelliste'],\n  ['einheit_abweichend', 'Einheit weicht von der Artikelliste ab'],\n  ['preis_abweichend', 'Preis weicht von der Artikelliste ab'],\n  ['liste_doppelt', 'Artikelnummer mehrfach in der Artikelliste'],\n  ['angabe_fehlt', 'Artikelnummer, Bezeichnung, Menge oder Einheit fehlt'],\n  ['luecke', 'Preis, Menge oder Positionsbetrag fehlt, während andere Positionen ihn haben'],\n  ['zahl_unklar', 'Zahl nicht lesbar oder mehrdeutig'],\n  ['preiseinheit_unklar', 'Preiseinheit unklar'],\n  ['rechenprobe', 'Menge mal Preis passt nicht zum Positionsbetrag'],\n  ['modell_unsicher', 'beim Lesen als unsicher markiert'],\n  ['antwort_ungueltig', 'Antwort des Lesemodells unvollständig oder ungültig'],\n  ['unvollstaendig', 'Beleg möglicherweise unvollständig gelesen'],\n  ['mehrere_bestellungen', 'mehrere Bestellungen in einer Datei'],\n  ['kunde_unklar', 'Kunde fehlt oder ist unklar'],\n  ['liste_unbrauchbar', 'Artikelliste nicht verwendbar'],\n  ['sonstige', 'sonstiger Grund'],\n];\nvar ZL_SCHLUESSEL = ZL_KATEGORIEN.map((k) => k[0]);\n\n// Gruende je Position (Spalte H, getrennt durch \"; \"). 'info' = kein Pruefgrund, 'hinweis' = Hinweis zum ganzen Beleg.\nvar ZL_MUSTER = [\n  [/^Beleg prüfen, siehe Hinweis oben$/, 'hinweis'],\n  [/^KI-Antwort unvollständig, bitte von Hand prüfen$/, 'antwort_ungueltig'],\n  [/^vom Modell als unsicher markiert$/, 'modell_unsicher'],\n  [/^fehlt (Artikelnummer|Bezeichnung|Menge|Einheit)(, (Artikelnummer|Bezeichnung|Menge|Einheit))*$/, 'angabe_fehlt'],\n  [/^Artikelnummer nicht in der Artikelliste$/, 'nicht_in_liste'],\n  [/^Einheit .* passt nicht zur Artikelliste \\(.*\\)$/, 'einheit_abweichend'],\n  [/^Preis .* weicht von der Artikelliste ab \\(.*\\)$/, 'preis_abweichend'],\n  [/^Artikelnummer mehrfach in der Artikelliste/, 'liste_doppelt'],\n  [/^(Menge|Preis) nicht lesbar \\(/, 'zahl_unklar'],\n  [/^Zahlen? mehrdeutig/, 'zahl_unklar'],\n  [/^Preiseinheit unklar - /, 'preiseinheit_unklar'],\n  [/^Menge x Preis passt nicht zum Positionsbetrag/, 'rechenprobe'],\n  [/^(Preis|Menge|Positionsbetrag) fehlt - andere Positionen im Beleg haben /, 'luecke'],\n  [/^Preis je .* umgerechnet \\(/, 'info'],\n  [/^Preis laut Beleg /, 'info'],\n];\n\n// Hinweise zum ganzen Beleg (Kopfzeile G \"Hinweis\", H getrennt durch \" | \")\nvar ZL_HINWEISE = [\n  [/^Möglicherweise unvollständig/, 'unvollstaendig'],\n  [/^Mehrere Bestellungen in einer Datei/, 'mehrere_bestellungen'],\n  [/^Kunde (nicht prüfbar|fehlt|unklar)/, 'kunde_unklar'],\n  [/^Artikelliste nicht (verwendbar|lesbar)/, 'liste_unbrauchbar'],\n];\n\nfunction zlText(v) {\n  return String(v ?? '').trim();\n}\n\nfunction zlGanz(v) {\n  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null;\n}\n\nfunction zlKategorie(teil) {\n  const t = zlText(teil);\n  for (const [m, k] of ZL_MUSTER) if (m.test(t)) return k;\n  return null;\n}\n\nfunction zlHinweisKategorie(teil) {\n  const t = zlText(teil);\n  for (const [m, k] of ZL_HINWEISE) if (m.test(t)) return k;\n  return 'sonstige';\n}\n\n// Kopfzeile -> { kategorien: [...], unvollstaendig: Ja/Nein, texte: [Hinweistexte, nur zum Herausloesen aus H] }\nfunction zlKopf(zeilen) {\n  const k = Array.isArray(zeilen) && zeilen[0] && typeof zeilen[0] === 'object' ? zeilen[0] : {};\n  if (k.G !== 'Hinweis') return { kategorien: [], unvollstaendig: false, texte: [] };\n  const voll = zlText(k.H);\n  const texte = voll.split(' | ').map(zlText).filter(Boolean);\n  const kategorien = [...new Set(texte.map(zlHinweisKategorie))];\n  return { kategorien, unvollstaendig: kategorien.includes('unvollstaendig'), texte: [voll, ...texte] };\n}\n\n// Gruende einer Zeile -> Set der Kategorien (ohne Text). sicher: true/false/undefined (Meldung des Modells je Position).\nfunction zlGruende(zeile, kopf, sicher) {\n  let h = String(zeile.H ?? '');\n  for (const t of kopf.texte) if (t) h = h.split(t).join('');\n  const kat = new Set();\n  let unbekannt = false;\n  let hinweis = false;\n  for (const teil of h.split('; ').map(zlText).filter(Boolean)) {\n    const k = zlKategorie(teil);\n    if (k === 'hinweis') hinweis = true;\n    else if (k === 'info') continue;\n    else if (k) kat.add(k);\n    else unbekannt = true;\n  }\n  if (hinweis) kopf.kategorien.forEach((k) => kat.add(k));\n  if (sicher === false || (sicher === undefined && unbekannt)) kat.add('modell_unsicher');\n  if (!kat.size) kat.add('sonstige');\n  return kat;\n}\n\nfunction zlKosten(ein, aus) {\n  if (ein === null && aus === null) return null;\n  return Math.round(((ein || 0) * ZL_PREIS_EIN + (aus || 0) * ZL_PREIS_AUS) / 1e4 * 1000) / 1000;\n}\n\n// Lauf -> Zaehlzeile (ohne Zeitpunkt, Betrieb, Dauer und Fassung - die setzt der Workflow bzw. die Datenbank).\n//   zeilen     Zeilen der Excel-Tabelle (ab Index 3 die Positionen)\n//   lesefehler Meldung statt Ergebnis (Beleg nicht lesbar) oder leer\n//   sicher     [true|false je Position] aus der Erfassung des Modells oder null\n//   seiten     Seiten der PDF-Datei; mitListe: Artikelliste hochgeladen; usage: [{ prompt_tokens, completion_tokens }]\nfunction zlZeile({ zeilen, lesefehler, sicher, seiten, mitListe, usage }) {\n  const z = Array.isArray(zeilen) ? zeilen.filter((x) => x && typeof x === 'object') : [];\n  const u = (Array.isArray(usage) ? usage : []).filter((x) => x && typeof x === 'object');\n  const ein = u.length ? u.reduce((s, x) => s + (zlGanz(x.prompt_tokens) || 0), 0) : null;\n  const aus = u.length ? u.reduce((s, x) => s + (zlGanz(x.completion_tokens) || 0), 0) : null;\n  const gruende = {};\n  let ok = 0;\n  let pruefen = 0;\n  const nichtLesbar = !!zlText(lesefehler);\n  const kopf = zlKopf(z);\n  if (!nichtLesbar) {\n    z.slice(3).forEach((zeile, i) => {\n      if (zeile.G === 'OK') { ok += 1; return; }\n      pruefen += 1;\n      const s = Array.isArray(sicher) && typeof sicher[i] === 'boolean' ? sicher[i] : undefined;\n      zlGruende(zeile, kopf, s).forEach((k) => { gruende[k] = (gruende[k] || 0) + 1; });\n    });\n  }\n  return {\n    ergebnis: nichtLesbar ? 'nicht lesbar' : 'verarbeitet',\n    seiten: zlGanz(seiten),\n    positionen: ok + pruefen,\n    positionen_ok: ok,\n    positionen_pruefen: pruefen,\n    pruefgruende: gruende,\n    hinweis_unvollstaendig: nichtLesbar ? false : kopf.unvollstaendig,\n    mit_artikelliste: !!mitListe,\n    token_ein: ein,\n    token_aus: aus,\n    kosten_ct: zlKosten(ein, aus),\n  };\n}\n\n// Prueft eine Zaehlzeile gegen das feste Schema; wirft bei jeder Abweichung (auch bei einem Feld zu viel).\nvar ZL_FELDER = ['ergebnis', 'seiten', 'positionen', 'positionen_ok', 'positionen_pruefen', 'pruefgruende',\n  'hinweis_unvollstaendig', 'mit_artikelliste', 'token_ein', 'token_aus', 'kosten_ct'];\n\nfunction zlPruefen(zeile) {\n  const felder = Object.keys(zeile || {});\n  const fremd = felder.filter((f) => !ZL_FELDER.includes(f));\n  if (fremd.length || felder.length !== ZL_FELDER.length) throw new Error('Zaehlzeile mit falschen Feldern (' + fremd.join(', ') + ')');\n  if (!ZL_ERGEBNISSE.includes(zeile.ergebnis)) throw new Error('Zaehlzeile mit unbekanntem Ergebnis');\n  for (const f of ['seiten', 'token_ein', 'token_aus']) if (zeile[f] !== null && zlGanz(zeile[f]) === null) throw new Error('Zaehlzeile ' + f + ' keine Zahl');\n  for (const f of ['positionen', 'positionen_ok', 'positionen_pruefen']) if (zlGanz(zeile[f]) === null) throw new Error('Zaehlzeile ' + f + ' keine Zahl');\n  if (zeile.positionen !== zeile.positionen_ok + zeile.positionen_pruefen) throw new Error('Zaehlzeile Positionen passen nicht');\n  if (typeof zeile.hinweis_unvollstaendig !== 'boolean' || typeof zeile.mit_artikelliste !== 'boolean') throw new Error('Zaehlzeile Ja/Nein fehlt');\n  if (zeile.kosten_ct !== null && !(typeof zeile.kosten_ct === 'number' && zeile.kosten_ct >= 0)) throw new Error('Zaehlzeile Kosten keine Zahl');\n  const g = zeile.pruefgruende;\n  if (!g || typeof g !== 'object' || Array.isArray(g)) throw new Error('Zaehlzeile ohne Pruefgruende');\n  for (const [k, v] of Object.entries(g)) {\n    if (!ZL_SCHLUESSEL.includes(k) || zlGanz(v) === null || v === 0) throw new Error('Zaehlzeile mit unbekanntem Pruefgrund');\n  }\n  return zeile;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZL_PREIS_EIN, ZL_PREIS_AUS, ZL_ERGEBNISSE, ZL_KATEGORIEN, ZL_SCHLUESSEL, ZL_MUSTER, ZL_HINWEISE, ZL_FELDER,\n    zlText, zlGanz, zlKategorie, zlHinweisKategorie, zlKopf, zlGruende, zlKosten, zlZeile, zlPruefen };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Zählzeile des Laufs aus den Zeilen der Excel-Tabelle (zaehlung.js): nur Zahlen, Ja/Nein, feste Kategorien. Quelle ist\n// \"Ergebnis bauen\" (verarbeitet) oder \"Meldung bauen\" (nicht lesbar). sicher je Position aus der Antwort, die \"Ergebnis bauen\"\n// bekam (zweiter Versuch, wenn er lief). Token aus beiden IONOS-Knoten. zlPruefen wirft bei jeder Abweichung vom Schema.\nconst ausErgebnis = $('Ergebnis bauen').isExecuted;\nconst quelle = ausErgebnis ? $('Ergebnis bauen') : $('Meldung bauen');\nconst zeilen = quelle.all().map((i) => i.json);\nconst lesefehler = ausErgebnis ? null : ((zeilen[0] && zeilen[0].lesefehler) || 'Beleg nicht lesbar');\nlet sicher = null;\nconst pr = $('Zweite Antwort prüfen').isExecuted ? $('Zweite Antwort prüfen') : ($('Antwort prüfen').isExecuted ? $('Antwort prüfen') : null);\nconst pruefung = pr ? pr.first().json.pruefung : null;\nif (pruefung && pruefung.ok === true && pruefung.erfassung && Array.isArray(pruefung.erfassung.positionen)) {\n  sicher = pruefung.erfassung.positionen.filter((p) => p && typeof p === 'object' && !Array.isArray(p)).map((p) => p.sicher === true);\n}\nconst usage = ['IONOS fragen', 'IONOS erneut fragen'].filter((n) => $(n).isExecuted).map((n) => $(n).first().json.usage);\nconst z = zlPruefen(zlZeile({\n  zeilen, lesefehler, sicher,\n  seiten: $('PDF-Text lesen').first().json.numpages,\n  mitListe: !!$('Artikelliste und PDF bereitstellen').first().json.artikelliste_datei,\n  usage,\n}));\nreturn [{ json: Object.assign({ lauf_id: $execution.id }, z, { pruefgruende: JSON.stringify(z.pruefgruende) }) }];\n"
+      }
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d27",
+      "name": "Zählzeile abschließen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3300,
+        520
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE zaehlzeile SET ergebnis = $2, seiten = $3, positionen = $4, positionen_ok = $5, positionen_pruefen = $6, pruefgruende = CAST($7 AS jsonb), hinweis_unvollstaendig = $8, mit_artikelliste = $9, token_ein = $10, token_aus = $11, kosten_ct = $12, dauer_ms = round(extract(epoch from (clock_timestamp() - zeitpunkt)) * 1000) WHERE lauf_id = $1 AND ergebnis = 'läuft' RETURNING id",
+        "options": {
+          "queryReplacement": "={{ [ $json.lauf_id, $json.ergebnis, $json.seiten, $json.positionen, $json.positionen_ok, $json.positionen_pruefen, $json.pruefgruende, $json.hinweis_unvollstaendig, $json.mit_artikelliste, $json.token_ein, $json.token_aus, $json.kosten_ct ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Kennzahlen Bestellerfassung (App)",
+          "id": "<CREDENTIAL_ID>"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d28",
+      "name": "Datei übergeben",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        740
+      ],
+      "parameters": {
+        "jsCode": "// Nach \"Zählzeile abschließen\" (Postgres, gibt nur die Zeilen-ID aus): Datei und Angaben aus \"Excel-Datei bauen\"\n// unverändert an die Abschlussseite (Binärfeld \"data\", \"lesefehler\" für \"Lesefehler melden\"). Kein Kernmodul.\nconst x = $('Excel-Datei bauen').first();\nreturn [{ json: x.json, binary: x.binary }];\n"
+      }
+    },
+    {
       "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d23",
       "name": "Lesefehler melden",
       "type": "n8n-nodes-base.code",
@@ -445,6 +531,28 @@
   ],
   "connections": {
     "Bestellung hochladen": {
+      "main": [
+        [
+          {
+            "node": "Zählzeile anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zählzeile anlegen": {
+      "main": [
+        [
+          {
+            "node": "Formular übernehmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formular übernehmen": {
       "main": [
         [
           {
@@ -649,6 +757,39 @@
       ]
     },
     "Excel-Datei bauen": {
+      "main": [
+        [
+          {
+            "node": "Zählzeile bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zählzeile bauen": {
+      "main": [
+        [
+          {
+            "node": "Zählzeile abschließen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zählzeile abschließen": {
+      "main": [
+        [
+          {
+            "node": "Datei übergeben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datei übergeben": {
       "main": [
         [
           {
