@@ -64,7 +64,7 @@
         "operation": "executeQuery",
         "query": "INSERT INTO zaehlzeile (lauf_id, betrieb, eingangsweg, ergebnis, fassung, mit_artikelliste) VALUES ($1, NULLIF($2, ''), 'Formular', 'läuft', $3, $4) RETURNING id",
         "options": {
-          "queryReplacement": "={{ [ $execution.id, String($json['Empfänger'] ?? '').trim().slice(0, 200), '0ecdf3d7', !!($input.item.binary && $input.item.binary.Artikelliste) ] }}"
+          "queryReplacement": "={{ [ $execution.id, String($json['Empfänger'] ?? '').trim().slice(0, 200), '58585000', !!($input.item.binary && $input.item.binary.Artikelliste) ] }}"
         }
       },
       "credentials": {
@@ -72,7 +72,8 @@
           "name": "Kennzahlen Bestellerfassung (App)",
           "id": "<CREDENTIAL_ID>"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d25",
@@ -500,6 +501,7 @@
           "id": "<CREDENTIAL_ID>"
         }
       },
+      "onError": "continueRegularOutput",
       "alwaysOutputData": true
     },
     {
@@ -513,6 +515,84 @@
       ],
       "parameters": {
         "jsCode": "// Nach \"Zählzeile abschließen\" (Postgres, gibt nur die Zeilen-ID aus): Datei und Angaben aus \"Excel-Datei bauen\"\n// unverändert an die Abschlussseite (Binärfeld \"data\", \"lesefehler\" für \"Lesefehler melden\"). Kein Kernmodul.\nconst x = $('Excel-Datei bauen').first();\nreturn [{ json: x.json, binary: x.binary }];\n"
+      }
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d29",
+      "name": "Zählzeile geschrieben?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3520,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7e2a9c41-5b3d-4f08-a6c1-2d9e8f0b7a29",
+              "leftValue": "={{ String($json.id ?? '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d30",
+      "name": "Meldung Zählzeile vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        640
+      ],
+      "parameters": {
+        "jsCode": "// Seit 08.12.2026 (Auftrag Elias, Ausfall der Kennzahlen-Datenbank): Die Zaehlzeile ist nicht geschrieben - \"Zählzeile\n// abschließen\" lieferte keine id (Datenbank nicht erreichbar, Abfrage gescheitert oder beim Start keine Zeile \"läuft\"\n// angelegt). Die Verarbeitung laeuft weiter; der Fehler-Alarm bekommt NUR Lauf-ID, Workflow-Name, Knoten und die Meldung der\n// Datenbank (message, hoechstens 300 Zeichen) - nie description/detail (bei einer CHECK-Verletzung stuenden dort Werte der\n// Zeile), nie Inhalte des Belegs.\nconst j = $input.first()?.json ?? {};\nlet meldung = typeof j.message === 'string' && j.message ? j.message\n  : (j.success === true ? 'keine Zeile im Status \"läuft\" für diesen Lauf (beim Start nicht angelegt)' : 'keine Meldung der Datenbank');\nif (meldung.length > 300) meldung = meldung.slice(0, 299) + '…';\nreturn [{ json: { lauf_id: String($execution.id), workflow: String($workflow.name ?? ''), knoten: 'Zählzeile abschließen', meldung } }];\n"
+      }
+    },
+    {
+      "id": "5f1d6c2e-0b6a-4d0e-9a51-1a0c4b9e7d31",
+      "name": "Fehler-Alarm aufrufen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3960,
+        640
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YrwOkg92lqOb7djd"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
       }
     },
     {
@@ -779,6 +859,46 @@
       ]
     },
     "Zählzeile abschließen": {
+      "main": [
+        [
+          {
+            "node": "Zählzeile geschrieben?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zählzeile geschrieben?": {
+      "main": [
+        [
+          {
+            "node": "Datei übergeben",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meldung Zählzeile vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung Zählzeile vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Fehler-Alarm aufrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler-Alarm aufrufen": {
       "main": [
         [
           {

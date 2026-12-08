@@ -2,10 +2,10 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · zwei Workflows: Erfassung (24 Nodes) und Kennzahlen mit Wochenbericht (8 Nodes) · **getestet mit
+**Status:** aktiv als Demo · zwei Workflows: Erfassung (27 Nodes) und Kennzahlen mit Wochenbericht (8 Nodes) · **getestet mit
 n8n 2.34.4** am 08.12.2026 auf den Fassungen, deren Export hier liegt: sechs Läufe von außen über das Formular (drei Scans, ein
 Text-PDF mit Artikelliste, ein nicht lesbarer Beleg, ein Fehlerlauf) mit je genau einer Zählzeile, ein Wochenbericht und ein
-Löschlauf im Prüfrahmen, die 57 erfundenen Belege des Prüfstands und 7 Demo-Tests mit unveränderten Ergebnissen; frühere Läufe
+Löschlauf im Prüfrahmen, ein Lauf bei gesperrter Kennzahlen-Datenbank (Datei da, genau eine Meldung), die 57 erfundenen Belege des Prüfstands und 7 Demo-Tests mit unveränderten Ergebnissen; frühere Läufe
 von außen (Artikelliste mit fremden Spaltennamen und 10.000 Zeilen, Flate-Scan, Fax, Scan mit zwei Seiten, Text-PDF mit 33
 Positionen, verdeckter Preis) liefen auf früheren Fassungen · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
 für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden: Lieferant „Lieferant
@@ -65,7 +65,10 @@ flowchart TB
     E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck"]
     M --> XL
     XL --> ZB["Zählzeile bauen und abschließen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
-    ZB --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
+    ZB --> ZG{"Zählzeile geschrieben?"}
+    ZG -- "ja" --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
+    ZG -- "nein" --> FA["Fehler-Alarm aufrufen<br/>„Zählzeile nicht geschrieben“ mit Lauf-ID, Lauf geht weiter"]
+    FA --> AB
     AB --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
 ```
 
@@ -165,7 +168,12 @@ formuliert).
 
 **Eine Zählzeile je Lauf.** Jeder Lauf legt gleich nach dem Formular eine Zeile mit dem Ergebnis „läuft“ an und schließt sie vor
 der Abschlussseite ab; bricht der Lauf ab, setzt der Fehler-Workflow sie auf „Fehler“. So hat jeder Lauf genau eine Zeile, auch
-ein nicht lesbarer Beleg und ein Fehlerlauf. Die Zeile liegt in einer eigenen Postgres-Datenbank
+ein nicht lesbarer Beleg und ein Fehlerlauf, solange die Datenbank erreichbar ist. **Ist sie es nicht, läuft der Lauf weiter:**
+beide Postgres-Knoten fangen den Fehler selbst (`continueRegularOutput`), „Zählzeile geschrieben?“ sieht keine `id`, der
+Fehler-Workflow bekommt als Unterlauf nur Lauf-ID, Workflow, Knoten und die Meldung der Datenbank und schickt „Zählzeile nicht
+geschrieben“, dann folgt die Abschlussseite mit der Datei. Gemessen bei gesperrter Datenbankrolle: vorher scheiterte der Lauf am
+ersten Postgres-Knoten ohne Datei; nachher kam die Datei, genau eine Meldung und keine Zeile, mit erreichbarer Datenbank wieder
+genau eine Zeile und keine Meldung. Die Zeile liegt in einer eigenen Postgres-Datenbank
 ([`kennzahlen/schema.sql`](kennzahlen/schema.sql)) und enthält nur:
 
 | Feld | Inhalt |
@@ -238,11 +246,13 @@ Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
 | Neuer Versuch nötig? | If 2.2 | `pruefung.ok` ist `false` → neuer Versuch | – |
 | IONOS erneut fragen | HTTP Request 4.2 | wie „IONOS fragen“, mit der Anfrage aus „Antwort prüfen“ | Header Auth (`httpHeaderAuth`) |
 | Abschlussseite | Form 2.3, Abschluss | gibt die Excel-Datei zurück, wartet höchstens 15 Minuten | – |
-| Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres, Rolle mit Lesen, Anlegen, Ändern |
+| Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern, Fehler halten den Lauf nicht an | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres, Rolle mit Lesen, Anlegen, Ändern |
+| Zählzeile geschrieben? | If 2.2 | keine `id` aus „Zählzeile abschließen“ → Meldung | – |
+| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Fehler-Workflow mit Lauf-ID und Meldung der Datenbank | – |
 
-Dazu zwölf Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung
+Dazu dreizehn Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung
 bauen“, „Anfrage bauen“, „Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Excel-Datei bauen“, „Zählzeile bauen“,
-„Datei übergeben“, „Lesefehler melden“. Bestellung, Artikelliste und Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt
+„Meldung Zählzeile vorbereiten“, „Datei übergeben“, „Lesefehler melden“. Bestellung, Artikelliste und Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt
 nur die Zählzeile.
 
 Workflow „Kennzahlen Bestellerfassung“ ([`workflows/kennzahlen.json`](workflows/kennzahlen.json)): Schedule Trigger 1.2
@@ -271,7 +281,9 @@ lesen und löschen darf), zwei Code-Nodes, Send Email 2.1 (SMTP).
    selbst wählen), je Rolle eine Postgres-Credential, [`workflows/kennzahlen.json`](workflows/kennzahlen.json) importieren,
    Credentials zuordnen, Zeitzone „Europe/Berlin“ und Fehler-Workflow setzen, veröffentlichen. Betriebe mit Minuten und
    Empfängern in `betriebe` eintragen. Der eigene Fehler-Workflow setzt bei einem Fehlerlauf der Erfassung die Zeile auf
-   „Fehler“ (Abfrage im Beleg der Instanz, nicht im Export).
+   „Fehler“ (Abfrage im Beleg der Instanz, nicht im Export). „Fehler-Alarm aufrufen“ auf diesen Fehler-Workflow stellen; er
+   braucht dafür einen zweiten Einstieg „When Executed by Another Workflow“ (alle Daten annehmen), der aus `lauf_id`,
+   `workflow`, `knoten` und `meldung` eine Mail baut, und muss veröffentlicht sein.
 9. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
    `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
 
