@@ -14,6 +14,9 @@
 //   Bestellungen  mehr als eine Bestellung in der Datei: Hinweis, ganzer Beleg PRUEFEN.
 //   Kunde         leer oder gleich dem Empfaenger (Parameter, der Betrieb, der die Bestellung bekommt): Hinweis, PRUEFEN.
 //   Einheiten     Stueck, Stk, St, pcs, pc, EA, each (und Schreibweisen) gelten als Stk, im Beleg wie in der Artikelliste.
+//   Luecken       (Auftrag 08.12.2026, ohne das Modell) Hat eine Position keinen Preis, waehrend mindestens eine andere
+//                 Position desselben Belegs einen hat: PRUEFEN. Ebenso fuer Menge und Positionsbetrag. "Vorhanden" heisst:
+//                 der Wert enthaelt eine Ziffer ('lt. RV' zaehlt als fehlend). Belege ganz ohne Preise bleiben unberuehrt.
 // Der Hinweis steht in der Kopfzeile (G "Hinweis", H Text); excel.js zeigt ihn in Zeile 4 der Datei.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
@@ -21,6 +24,8 @@ var PF_STUECK = ['stück', 'stueck', 'stk', 'stck', 'st', 'pcs', 'pc', 'pce', 'p
 var PF_RECHTSFORMEN = ['gmbh', 'mbh', 'ag', 'kg', 'co', 'ohg', 'ug', 'ek', 'gbr', 'se', 'ltd', 'inc', 'kgaa', 'eg',
   'haftungsbeschraenkt', 'und', 'cokg'];
 var PF_UNVOLLSTAENDIG = 'Möglicherweise unvollständig';
+// Luecken im Beleg: Feld, Name, Artikel
+var PF_LUECKEN = [['einzelpreis', 'Preis', 'einen'], ['menge', 'Menge', 'eine'], ['gesamtpreis', 'Positionsbetrag', 'einen']];
 
 function pfText(v) {
   return String(v ?? '').trim();
@@ -240,6 +245,15 @@ function pfZeilen(e, liste, kontext, zeilenBauen) {
   zahlen.push(pfZahl(erf.belegsumme));
   const format = pfFormat(zahlen);
   const pos = roh.map((p) => pfPosition(p, format === 'widerspruch' ? null : format));
+  PF_LUECKEN.forEach(([f, name, artikel]) => {
+    const hat = roh.map((p) => /\d/.test(pfText(p[f])));
+    if (!hat.some(Boolean)) return;
+    hat.forEach((h, i) => {
+      if (h) return;
+      pos[i].pruefen = true;
+      pos[i].gruende.push(name + ' fehlt - andere Positionen im Beleg haben ' + artikel + ' ' + name);
+    });
+  });
   const hinweise = pfHinweise(erf, pos, k, format);
   const listeN = Array.isArray(liste) ? liste.map((a) => Object.assign({}, a, { einheit: pfEinheit(a.einheit) })) : liste;
   const zeilen = zeilenBauen({ kunde: erf.kunde, bestelldatum: erf.bestelldatum, wunschliefertermin: erf.wunschliefertermin,
@@ -273,6 +287,6 @@ function pfMeldungZeilen(meldung) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PF_STUECK, PF_UNVOLLSTAENDIG, pfText, pfEinheit, pfZahl, pfFormat, pfLesarten, pfPreiseinheit, pfNahe,
-    pfName, pfDice, pfGleicheFirma, pfPosition, pfHinweise, pfZeilen, pfMeldungZeilen };
+  module.exports = { PF_STUECK, PF_UNVOLLSTAENDIG, PF_LUECKEN, pfText, pfEinheit, pfZahl, pfFormat, pfLesarten, pfPreiseinheit,
+    pfNahe, pfName, pfDice, pfGleicheFirma, pfPosition, pfHinweise, pfZeilen, pfMeldungZeilen };
 }

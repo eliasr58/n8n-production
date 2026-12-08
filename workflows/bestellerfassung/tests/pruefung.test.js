@@ -170,3 +170,58 @@ test('nie OK, wenn ein Hinweis da ist', () => {
     assert.ok(status(z).every((s) => s === 'PRÜFEN'));
   }
 });
+
+// Verdeckter Preis (Auftrag 08.12.2026): S16/S17 aus dem Prüfstand - Fleck ueber Preis und Positionsbetrag von Pos. 2; das
+// Modell laesst beide leer und nennt die Position sicher. Die Regel im Kern haengt nicht vom Modell ab.
+const s17 = (p2, extra = {}) => erf([pos('150', '3,80', '570,00'), { ...pos('80', '', ''), ...p2 }, pos('2.500', '1,05', '2.625,00'),
+  pos('1.500', '0,79', '1.185,00')], extra);
+
+test('S17: Preis und Positionsbetrag fehlen, keine Belegsumme - Pos. 2 PRUEFEN, die anderen OK, kein Hinweis (vorher OK)', () => {
+  for (const leer of ['', null]) {
+    const z = zeilen(s17({ einzelpreis: leer, gesamtpreis: leer, grund: 'Preise im Beleg unlesbar.' }));
+    assert.deepEqual(status(z), ['OK', 'PRÜFEN', 'OK', 'OK'], String(leer));
+    assert.equal(hinweis(z), '');
+    assert.match(z[4].H, /^Preis fehlt - andere Positionen im Beleg haben einen Preis; Positionsbetrag fehlt - andere Positionen im Beleg haben einen Positionsbetrag/);
+    assert.equal(z[4].F, '');
+    assert.deepEqual(status(zeilen(s17({ einzelpreis: leer, gesamtpreis: leer }), K, [{ artikelnummer: 'VP-1001', einheit: 'Stk' }])),
+      ['OK', 'PRÜFEN', 'OK', 'OK'], 'mit Artikelliste');
+  }
+});
+
+test('Regel ohne das Modell: nur der Preis fehlt, oder steht als Text ohne Ziffer - PRUEFEN', () => {
+  const nurPreis = zeilen(s17({ gesamtpreis: '464,00' }));
+  assert.deepEqual(status(nurPreis), ['OK', 'PRÜFEN', 'OK', 'OK']);
+  assert.doesNotMatch(nurPreis[4].H, /Positionsbetrag fehlt/);
+  const textPreis = zeilen(s17({ einzelpreis: 'lt. RV', gesamtpreis: '464,00' }));
+  assert.deepEqual(status(textPreis), ['OK', 'PRÜFEN', 'OK', 'OK'], 'Text ohne Ziffer ist kein Preis');
+  assert.match(textPreis[4].H, /Preis fehlt - andere Positionen im Beleg haben einen Preis/);
+});
+
+test('Regel ohne das Modell: dasselbe fuer Menge und Positionsbetrag', () => {
+  const menge = zeilen(erf([pos('500', '', ''), pos('', '', ''), pos('200', '', '')]));
+  assert.deepEqual(status(menge), ['OK', 'PRÜFEN', 'OK']);
+  assert.match(menge[4].H, /Menge fehlt - andere Positionen im Beleg haben eine Menge/);
+  const betrag = zeilen(erf([pos('500', '4,35', '2.175,00'), pos('200', '2,10', '')]));
+  assert.deepEqual(status(betrag), ['OK', 'PRÜFEN']);
+  assert.match(betrag[4].H, /^Positionsbetrag fehlt - andere Positionen im Beleg haben einen Positionsbetrag/);
+});
+
+test('Beleg ganz ohne Preise (und ohne Betraege): normale Bestellung, kein Pruefgrund', () => {
+  const z = zeilen(erf([pos('500', '', ''), pos('200', '', ''), pos('40', null, null)]));
+  assert.deepEqual(status(z), ['OK', 'OK', 'OK']);
+  assert.ok(z.slice(3).every((x) => !/fehlt/.test(x.H)));
+  assert.equal(hinweis(z), '');
+  assert.deepEqual(status(zeilen(erf([pos('500', 'lt. RV', ''), pos('200', 'lt. RV', '')]))), ['OK', 'OK'], 'nur Text, nirgends ein Preis');
+});
+
+test('S11: Preis unter dem Fleck gelesen, Rechenprobe passt - die Regel greift nicht, OK', () => {
+  const z = zeilen(s17({ einzelpreis: '5,80', gesamtpreis: '464,00' }));
+  assert.deepEqual(status(z), ['OK', 'OK', 'OK', 'OK']);
+  assert.equal(z[4].F, 5.8);
+});
+
+test('S16: verdeckter Preis mit gedruckter Belegsumme - Hinweis oben, der ganze Beleg PRUEFEN', () => {
+  const z = zeilen(s17({}, { belegsumme: '4.844,00' }));
+  assert.match(hinweis(z), /^Möglicherweise unvollständig - Belegsumme nicht prüfbar/);
+  assert.deepEqual(status(z), ['PRÜFEN', 'PRÜFEN', 'PRÜFEN', 'PRÜFEN']);
+});

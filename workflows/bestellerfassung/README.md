@@ -2,9 +2,11 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · ein Workflow, 21 Nodes · **getestet mit n8n 2.34.4** am 07.12.2026 auf der Fassung, deren Export
-hier liegt: vier Läufe von außen über das Formular (Fax, Scan mit zwei Seiten, Text-PDF mit 33 Positionen, Scan in einem nicht
-lesbaren Bildformat) und 55 erfundene Belege im Prüfstand · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
+**Status:** aktiv als Demo · ein Workflow, 21 Nodes · **getestet mit n8n 2.34.4** am 08.12.2026 auf der Fassung, deren Export
+hier liegt: 57 erfundene Belege im Prüfstand und ein Lauf von außen über das Formular (Scan mit verdecktem Preis ohne
+Belegsumme); die vier Läufe von außen vom 07.12.2026 (Fax, Scan mit zwei Seiten, Text-PDF mit 33 Positionen, Scan in einem
+nicht lesbaren Bildformat) liefen auf der Fassung davor, die sich nur in der Regel für fehlende Preise, Mengen und
+Positionsbeträge unterscheidet · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
 für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden: Lieferant „Lieferant
 Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
@@ -122,6 +124,7 @@ JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das
 | Antwort auch nach dem neuen Versuch ungültig | „KI-Antwort unvollständig, bitte von Hand prüfen“ |
 | das Modell nennt die Position unsicher | der Grund des Modells |
 | Artikelnummer, Bezeichnung, Menge oder Einheit fehlt | „fehlt Menge“, bei mehreren „fehlt Artikelnummer, Menge“ |
+| Preis, Menge oder Positionsbetrag fehlt (oder steht ohne Ziffer da, etwa „lt. RV“), während eine andere Position desselben Belegs einen hat; ein Beleg ganz ohne Preise bleibt unberührt | „Preis fehlt – andere Positionen im Beleg haben einen Preis“ |
 | Artikelnummer steht nicht in der Artikelliste | „Artikelnummer nicht in der Artikelliste“ |
 | Einheit weicht von der Artikelliste ab | „Einheit Rolle passt nicht zur Artikelliste (Karton)“ |
 | alles erfüllt | Status `OK`, in der Spalte der Grund des Modells |
@@ -209,8 +212,16 @@ Nach dem Umbau rechnet der Code „je 100“ um und bestimmt das Zahlenformat au
 geändert und in beiden Spalten gleich angewendet: ein Preis unter einem Kaffeefleck, den Menge × Preis = Positionsbetrag
 belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
-- **Kaffeefleck über Preis und Positionsbetrag** derselben Zeile: `PRÜFEN`, mit und ohne Artikelliste, im Prüfstand und über
-  das Formular — aber nur, weil die gedruckte Belegsumme dann nicht mehr prüfbar ist (siehe Grenzen).
+- **Kaffeefleck über Preis und Positionsbetrag** derselben Zeile (08.12.2026): Das Modell lässt beide leer und nennt die
+  Position trotzdem sicher. Mit gedruckter Belegsumme setzt die Summenprobe den ganzen Beleg auf `PRÜFEN`. Ohne Belegsumme
+  stand die Zeile vorher auf `OK` mit leerem Preis (gemessen); jetzt `PRÜFEN` über die Regel „Preis fehlt, andere Positionen
+  haben einen“, mit und ohne Artikelliste, im Prüfstand und über das Formular. Alle 57 Eingaben erneut: 0 falsch `OK`,
+  0 unnötig `PRÜFEN`, die Beispielbelege siebenmal wie erwartet; schlechter wurde nur ein Wunschtermin in einem Beleg, der
+  ohnehin auf `PRÜFEN` steht (zwei Bestellungen in einer Datei).
+- **Verdeckte Felder vom Modell melden lassen** (08.12.2026, gemessen und nicht übernommen): Mit einer Zeile mehr im Systemtext
+  („nenne je Position die verdeckten Felder“) erfand das Modell bei einem Beispielbeleg eine fehlende Menge und nannte die
+  Position sicher (4 von 6 bzw. 2 von 6 Läufen in zwei Formulierungen, ohne die Zeile 0 von 9), und lesbare Werte unter einem
+  Stempel oder Fleck kippten auf `PRÜFEN`. Die Regel steht deshalb nur im Code.
 - **Läufe von außen über das Formular** (07.12.2026, Fassung des Exports): Fax mit CCITT Group 4 über „Fax-Bild umwandeln“
   gelesen, die handschriftlich geänderte Menge auf `PRÜFEN`; Scan mit zwei Seiten: beide Bilder an das Modell, 30 von 30
   Positionen; Text-PDF mit 33 Positionen: 6 975 von 16 000 Token, Datei nach 31 s; Bildformat JBIG2: Datei mit der Meldung in
@@ -225,7 +236,7 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ## Testabdeckung
 
-- **Kernlogik:** 151 Tests, ohne Abhängigkeiten, ohne npm:
+- **Kernlogik:** 157 Tests, ohne Abhängigkeiten, ohne npm:
 
   ```bash
   cd workflows/bestellerfassung && node --test        # Node 22 oder neuer
@@ -233,7 +244,8 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
   Je Modul die Regeln und Fehlerfälle: CSV (`artikelliste`); Bilder in Seitenfolge, Masken, CCITT als TIFF mit Photometrie
   nach `BlackIs1` und `Decode`, nicht lesbare Formate mit Meldung (`bilder`); Zahlenformat, Preiseinheit, Rechenprobe,
-  Vollständigkeit, zwei Bestellungen, Kunde gegen Empfänger, Stück-Einheiten, „nie `OK` mit Hinweis“ (`pruefung`); Schema,
+  Vollständigkeit, zwei Bestellungen, Kunde gegen Empfänger, Stück-Einheiten, fehlende Preise, Mengen und Beträge neben
+  vorhandenen, „nie `OK` mit Hinweis“ (`pruefung`); Schema,
   Seitenmarken, mehrere Bilder, Empfänger (`anfrage`); `finish_reason`, Schemafehler, neuer Versuch (`antwort`); jeder Grund
   der Spalte „Grund“ (`ergebnis`); Hinweis in Zeile 4, Kopf, Farben, Druck, ZIP (`excel`). Dazu Tests, die aus der
   aufgezeichneten Antwort der Fassung vom 01.12.2026 Byte für Byte die damals heruntergeladene Excel-Datei bauen.
@@ -244,16 +256,15 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ## Grenzen
 
-- **Nur erfundene Belege.** 55 Eingaben, sauber erzeugt bzw. künstlich verschlechtert; kein echter Scanner, kein echtes Fax,
+- **Nur erfundene Belege.** 57 Eingaben, sauber erzeugt bzw. künstlich verschlechtert; kein echter Scanner, kein echtes Fax,
   kein echtes Handyfoto. Wie gut echte Bestellungen gelesen werden, ist nicht gemessen.
 - **JBIG2, JPEG 2000 und Flate werden nicht gelesen.** Der Beleg bekommt eine Meldung statt eines Ergebnisses. Im Container
   gibt es dafür keinen Dekoder, der Code-Node darf keine Bibliothek laden.
 - **Kein seitenweises Lesen.** Sehr lange Belege gehen in einer Anfrage an das Modell; reicht `max_tokens` nicht, wird die
   Antwort ungültig, alles `PRÜFEN` und oben „Möglicherweise unvollständig“. Ab wie vielen Positionen das passiert, ist nicht
   ausgemessen (33 Positionen brauchten 6 975 Token).
-- **Ein verdeckter Preis fällt nur über die Belegsumme auf.** Kann das Modell Preis und Positionsbetrag einer Zeile nicht lesen,
-  lässt es beide leer und nennt die Position trotzdem sicher. Mit gedruckter Belegsumme wird der Beleg `PRÜFEN`; ohne sie stünde
-  die Zeile auf `OK` mit leerem Preis (nachgerechnet mit derselben Antwort, nicht als eigener Lauf).
+- **Ein verdeckter Wert, den das Modell trotzdem einträgt,** fällt nur auf, wenn die Rechenprobe (Menge × Preis =
+  Positionsbetrag) oder die Belegsumme nicht passt. Das Modell meldet verdeckte Felder nicht einzeln (siehe oben, gemessen).
 - **Kunde:** Eine Verstümmelung des Empfängernamens, die weder enthalten noch zu 80 % ähnlich ist, fällt nicht auf.
 - **Ein PDF mit Textebene und zusätzlich gescannten Seiten** wird nur über den Text gelesen.
 - **CSV nur in UTF-8.** Felder über mehrere Zeilen werden nicht unterstützt.
@@ -279,7 +290,7 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 workflows/   der Workflow, bereinigt (Credential-IDs und Webhook-IDs entfernt)
 kern/        acht Module, byte-gleich mit den Code-Nodes (scan.js, artikelliste.js und ergebnis.js trägt auch der
              Belegabgleich)
-tests/       151 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       157 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau)

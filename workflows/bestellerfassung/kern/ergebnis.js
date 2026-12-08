@@ -1,13 +1,13 @@
-// Bestellerfassung, Kernlogik: Antwort von Claude pruefen, gegen die Artikelliste halten, Zeilen der Excel-Tabelle bauen.
+// Bestellerfassung, Kernlogik: Antwort des Modells pruefen, gegen die Artikelliste halten, Zeilen der Excel-Tabelle bauen.
 //
-// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Claude erfasst, der Code entscheidet: eine Position ist
-// nur OK, wenn Claude sie sicher nennt, Artikelnummer, Bezeichnung, Menge und Einheit da sind und sie - falls eine
+// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Das Modell erfasst, der Code entscheidet: eine Position ist
+// nur OK, wenn das Modell sie sicher nennt, Artikelnummer, Bezeichnung, Menge und Einheit da sind und sie - falls eine
 // Artikelliste hochgeladen wurde - dort mit derselben Einheit steht. Sonst Status PRUEFEN mit allen Gruenden:
-//   - Grund von Claude (oder "vom Modell als unsicher markiert"), wenn Claude die Position unsicher nennt
+//   - Grund des Modells (oder "vom Modell als unsicher markiert"), wenn das Modell die Position unsicher nennt
 //   - "fehlt <Felder>", wenn Artikelnummer, Bezeichnung, Menge oder Einheit fehlen
 //   - "Artikelnummer nicht in der Artikelliste"
 //   - "Einheit <Beleg> passt nicht zur Artikelliste (<Liste>)"
-// Bei OK steht der Grund von Claude in der Spalte. Artikelnummern werden ohne Leerraum und ohne Gross-/Kleinschreibung
+// Bei OK steht der Grund des Modells in der Spalte. Artikelnummern werden ohne Leerraum und ohne Gross-/Kleinschreibung
 // verglichen, Einheiten ohne Punkt, Leerraum und Gross-/Kleinschreibung; Stück, Stueck, Stk und St gelten als gleich.
 // Eine unvollstaendige Antwort (stop_reason nicht end_turn, etwa max_tokens) bricht ab, statt Positionen zu verlieren.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.

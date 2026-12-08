@@ -1,7 +1,7 @@
 // Bestellerfassung, Kernlogik: das eingebettete JPEG aus einem gescannten PDF loesen, ohne Bibliothek.
 //
 // Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Viele Scanner legen die Seite als JPEG (Filter DCTDecode)
-// in das PDF; dieses Bild geht unveraendert an Claude, ohne Umrechnung und ohne OCR.
+// in das PDF; dieses Bild geht unveraendert an das Modell, ohne Umrechnung und ohne OCR.
 // Gelesen wird jedes Stream-Objekt mit /Subtype /Image. Geliefert wird das erste mit genau dem Filter DCTDecode, als
 // Bytes zwischen "stream" und "endstream": mit der Laenge aus /Length, wenn sie direkt angegeben ist und danach nur
 // Leerraum bis "endstream" folgt, sonst bis vor "endstream" ohne den Zeilenumbruch davor.

@@ -11,7 +11,7 @@ KI-Workflows für Büroarbeit, gebaut mit n8n und Claude, und der Server, auf de
 | Workflow | Was er macht | Automatische Tests |
 |---|---|---|
 | [Belegabgleich](workflows/belegabgleich/) | Prüft Auftragsbestätigungen (PDF oder Scan) gegen den Bestell-Export und liefert eine Abweichungsliste | 74 |
-| [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, prüft jede Position gegen die Artikelliste und gibt das Ergebnis dorthin, wo der Betrieb es braucht (in der Demo als Excel-Datei) | 151 |
+| [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, prüft jede Position gegen die Artikelliste und gibt das Ergebnis dorthin, wo der Betrieb es braucht (in der Demo als Excel-Datei) | 157 |
 | [Mahnlauf](workflows/mahnlauf/) | Gleicht offene Rechnungen mit dem Kontoauszug ab und mahnt stufenweise, erst nach Freigabe | 225 |
 | [Bewertungsantworten](workflows/bewertungsantworten/) | Claude entwirft Antworten auf Online-Bewertungen, Code prüft, veröffentlicht wird nur Freigegebenes | 170 |
 | [Wartungserinnerung](workflows/wartungserinnerung/) | Schreibt Kunden vor der fälligen Wartung an, Claude ordnet die Antworten ein | 160 |
