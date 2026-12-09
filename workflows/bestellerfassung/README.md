@@ -422,60 +422,94 @@ Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`). Dazu Tests
 
 ## Übergabe ins ERP
 
-**Gebaut und getestet: Auftragsdatensatz und Importdatei. Nicht gebaut: ein Adapter, der in ein ERP schreibt.**
+**Gebaut und getestet: Auftragsdatensatz, Importdatei und ein Adapter, der Angebotsentwürfe anlegt. Ein Zielsystem lokal
+getestet: Odoo Community 20.0 (Abbild `odoo:20.0-20261203`, Postgres 16), nur mit erfundenen Daten.** Die Live-Fassung der
+Bestellerfassung ruft den Adapter nicht auf; sie bietet die Importdatei an.
 
 ```mermaid
 flowchart LR
     P["Prüfung<br/>kern/pruefung.js, kern/ergebnis.js"] --> D["Auftragsdatensatz, Version 1<br/>kern/auftrag.js"]
     D --> X["Excel-Liste<br/>kern/excel.js, inhaltlich unverändert"]
     D --> K{"Kopf OK?"}
+    K -- "nein, Hinweis oben" --> N["keine Importdatei, kein Entwurf<br/>Begründung steht in der Excel-Liste"]
     K -- "ja" --> C["Importdatei CSV, Profil „generisch“<br/>kern/import.js, jede Zeile „Entwurf“"]
-    K -- "nein, Hinweis oben" --> N["keine Importdatei<br/>Begründung steht in der Excel-Liste"]
-    C -.-> E["Warenwirtschaft: Import als Entwurf<br/>Freigabe beim Menschen"]
+    K -- "ja" --> A["Adapter Odoo<br/>adapter/odoo.js, JSON-2-API, nur anlegen"]
+    A --> E["Odoo: Angebot im Zustand Entwurf<br/>Bestätigen bleibt beim Menschen"]
 ```
+
+![Angebots-PDF eines Entwurfs, den der Adapter in Odoo angelegt hat](bild/entwurf-odoo.png)
+
+*Angebots-PDF des Entwurfs S00003 aus dem lokalen Odoo (Demo-Beleg, erfundene Daten; Währung = Vorgabe der Testfirma):
+drei Artikelzeilen, darunter drei Positionen als Textzeile mit `PRÜFEN` und Grund — abweichende Einheit, unbekannter Artikel,
+fehlende Menge.*
 
 - **Auftragsdatensatz** (`kern/auftrag.js`, Version 1), einzige Quelle aller Ausgaben: Kopf (Besteller, Kundennummer,
   Bestellnummer, Bestelldatum, Wunschtermin, Lieferadresse, Status), Positionen (Nummer, Artikelnummer, Bezeichnung, Menge,
   Einheit, Preis je Einheit, Preiseinheit, Status, Prüfgründe), Hinweise (möglicherweise unvollständig, mehrere Bestellungen,
   Besteller unklar, nicht lesbar). Die Excel-Liste entsteht aus ihm und ist byte-gleich mit der Ausgabe davor.
-- **Übergaberegel:** übergeben wird nur als Entwurf. Positionen mit `PRÜFEN` gehen mit, Status und Gründe stehen in eigenen
-  Spalten. Steht der Kopf auf `PRÜFEN` (Hinweis in Zeile 4: Besteller unklar, möglicherweise unvollständig, mehrere
-  Bestellungen, Artikelliste nicht verwendbar, nicht lesbar), gibt es keine Importdatei, nur die Excel-Liste mit Begründung.
+- **Übergaberegel:** übergeben wird nur als Entwurf. Positionen mit `PRÜFEN` gehen mit und sind markiert. Steht der Kopf auf
+  `PRÜFEN` (Hinweis in Zeile 4), gibt es keine Importdatei und keinen Entwurf, nur die Excel-Liste mit Begründung.
 - **Importdatei** (`kern/import.js`) über ein Profil: Spalten und Reihenfolge, Trennzeichen, Dezimalzeichen, Datumsformat,
-  Zeichensatz, Zeilenende. **generisch:** Semikolon, Dezimalkomma, TT.MM.JJJJ, UTF-8 mit BOM, eine Zeile je Position, der Kopf
-  in jeder Zeile; die Abschlussseite bietet sie neben der Excel-Liste an. **odoo:** Komma, Dezimalpunkt, JJJJ-MM-TT, UTF-8,
-  Kopf nur in der ersten Zeile, wie die Odoo-Dokumentation den Import mehrzeiliger Aufträge beschreibt — **nicht gegen ein Odoo
-  geprüft**, die Spaltennamen sind ungeprüft.
+  Zeichensatz. **generisch:** Semikolon, Dezimalkomma, TT.MM.JJJJ, UTF-8 mit BOM, Kopf in jeder Zeile; live auf der
+  Abschlussseite. **Odoo:** das gegen die Importfunktion von Odoo 20 geprüfte Profil steht in `adapter/odoo_profil.js` (Komma,
+  Dezimalpunkt, JJJJ-MM-TT, Kopf nur in der ersten Zeile, ohne Einheit und Wunschtermin). Das ältere Profil `odoo` in
+  `kern/import.js` ist überholt: zwei seiner Spalten ordnet Odoo 20 nicht zu und lässt sie ohne Meldung weg.
 - **Belege sind fremde Eingaben:** ein Textfeld, das mit `=`, `+`, `-`, `@`, Tabulator oder Wagenrücklauf beginnt, bekommt in
-  der CSV ein führendes Apostroph und wirkt nicht als Formel; Textfelder stehen immer in Anführungszeichen. In der Excel-Liste
-  landen solche Werte als Text (gemeinsame Zeichenkette, keine Formel; gemessen an `=SUMME(A1:A9)`, `=HYPERLINK(…)`, `@A1`,
-  `+49 Teil`, `-5`).
+  der CSV ein führendes Apostroph; in der Excel-Liste landen solche Werte als Text, nie als Formel (gemessen).
+- **Adapter Odoo** (`adapter/odoo.js`, eigenes Modul neben dem Kern; je Zielsystem ein Adapter):
+  - **Kunde** über den gelesenen Bestellernamen gegen die Kontakte, beide normalisiert (Umlaute, Punkte, `&`, Leerraum).
+    Genau ein Treffer: schreiben. Kein oder mehrere: nichts schreiben, Meldung „Kunde nicht eindeutig“. Die eigene Firma zählt nie.
+  - **Artikel** über die Artikelnummer. Unbekannter Artikel, mehrdeutige Nummer, unbekannte oder abweichende Einheit, fehlende
+    Menge: Textzeile `PRÜFEN: <Grund> | Pos. … | Artikelnummer | Bezeichnung | Menge | Preis` — nichts geraten.
+    `PRÜFEN`-Positionen mit bekanntem Artikel: Beschreibung beginnt mit `PRÜFEN: <Gründe> |`. Ohne Preis im Beleg: 0, nie der
+    Listenpreis.
+  - **Doppelt:** Schlüssel ist der SHA-256 der Belegdatei, im Feld „Herkunft“. Derselbe Beleg ergibt keinen zweiten Entwurf
+    („bereits vorhanden“), auch wenn das Modell ihn beim zweiten Mal anders liest. Kundennummer und Bestellnummer liest das
+    Modell nicht und taugen deshalb nicht als Schlüssel.
+  - **Nie:** bestätigen, ändern, löschen, Kunden oder Artikel anlegen. Der Adapter ruft nur `search_read`, `read` und `create`
+    auf `sale.order` auf und lehnt alles andere ab, bevor er sendet.
+  - **Technischer Benutzer** ohne Passwort, API-Schlüssel (in Odoo 20 höchstens drei Monate gültig), eine eigene Gruppe:
+    Verkaufsaufträge und -zeilen nur anlegen und lesen, nur eigene. Kontakte, Artikel, Einheiten nur lesen (Odoo-Standard für
+    interne Benutzer).
 
-Gemessen am 09.12.2026: die gespeicherten Antworten aller 57 Lesetest-Eingaben und der 7 Demo-Tests durch den neuen Kern —
-Excel-Zeilen gleich (128 von 128), Dateien byteweise gleich, FALSCH GRÜN 0 mit und ohne Artikelliste, unnötig `PRÜFEN` 0.
-240 Importdateien (beide Profile, dazu vier eigene Fälle mit Umlauten, Semikolon und Anführungszeichen in der Bezeichnung,
-Dezimalkomma, Werten mit führendem `=`, `+`, `-`, `@`, Tabulator) unabhängig mit Python wieder eingelesen und Feld für Feld mit
-dem Datensatz verglichen: 0 Abweichungen in 16 950 Feldern. Belege mit Kopf-`PRÜFEN`: keine Importdatei. Live: ein Lauf mit
-beiden Dateien, CSV gegen Excel 0 Abweichungen, weiter genau eine Zählzeile, erfolgreiche Läufe nicht gespeichert.
+Gemessen am 09.12.2026 gegen das lokale Odoo: **49 Entwürfe** (47 Lesetest-Eingaben, 2 Demo-Belege) Feld für Feld gegen den
+Datensatz — Kunde, Artikel, Menge, Einheit, Preis, Vermerk `PRÜFEN` —, **0 Abweichungen in 1 985 Feldern**; Kontrolle mit
+zwei eingebauten Fehlern schlägt an. Die 7 Demo-Tests sind zwei Belege (sechs Läufe derselben Datei): ein Entwurf je Beleg, die
+fünf Wiederholungen „bereits vorhanden“, gegen den Entwurf ebenfalls 0 Abweichungen. Alle Aufträge danach im Zustand Entwurf
+(`{'draft': 49}`), keiner bestätigt; zweiter Durchlauf: 0 neue. Kopf `PRÜFEN` (6 Eingaben): 0 neue Datensätze. Kunde
+unbekannt oder doppelt (2 Gegenproben, 3 Lesetest-Eingaben, deren gelesener Name keinem Kontakt entspricht): 0 neue, Meldung.
+Der technische Benutzer scheitert mit `AccessError` an Bestätigen, Ändern und Löschen von Aufträgen und Zeilen und an jeder
+Änderung von Kontakten, Artikeln und Einheiten (12 Versuche). Odoo ausgeschaltet: Excel-Liste und Importdatei entstehen, der
+Adapter meldet „Odoo nicht erreichbar“. Stammdaten unverändert. Importprofil Odoo: 58 Dateien über die Importfunktion, 40
+übernommen und Feld für Feld gleich (0 Abweichungen in 1 178 Feldern; leere Menge und leerer Preis werden 0), 18 von Odoo
+abgewiesen, je ganz und mit Meldung: unbekannter Artikel (8), Kundenname nicht genau so in den Kontakten (9), Datum mit
+zweistelliger Jahreszahl (1).
 
 **Grenzen:**
 
-- **Kein Zielsystem angebunden, keins getestet.** Die Importdatei ist ein neutrales Format. Jedes Zielsystem braucht ein
-  eigenes Profil, ein Schreibweg einen eigenen Adapter und einen eigenen Zugang.
-- **Geschrieben wird nur als Entwurf**; die Freigabe bleibt im ERP beim Menschen.
-- **Kundennummer, Bestellnummer und Lieferadresse bleiben leer.** Mit diesen drei Feldern in der Anfrage erfand das Modell in
-  2 von 6 Demo-Läufen eine fehlende Menge (die Position stand dann `OK`); deshalb fragt die Anfrage sie nicht ab. Ein eigener
-  zweiter Aufruf nur für den Kopf ist nicht gemessen.
+- **Ein Zielsystem, lokal getestet:** Odoo Community 20.0 in einem Container auf dem Mac, mit erfundenen Stammdaten. Jedes
+  weitere Zielsystem braucht einen eigenen Adapter und einen eigenen Zugang; ein echtes Odoo eines Kunden ist nicht angebunden.
+- **Geschrieben wird nur als Entwurf.** Bestätigen, ändern und löschen bleibt beim Menschen im ERP.
+- **PDF-Angebotsbaukasten:** Ist in Odoo das Modul `sale_pdf_quote_builder` installiert (kommt mit der Verkaufs-App), verlangt
+  das Anlegen eines Angebots die Gruppe „Verkauf: Benutzer“ — und die darf bestätigen. Im Test ist das Modul deinstalliert; bei
+  einem echten Odoo ist das zu klären, bevor ein Adapter-Benutzer Rechte bekommt.
+- **Doppelt** heißt dieselbe Datei. Ein neu gescannter Beleg ist eine andere Datei und ergäbe einen zweiten Entwurf.
+- **Kundennummer, Bestellnummer, Lieferadresse bleiben leer:** mit diesen drei Feldern in der Anfrage erfand das Modell in 2 von
+  6 Demo-Läufen eine fehlende Menge; deshalb fragt die Anfrage sie nicht ab. Der Kunde wird über den Namen gefunden.
+- **Importdatei:** kennt das ERP nicht; einen unbekannten Artikel oder einen anders geschriebenen Kundennamen weist der Import
+  von Odoo ab, die Datei muss dann von Hand berichtigt werden.
 
 ## Dateien
 
 ```
 workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
+adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe); odoo_profil.js: Importprofil, gegen Odoo 20 geprüft
 kern/        vierzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort)
-tests/       225 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       232 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
-bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau)
+bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo
+             (09.12.2026, erfundene Daten)
 ```
