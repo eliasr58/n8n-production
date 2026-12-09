@@ -4,11 +4,14 @@
 //
 // renderWochenbericht(D) erwartet:
 //   betrieb (Text), nr (Zahl), kw (Zahl), jahr (Zahl), zeitraum (Text, z. B. "7. bis 13. Dezember 2026"), erstellt (Text),
-//   muster (true/false, optional), minuten_je_bestellung (Zahl oder null),
+//   muster (true/false, optional), minuten_je_bestellung (Zahl, auch mit Nachkommastelle, oder null),
 //   wochen: [[kw, bestellungen], ...] aelteste zuerst, letzte = Berichtswoche, hoechstens 8 werden gezeigt,
 //   vorwoche: null oder {pos, ok, pruefen, nicht_lesbar, fehlgeschlagen, ohne_abschluss, sek},
 //   pos, ok, pruefen, nicht_lesbar, fehlgeschlagen, ohne_abschluss (Zahlen), sek (Zahl oder null),
-//   gruende: [[bezeichnung, anzahl], ...] absteigend, Summe = pruefen,
+//   gruende: [[kategorie oder bezeichnung, anzahl], ...] absteigend. Eine Position kann mehrere Gruende haben:
+//     jede Anzahl <= pruefen, Summe >= pruefen. Kategorie = Schluessel aus KATEGORIEN (z. B. 'nicht_in_liste'),
+//     dann kommen Bezeichnung und Hinweissatz von hier. Unbekannte Texte werden als Bezeichnung gedruckt.
+//     Gedruckt werden hoechstens vier Zeilen: bei mehr als vier Gruenden die drei haeufigsten und der Rest als eine Zeile.
 //   beginn (Text, Datum), best_gesamt (Zahl), pos_gesamt (Zahl),
 //   hinweise (optional): { "<bezeichnung>": "Satz mit {n} und {p}" }
 'use strict';
@@ -21,9 +24,30 @@ const HINWEISE = {
   'Menge oder Einheit unklar': '{n} der {p} Positionen auf PRÜFEN hatten eine unklare Menge oder Einheit. Solche Positionen bleiben zur Kontrolle bei Ihnen, damit keine falsche Menge in den Auftrag gelangt.',
 };
 
+// Feste Pruefgrund-Kategorien des Kerns: [Bezeichnung im Bericht, Hinweissatz]. {n} = Anzahl, {p} = Positionen auf PRUEFEN.
+const KATEGORIEN = {
+  nicht_in_liste: ['Artikelnummer nicht in der Artikelliste', HINWEISE['Artikelnummer nicht in der Artikelliste']],
+  einheit_abweichend: ['Einheit weicht von der Artikelliste ab', '{n} der {p} Positionen auf PRÜFEN nennen eine andere Einheit als Ihre Artikelliste, zum Beispiel Stück statt Karton. Bitte dort die Menge mit dem Beleg vergleichen.'],
+  preis_abweichend: ['Preis weicht von der Artikelliste ab', HINWEISE['Preis weicht von der Artikelliste ab']],
+  liste_doppelt: ['Artikel doppelt in der Artikelliste', '{n} der {p} Positionen auf PRÜFEN betreffen Artikelnummern, die in Ihrer Artikelliste mehrfach stehen. Ist die Liste bereinigt, laufen solche Positionen künftig ohne Nacharbeit durch.'],
+  angabe_fehlt: ['Angabe fehlt in der Bestellung', 'Bei {n} der {p} Positionen auf PRÜFEN fehlt in der Bestellung eine Angabe wie Artikelnummer, Menge oder Einheit. Das lässt sich nur mit dem Besteller klären.'],
+  luecke: ['Preis oder Menge fehlt', 'Bei {n} der {p} Positionen auf PRÜFEN fehlt ein Preis, eine Menge oder ein Betrag, den die übrigen Positionen derselben Bestellung haben. Bitte diese Stellen mit dem Beleg vergleichen.'],
+  zahl_unklar: ['Zahl nicht eindeutig lesbar', 'Bei {n} der {p} Positionen auf PRÜFEN war eine Zahl im Beleg nicht eindeutig lesbar. Solche Positionen bleiben zur Kontrolle bei Ihnen, damit keine falsche Zahl in den Auftrag gelangt.'],
+  preiseinheit_unklar: ['Preiseinheit unklar', 'Bei {n} der {p} Positionen auf PRÜFEN war nicht klar, ob der Preis je Stück oder je Verpackungseinheit gilt. Bitte dort den Betrag mit dem Beleg vergleichen.'],
+  rechenprobe: ['Rechnung im Beleg geht nicht auf', 'Bei {n} der {p} Positionen auf PRÜFEN ergibt Menge mal Preis nicht den Betrag aus der Bestellung. Der Fehler steckt im Beleg oder in einer falsch gelesenen Zahl.'],
+  modell_unsicher: ['Schlecht lesbare Stelle im Beleg', '{n} der {p} Positionen auf PRÜFEN stammen von Stellen, die im Beleg schlecht lesbar waren. Sie bleiben zur Kontrolle bei Ihnen.'],
+  antwort_ungueltig: ['Position nicht sicher ausgelesen', '{n} der {p} Positionen auf PRÜFEN konnte das System nicht sicher auslesen. Sie bleiben zur Kontrolle bei Ihnen. Häuft sich das, prüft Röhrner Automation die Ursache.'],
+  unvollstaendig: ['Beleg möglicherweise unvollständig', '{n} der {p} Positionen auf PRÜFEN stammen aus Belegen, die möglicherweise nicht vollständig gelesen wurden. Bitte dort die Zahl der Positionen mit dem Beleg vergleichen.'],
+  mehrere_bestellungen: ['Mehrere Bestellungen in einer Datei', '{n} der {p} Positionen auf PRÜFEN stammen aus Dateien mit mehr als einer Bestellung. Einzeln eingereichte Bestellungen laufen ohne diese Rückfrage durch.'],
+  kunde_unklar: ['Kunde nicht eindeutig', 'Bei {n} der {p} Positionen auf PRÜFEN war der Besteller nicht eindeutig zuzuordnen. Mit einer aktuellen Kundenliste gelingt die Zuordnung häufiger.'],
+  liste_unbrauchbar: ['Artikelliste nicht verwendbar', '{n} der {p} Positionen auf PRÜFEN konnten nicht abgeglichen werden, weil die hochgeladene Artikelliste nicht verwendbar war. Bitte die Liste im vereinbarten Format hochladen.'],
+  sonstige: ['Sonstiger Grund', '{n} der {p} Positionen auf PRÜFEN haben einen Grund, der in keine der festen Gruppen fällt. Sie bleiben zur Kontrolle bei Ihnen.'],
+};
+
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const de = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const hm = (m0) => { const m = Math.round(m0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+const dez = (x) => String(x).replace('.', ',');
 const vz = (v, txt) => (v > 0 ? '+' : v < 0 ? '−' : '±') + txt;
 const fehlt = (v) => v === null || v === undefined;
 const pct = (a, b) => { if (fehlt(a) || a === 0) return '–'; const v = Math.round((100 * (b - a)) / a); return vz(v, `${Math.abs(v)} %`); };
@@ -38,13 +62,17 @@ function renderWochenbericht(D) {
   const vor = wochen.length > 1 ? wochen[wochen.length - 2][1] : null;
   const V = D.vorwoche || null;
   const { pos, ok, pruefen: pr } = D;
-  const gruende = (D.gruende || []).filter((g) => g[1] > 0);
+  const hinweise = Object.assign({}, HINWEISE, D.hinweise || {});
+  const gruende = (D.gruende || []).filter((g) => g[1] > 0).map(([k, v]) => (Object.prototype.hasOwnProperty.call(KATEGORIEN, k) ? [KATEGORIEN[k][0], v, hinweise[KATEGORIEN[k][0]] || KATEGORIEN[k][1]] : [k, v, hinweise[k]]));
   if (ok + pr !== pos) throw new Error('Wochenbericht: ok + pruefen ist ungleich pos');
-  if (gruende.reduce((s, g) => s + g[1], 0) !== pr) throw new Error('Wochenbericht: Summe der Gruende ist ungleich pruefen');
+  const grSumme = gruende.reduce((s, g) => s + g[1], 0);
+  if (grSumme < pr) throw new Error('Wochenbericht: Summe der Gruende ist kleiner als pruefen');
+  if (gruende.some((g) => g[1] > pr)) throw new Error('Wochenbericht: ein Grund zaehlt mehr Positionen als pruefen');
+  const mehrfach = grSumme > pr;
   const aAkt = pos ? Math.round((100 * ok) / pos) : null;
   const aVor = V && V.pos ? Math.round((100 * V.ok) / V.pos) : null;
-  const mAkt = minB === null ? null : best * minB;
-  const mVor = minB === null || vor === null ? null : vor * minB;
+  const mAkt = minB === null ? null : Math.round(best * minB);
+  const mVor = minB === null || vor === null ? null : Math.round(vor * minB);
   const g = (k) => (V ? V[k] : null);
 
   // Saeulen: immer acht Plaetze, feste Breite, kein Gitter, Wert auf jeder Saeule
@@ -86,11 +114,13 @@ function renderWochenbericht(D) {
     <div class="anteil"><i style="width:${f1(okb)}%;background:${F.PETROL}"></i>${pr ? `<i style="flex:1;background:${F.ORANGE}"></i>` : ''}</div>
     <div class="leg"><span style="--c:${F.PETROL}">OK ${de(ok)} · ${aAkt} %</span><span style="--c:${F.ORANGE}">PRÜFEN ${de(pr)} · ${100 - aAkt} %</span></div>`;
     if (pr) {
-      const gmax = Math.max(...gruende.map((x) => x[1]));
-      kontrolle += '<p class="einheit zweite">Positionen auf PRÜFEN nach Grund</p><table class="gr"><tbody>' +
-        gruende.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="b"><i style="width:${f1((100 * v) / gmax)}%"></i></td><td class="z">${de(v)}</td></tr>`).join('') + '</tbody></table>';
-      const [l0, n0] = gruende[0];
-      const vorlage = Object.assign({}, HINWEISE, D.hinweise || {})[l0] || `{n} der {p} Positionen auf PRÜFEN haben denselben Grund: ${l0}.`;
+      // hoechstens vier Zeilen, damit die Seite nicht ueberlaeuft: die drei haeufigsten, der Rest zusammengefasst
+      const zeilen = gruende.length > 4 ? [...gruende.slice(0, 3), ['Weitere Gründe', gruende.slice(3).reduce((s2, x) => s2 + x[1], 0)]] : gruende;
+      const gmax = Math.max(...zeilen.map((x) => x[1]));
+      kontrolle += `<p class="einheit zweite">${mehrfach ? 'Gründe für PRÜFEN · mehrere je Position möglich' : 'Positionen auf PRÜFEN nach Grund'}</p><table class="gr"><tbody>` +
+        zeilen.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="b"><i style="width:${f1((100 * v) / gmax)}%"></i></td><td class="z">${de(v)}</td></tr>`).join('') + '</tbody></table>';
+      const [l0, n0, h0] = gruende[0];
+      const vorlage = h0 || `{n} der {p} Positionen auf PRÜFEN haben denselben Grund: ${l0}.`;
       hinweis = vorlage.replace('{n}', de(n0)).replace('{p}', de(pr));
     } else {
       hinweis = 'Alle Positionen dieser Woche wurden ohne Nacharbeit übernommen.';
@@ -102,8 +132,8 @@ function renderWochenbericht(D) {
   const nAnt = pos ? `${de(ok)} von ${de(pos)}` + (aVor !== null ? ` · Vorwoche ${aVor} %` : '') : 'Keine Positionen';
   const dritte = minB === null
     ? `<div><div class="w">${oder(D.sek)}${fehlt(D.sek) ? '' : '<small>Sek.</small>'}</div><div class="l">Zeit je Bestellung</div><div class="n">${fehlt(g('sek')) ? 'vom Eingang bis zur fertigen Liste' : `Vorwoche ${g('sek')} Sek.`}</div></div>`
-    : `<div><div class="w">${hm(mAkt)}<small>Std.</small></div><div class="l">Tipparbeit gespart<sup>1</sup></div><div class="n">${mVor !== null ? `Vorwoche ${hm(mVor)} Std.` : `${de(best)} × ${minB} Minuten`}</div></div>`;
-  const fussnote = minB === null ? '' : `<sup>1</sup> Schätzung: Bestellungen mal ${minB} Minuten je Bestellung nach Ihrer Angabe, in Stunden:Minuten.<br>`;
+    : `<div><div class="w">${hm(mAkt)}<small>Std.</small></div><div class="l">Tipparbeit gespart<sup>1</sup></div><div class="n">${mVor !== null ? `Vorwoche ${hm(mVor)} Std.` : `${de(best)} × ${dez(minB)} Minuten`}</div></div>`;
+  const fussnote = minB === null ? '' : `<sup>1</sup> Schätzung: Bestellungen mal ${dez(minB)} Minuten je Bestellung nach Ihrer Angabe, in Stunden:Minuten.<br>`;
   const seitZeit = minB === null ? '' : `<tr><td>Gesparte Tipparbeit<sup>1</sup></td><td class="z">${hm(D.best_gesamt * minB)} Std.</td></tr>`;
 
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Wochenbericht Bestellerfassung KW ${D.kw}/${D.jahr}</title>

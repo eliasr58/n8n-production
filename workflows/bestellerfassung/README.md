@@ -250,8 +250,11 @@ Muster mit erfundenen Zahlen). Die Seite kommt aus einer festen Vorlage
 ([`kern/wochenbericht_pdf.js`](kern/wochenbericht_pdf.js), `renderWochenbericht(D)`, ohne Abhängigkeiten; hier wie jeder Export
 mit `<ANSCHRIFT>` statt der Geschäftsanschrift im Fuß, ebenso das Bild); die Eingabe `D`
 baut [`kern/bericht_pdf.js`](kern/bericht_pdf.js) aus den Zählzeilen und enthält nur Zählwerte und die Firmenbezeichnung:
-Berichtsnummer (laufende Woche seit der ersten Zählzeile), Kalenderwoche nach ISO, die letzten acht Wochen, Vorwoche, Woche,
-Prüfgründe mit ihrer Bezeichnung aus `kern/zaehlung.js`, Summen seit Beginn und, nur wenn hinterlegt, die Minuten je Bestellung.
+Berichtsnummer (Kalenderwochen ab dem Beginn je Betrieb, Spalte `betriebe.beginn`; ohne Angabe ab der ersten Zählzeile),
+Kalenderwoche nach ISO, die letzten acht Wochen, Vorwoche, Woche, Prüfgründe als Kategorie-Schlüssel aus `kern/zaehlung.js`
+(Bezeichnung und Hinweissatz setzt die Vorlage; eine Position darf mehrere Gründe haben, mehr als vier Gründe druckt sie als die
+drei häufigsten plus „Weitere Gründe“), Summen seit Beginn aus den aufbewahrten Zeilen und, nur wenn hinterlegt, die Minuten je
+Bestellung, auch mit Nachkommastelle (Vorlage Fassung 2 seit 09.12.2026).
 
 ```
 Guten Morgen,
@@ -272,12 +275,14 @@ liegt im Speicher, die Schrift Inter (SIL Open Font License) wird nur lesend ein
 „Kennzahlen“ hat dafür 15 Nodes: `PDF möglich?` → `PDF drucken` (HTTP, Never Error) → `PDF prüfen` (PDF mit genau einer Seite) →
 `PDF da?` → `Bericht mit PDF senden`. **Rückfall:** Ist kein PDF möglich oder scheitert der Druck, geht die bisherige Textmail
 von oben, und der Fehler-Workflow meldet die feste Fehlerart „Wochenbericht-PDF nicht erzeugt“ mit Schritt, Zahl und Grund aus
-fester Liste, ohne Betrieb und ohne Zahlen. Kein PDF gibt es, wenn ein Betrieb noch keine Zählzeile hat, wenn die Minuten je
-Bestellung keine ganze Zahl sind oder wenn die Prüfgründe der Woche die PRÜFEN-Positionen nicht genau aufteilen (eine Position mit
-zwei Gründen zählt in der Zählzeile in beiden Kategorien, die Vorlage verlangt Summe = PRÜFEN). Läufe des Berichts werden nicht
-gespeichert, auch nicht im Fehlerfall.
+fester Liste, ohne Betrieb und ohne Zahlen. Kein PDF gibt es, wenn ein Betrieb weder Beginn noch Zählzeile hat (dann ohne Alarm),
+wenn der Beginn nach der Berichtswoche liegt oder die Vorlage die Seite verweigert. Läufe des Berichts werden nicht gespeichert,
+auch nicht im Fehlerfall; der Alarm sagt das, statt auf einen Lauf in n8n zu verweisen.
 
 **Gemessen am 09.12.2026:**
+- Vorlage Fassung 2: der Drucktest `kern/wochenbericht_pdf_test.js` meldet 27 × PASST und drei Gegenproben; die sechs Fälle der
+  Fassung 1 ergeben byte-gleiches HTML. Ein Betrieb mit mehreren Gründen je Position bekommt jetzt ein PDF; jede Zahl darin ist
+  gegen SQL geprüft (Glyph-Text des Mail-Anhangs gleich dem Druck aus SQL), kein Kategorie-Schlüssel ist sichtbar.
 - Die sechs Testfälle der Vorlage (normal, erste Woche, leere Woche, ohne PRÜFEN, ohne Minuten, langer Name mit großen Zahlen)
   über den Druck des Servers: je eine Seite A4, nur Inter 400/500/600 eingebettet (CIDFontType2, keine Type-3-Schrift, keine
   Ersatzschrift); Text gleich dem lokalen Druck. Verglichen wird der Text über die Glyphen: Die Vorlage nutzt `tnum` und `cv11`,
@@ -614,7 +619,7 @@ adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in
 kern/        achtzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort); dazu wochenbericht_pdf_test.js, der Drucktest der Vorlage
              (Playwright und Inter nötig, nicht in CI; legt seine HTML- und PDF-Dateien neben sich ab)
-tests/       254 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       256 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); wochenbericht-muster.png: PDF-Wochenbericht, Muster mit

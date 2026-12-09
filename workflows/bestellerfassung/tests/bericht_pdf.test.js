@@ -11,7 +11,7 @@ const KERN = path.join(__dirname, '..', 'kern');
 const MODULE = ['zaehlung.js', 'bericht.js', 'wochenbericht_pdf.js', 'bericht_pdf.js'];
 const quelle = MODULE.map((m) => fs.readFileSync(path.join(KERN, m), 'utf8')).join('\n');
 const k = vm.runInNewContext(quelle + '\n;({ ZL_KATEGORIEN, renderWochenbericht, wpIsoWoche, wpZeitraumText, wpErstellt, ' +
-  'wpDateiteil, wpDateiname, wpDaten, wpMailText, wpBerichte, wbZeitraum });', { Intl, Date, Math, Number, String, Object,
+  'wpDateiteil, wpDateiname, wpDaten, wpMailText, wpBerichte, wpBeginn, wbZeitraum });', { Intl, Date, Math, Number, String, Object,
   Array, Map, Set, JSON, Error });
 
 // Werte aus dem vm-Kontext haben eigene Prototypen: Vergleich ueber JSON
@@ -75,13 +75,15 @@ test('D: acht Wochen, Vorwoche, Summen seit Beginn, Gruende absteigend, nur die 
   eq(D.wochen, [[43, 1], [44, 0], [45, 1], [46, 0], [47, 0], [48, 0], [49, 1], [50, 2]]);
   eq(D.vorwoche, { pos: 6, ok: 5, pruefen: 1, nicht_lesbar: 0, fehlgeschlagen: 0, ohne_abschluss: 0, sek: 20 });
   eq([D.pos, D.ok, D.pruefen, D.nicht_lesbar, D.fehlgeschlagen, D.ohne_abschluss, D.sek], [12, 8, 4, 1, 1, 1, 14]);
-  eq(D.gruende, [['Artikelnummer nicht in der Artikelliste', 2], ['Preis weicht von der Artikelliste ab', 2]]);
+  eq(D.gruende, [['nicht_in_liste', 2], ['preis_abweichend', 2]]);
   eq([D.beginn, D.best_gesamt, D.pos_gesamt], ['20.10.2026', 5, 25]);
   assert.equal(D.minuten_je_bestellung, 5);
   assert.equal(D.muster, false);
   const html = k.renderWochenbericht(D);
   assert.match(html, /Wochenbericht Nr\. 8/);
   assert.match(html, /7\. bis 13\. Dezember 2026/);
+  assert.match(html, /Artikelnummer nicht in der Artikelliste/); // Bezeichnung setzt die Vorlage
+  assert.doesNotMatch(html, /nicht_in_liste|preis_abweichend/);
 });
 
 test('D: mehr als acht Wochen zeigt die letzten acht, erste Woche ohne Vorwoche', () => {
@@ -103,14 +105,39 @@ test('D: leere Woche nach Beginn ergibt Nullen; Zeitangabe fehlt ohne Minuten', 
   assert.doesNotThrow(() => k.renderWochenbericht(D));
 });
 
-test('kein PDF: keine Zeile, Gruende teilen PRUEFEN nicht auf, Minuten nicht ganz, Bestellung ohne Positionen', () => {
+test('kein PDF: keine Zeile, Minuten keine Zahl > 0, Bestellung ohne Positionen, Beginn nach der Berichtswoche', () => {
   assert.throws(() => daten([]), (e) => e.wpGrund === 'keine Zeile');
   assert.throws(() => daten([verarbeitet('2026-12-15T08:00:00Z', 'Muster GmbH', 1, 0)]), (e) => e.wpGrund === 'keine Zeile');
-  // eine Position mit zwei Gruenden (wie Lauf 17605: 3 PRUEFEN, 5 Gruende)
-  assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 1, { nicht_in_liste: 1, modell_unsicher: 1 })]),
-    (e) => e.wpGrund === 'Gruende');
-  assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 0)], { minuten: '6.5' }), (e) => e.wpGrund === 'Minuten');
+  assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 0)], { minuten: '0' }), (e) => e.wpGrund === 'Minuten');
   assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 0, 0)]), (e) => e.wpGrund === 'Positionen');
+  assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 0)], { beginn: '2026-12-14' }), (e) => e.wpGrund === 'Beginn');
+  assert.throws(() => daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 0)], { beginn: '2026-02-30' }), (e) => e.wpGrund === 'Beginn');
+});
+
+test('mehrere Gruende je Position ergeben ein PDF (wie Lauf 17605: 3 PRUEFEN, 5 Gruende); Kommaminuten', () => {
+  const D = daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 3, 3, { luecke: 1, angabe_fehlt: 1, nicht_in_liste: 1,
+    modell_unsicher: 1, einheit_abweichend: 1 })], { minuten: '2.5' });
+  eq(D.gruende, [['nicht_in_liste', 1], ['einheit_abweichend', 1], ['angabe_fehlt', 1], ['luecke', 1], ['modell_unsicher', 1]]);
+  assert.equal(D.minuten_je_bestellung, 2.5);
+  const html = k.renderWochenbericht(D);
+  assert.match(html, /Weitere Gründe/);
+  assert.match(html, /mehrere je Position möglich/);
+  assert.match(html, /2,5 Minuten/);
+});
+
+test('Beginn je Betrieb: Nummer ab der Woche des Beginns; ohne Beginn rueckt sie nach, wenn die aeltesten Zeilen fehlen', () => {
+  const alle = [verarbeitet('2026-10-20T08:00:00Z', 'Muster GmbH', 4, 0), verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 2, 0)];
+  const ohneAelteste = alle.slice(1); // Loeschlauf hat die erste Zeile entfernt
+  assert.equal(daten(alle).nr, 8);
+  assert.equal(daten(alle, { beginn: '2026-10-20' }).nr, 8);
+  assert.equal(daten(ohneAelteste, { beginn: '2026-10-20' }).nr, 8);
+  assert.equal(daten(ohneAelteste).nr, 1); // Gegenprobe: ohne Beginn eine andere Nummer
+  assert.equal(daten(ohneAelteste, { beginn: '2026-10-20' }).beginn, '20.10.2026');
+  eq(daten(ohneAelteste, { beginn: '2026-10-20' }).wochen, [[43, 0], [44, 0], [45, 0], [46, 0], [47, 0], [48, 0], [49, 0], [50, 1]]);
+  // Beginn ohne Zeile: PDF mit Nullen statt Textmail
+  const L = daten([], { beginn: '2026-12-07' });
+  eq([L.nr, L.pos, L.best_gesamt, L.beginn], [1, 0, 0, '07.12.2026']);
+  assert.equal(k.wpBeginn(''), null);
 });
 
 test('Mailtext: Wortlaut, Einzahl, Woche ohne Bestellung', () => {
@@ -128,9 +155,11 @@ test('Mailtext: Wortlaut, Einzahl, Woche ohne Bestellung', () => {
 
 test('wpBerichte: je Betrieb PDF oder Textmail mit Grund; Alarm nur, wenn es nicht an fehlenden Zeilen liegt', () => {
   const zeilen = [verarbeitet('2026-12-08T08:00:00Z', 'Mit PDF GmbH', 5, 0),
-    verarbeitet('2026-12-08T08:00:00Z', 'Zwei Gruende AG', 3, 1, { nicht_in_liste: 1, modell_unsicher: 1 })];
+    verarbeitet('2026-12-08T08:00:00Z', 'Zwei Gruende AG', 3, 1, { nicht_in_liste: 1, modell_unsicher: 1 }),
+    verarbeitet('2026-12-08T08:00:00Z', 'Halbe Minuten KG', 3, 0)];
   const betriebe = [{ betrieb: 'Mit PDF GmbH', minuten_je_bestellung: '5.0', empfaenger: null, bericht: true },
-    { betrieb: 'Ohne Zeilen KG', minuten_je_bestellung: null, empfaenger: null, bericht: true }];
+    { betrieb: 'Ohne Zeilen KG', minuten_je_bestellung: null, empfaenger: null, bericht: true },
+    { betrieb: 'Halbe Minuten KG', minuten_je_bestellung: '-1', empfaenger: null, bericht: true }];
   const b = k.wpBerichte({ zeilen, betriebe, stichtag: STICHTAG, standard: 'bericht@beispiel.example',
     kategorien: k.ZL_KATEGORIEN, render: k.renderWochenbericht });
   const je = Object.fromEntries(b.map((x) => [x.betreff.split(',')[0], x]));
@@ -139,8 +168,9 @@ test('wpBerichte: je Betrieb PDF oder Textmail mit Grund; Alarm nur, wenn es nic
   assert.equal(p.dateiname, 'Wochenbericht_KW50-2026_Mit_PDF_GmbH.pdf');
   assert.equal(p.html, k.renderWochenbericht(p.D));
   assert.match(p.text, /^Guten Tag,/); // die bisherige Textmail bleibt fuer den Rueckfall
-  eq([je['Wochenbericht Bestellerfassung Zwei Gruende AG'].pdf, je['Wochenbericht Bestellerfassung Zwei Gruende AG'].grund,
-    je['Wochenbericht Bestellerfassung Zwei Gruende AG'].alarm], [false, 'Gruende', true]);
+  assert.equal(je['Wochenbericht Bestellerfassung Zwei Gruende AG'].pdf, true);
+  eq([je['Wochenbericht Bestellerfassung Halbe Minuten KG'].pdf, je['Wochenbericht Bestellerfassung Halbe Minuten KG'].grund,
+    je['Wochenbericht Bestellerfassung Halbe Minuten KG'].alarm], [false, 'Minuten', true]);
   eq([je['Wochenbericht Bestellerfassung Ohne Zeilen KG'].pdf, je['Wochenbericht Bestellerfassung Ohne Zeilen KG'].alarm],
     [false, false]);
 });

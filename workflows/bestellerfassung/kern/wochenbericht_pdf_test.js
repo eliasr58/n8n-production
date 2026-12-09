@@ -14,7 +14,11 @@ const F = {
   'ohne-pruefen': { ...N, pos: 412, ok: 412, pruefen: 0, nicht_lesbar: 0, gruende: [] },
   'ohne-minuten': { ...N, muster: false, minuten_je_bestellung: null },
   'langer-name-grosse-zahlen': { ...N, muster: false, betrieb: 'Müller & Söhne Präzisionsteile und Oberflächentechnik GmbH & Co. KG <Werk 2>', wochen: [[43,1380],[44,1444],[45,1410],[46,1520],[47,1490],[48,1550],[49,1570],[50,1640]], vorwoche: { pos: 13710, ok: 13300, pruefen: 410, nicht_lesbar: 12, fehlgeschlagen: 3, ohne_abschluss: 1, sek: 115 }, pos: 14120, ok: 13750, pruefen: 370, nicht_lesbar: 11, fehlgeschlagen: 2, ohne_abschluss: 0, sek: 104, gruende: [['Ein sehr langer unbekannter Prüfgrund, der nicht in der Liste der Hinweise steht und abgeschnitten werden muss',150],['Preis weicht von der Artikelliste ab',110],['Menge oder Einheit unklar',70],['Sonstige Gründe',40]], best_gesamt: 12004, pos_gesamt: 104584 },
+  'mehrere-gruende': { ...N, muster: false, pos: 412, ok: 375, pruefen: 37, gruende: [['nicht_in_liste',21],['preis_abweichend',14],['rechenprobe',9],['zahl_unklar',6],['kunde_unklar',3],['sonstige',1]] },
+  'kommaminuten': { ...N, muster: false, minuten_je_bestellung: 2.5, wochen: [[49,57],[50,63]] },
 };
+const KATS = ['nicht_in_liste','einheit_abweichend','preis_abweichend','liste_doppelt','angabe_fehlt','luecke','zahl_unklar','preiseinheit_unklar','rechenprobe','modell_unsicher','antwort_ungueltig','unvollstaendig','mehrere_bestellungen','kunde_unklar','liste_unbrauchbar','sonstige'];
+for (const k of KATS) F['kat-' + k] = { ...N, muster: false, pos: 14120, ok: 13750, pruefen: 370, nicht_lesbar: 11, gruende: [[k, 370], ...KATS.filter((x) => x !== k).slice(0, 5).map((x, i) => [x, 300 - 50 * i])] };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   for (const [n, d] of Object.entries(F)) {
@@ -26,4 +30,10 @@ const F = {
   }
   await b.close();
   try { renderWochenbericht({ ...N, ok: 300 }); console.log('Gegenprobe Summenfehler: KEIN Fehler (falsch)'); } catch (e) { console.log('Gegenprobe Summenfehler:', e.message); }
+  try { renderWochenbericht({ ...N, gruende: [['nicht_in_liste', 30]] }); console.log('Gegenprobe zu wenige Gruende: KEIN Fehler (falsch)'); } catch (e) { console.log('Gegenprobe zu wenige Gruende:', e.message); }
+  try { renderWochenbericht({ ...N, gruende: [['nicht_in_liste', 38]] }); console.log('Gegenprobe Grund groesser als pruefen: KEIN Fehler (falsch)'); } catch (e) { console.log('Gegenprobe Grund groesser als pruefen:', e.message); }
+  const h = renderWochenbericht(F['mehrere-gruende']);
+  console.log('Bezeichnung aus Kategorie:', h.includes('Rechnung im Beleg geht nicht auf') && !h.includes('rechenprobe') ? 'PASST' : 'FEHLER');
+  console.log('Hinweis mehrere Gruende:', h.includes('mehrere je Position möglich') && !renderWochenbericht(N).includes('mehrere je Position') ? 'PASST' : 'FEHLER');
+  console.log('Kommaminuten:', renderWochenbericht(F['kommaminuten']).includes('2,5 Minuten') && renderWochenbericht(F['kommaminuten']).includes('>2:38<') ? 'PASST' : 'FEHLER');
 })();

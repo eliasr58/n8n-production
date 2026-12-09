@@ -61,3 +61,10 @@ GRANT USAGE ON SEQUENCE zaehlzeile_id_seq TO kennzahlen_app;
 GRANT SELECT ON betriebe TO kennzahlen_app;
 GRANT SELECT, DELETE ON zaehlzeile TO kennzahlen_cleanup;
 RESET ROLE;
+
+-- Seit 09.12.2026 (Auftrag Elias, Vorlage Fassung 2): Beginn je Betrieb fuer die Berichtsnummer (Kalenderwochen ab der Woche
+-- des Beginns, die erste zaehlt als 1). Ausgefuehrt als Superuser mit SET ROLE kennzahlen_owner; kein neues Recht - kennzahlen_app
+-- liest betriebe auf Tabellenebene. Befuellt fuer bestehende Betriebe mit dem Ortsdatum der ersten Zaehlzeile.
+-- Rueckweg: ALTER TABLE betriebe DROP COLUMN beginn;
+ALTER TABLE betriebe ADD COLUMN beginn date;
+COMMENT ON COLUMN betriebe.beginn IS 'Beginn der Berichte je Betrieb (seit 09.12.2026): Berichtsnummer = Kalenderwochen ab der Woche des Beginns. Leer: erste aufbewahrte Zaehlzeile.';

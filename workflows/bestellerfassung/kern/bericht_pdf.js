@@ -6,21 +6,24 @@
 // die Firmenbezeichnung (Feld betrieb der Zaehlzeile bzw. der Tabelle betriebe), keine Inhalte aus Bestellungen.
 //
 // Gebildet wird D so (Woche = Montag 00:00 bis Montag 00:00 Europe/Berlin, Kalenderwoche nach ISO 8601):
-//   nr        laufende Berichtswoche: Wochen von der Woche der ersten aufbewahrten Zaehlzeile des Betriebs bis zur
-//             Berichtswoche, beide mitgezaehlt (die Zeilen bleiben 12 Monate; danach rueckt der Beginn nach)
-//   wochen    je Woche [KW, Bestellungen], hoechstens die letzten 8, nie vor der Woche der ersten Zeile
+//   nr        laufende Berichtswoche: Kalenderwochen vom Beginn bis zur Berichtswoche, die erste zaehlt als 1. Beginn =
+//             Angabe "beginn" je Betrieb (Tabelle betriebe, seit 09.12.2026); fehlt sie, die erste aufbewahrte Zaehlzeile
+//             (nur lesend, keine neuen Rechte; nach 12 Monaten rueckt sie dann nach)
+//   wochen    je Woche [KW, Bestellungen], hoechstens die letzten 8, nie vor der Woche des Beginns
 //   vorwoche  Zahlen der Woche davor, null in der ersten Berichtswoche
-//   gruende   alle Pruefgrund-Kategorien der Woche mit ihrer Bezeichnung aus ZL_KATEGORIEN, absteigend, bei Gleichstand
-//             in der Reihenfolge von ZL_KATEGORIEN
+//   gruende   alle Pruefgrund-Kategorien der Woche als [Schluessel, Anzahl], Anzahl > 0, absteigend, bei Gleichstand in der
+//             Reihenfolge von ZL_KATEGORIEN. Eine Position kann mehrere Gruende haben; Bezeichnung, Hinweissatz und die
+//             Pruefung (jede Anzahl <= PRUEFEN, Summe >= PRUEFEN) macht die Vorlage (Fassung 2, seit 09.12.2026)
 //   sek       mittlere Dauer der verarbeiteten Laeufe in ganzen Sekunden, null ohne verarbeiteten Lauf
-//   beginn    Datum der ersten aufbewahrten Zaehlzeile (wie "Seit Beginn der Zaehlung" der Textmail)
+//   beginn    das Datum des Beginns (Text); die Summen "seit Beginn" kommen aus den aufbewahrten Zeilen (12 Monate)
+//   minuten_je_bestellung  Wert aus betriebe, auch mit Nachkommastelle, oder null
 //
 // Kein PDF (wpDaten wirft WP_KEIN_PDF mit festem Grund), dann geht die bisherige Textmail:
-//   keine Zeile       der Betrieb hat bis zum Ende der Berichtswoche keine Zaehlzeile (kein Beginn, keine Nummer)
-//   Gruende           die Pruefgruende teilen die PRUEFEN-Positionen nicht auf: eine Position zaehlt in der Zaehlzeile in
-//                     jeder ihrer Kategorien, die Vorlage verlangt Summe der Gruende = PRUEFEN
-//   Minuten           minuten_je_bestellung ist keine ganze Zahl (die Vorlage rechnet in ganzen Minuten)
+//   keine Zeile       der Betrieb hat weder Beginn noch bis zum Ende der Berichtswoche eine Zaehlzeile
+//   Beginn            der Beginn liegt nach der Berichtswoche oder ist kein Datum
+//   Minuten           minuten_je_bestellung ist keine Zahl > 0
 //   Positionen        Bestellungen ohne Positionen - der Satz "Kurz: ..." haette keinen Anteil
+//   Vorlage           die Vorlage wirft (etwa Gruende, die PRUEFEN nicht abdecken)
 // "keine Zeile" ist kein Fehler (kein Alarm), alle anderen Gruende melden "Wochenbericht-PDF nicht erzeugt".
 
 var WP_KEIN_PDF = 'Wochenbericht-PDF nicht moeglich';
@@ -78,7 +81,7 @@ function wpDateiname(D) {
   return 'Wochenbericht_KW' + D.kw + '-' + D.jahr + '_' + wpDateiteil(D.betrieb) + '.pdf';
 }
 
-// Alle Pruefgruende der verarbeiteten Laeufe in [von, bis) -> [[Bezeichnung, Anzahl], ...]
+// Alle Pruefgruende der verarbeiteten Laeufe in [von, bis) -> [[Schluessel, Anzahl], ...]
 function wpGruende(zeilen, von, bis, kategorien) {
   const summe = {};
   zeilen.filter((x) => x.ms >= von && x.ms < bis && x.ergebnis === 'verarbeitet')
@@ -86,7 +89,17 @@ function wpGruende(zeilen, von, bis, kategorien) {
   const reihenfolge = kategorien.map((k) => k[0]);
   return Object.entries(summe).filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || reihenfolge.indexOf(a[0]) - reihenfolge.indexOf(b[0]))
-    .map(([k, n]) => [(kategorien.find((x) => x[0] === k) || [k, 'sonstiger Grund'])[1], n]);
+    .map(([k, n]) => [k, n]);
+}
+
+// Angabe "beginn" ('JJJJ-MM-TT' oder leer) -> UTC-ms von 00:00 Ortszeit, null wenn leer; wirft bei ungueltigem Datum
+function wpBeginn(beginn) {
+  const s = String(beginn ?? '').trim();
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  if (!d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) throw wpFehler('Beginn');
+  return wbMitternacht(+m[1], +m[2], +m[3]);
 }
 
 function wpSek(s) {
@@ -94,8 +107,9 @@ function wpSek(s) {
 }
 
 // Ein Betrieb -> D. zeilen: alle Zaehlzeilen (wie fuer wbBerichte), name: Bezeichnung wie im Bericht,
-// minuten: Wert aus betriebe (null/leer = ohne Zeitangabe). Wirft wpFehler(<Grund>), wenn kein PDF moeglich ist.
-function wpDaten({ zeilen, name, minuten, stichtag, kategorien }) {
+// minuten: Wert aus betriebe (null/leer = ohne Zeitangabe), beginn: Angabe aus betriebe ('JJJJ-MM-TT' oder leer).
+// Wirft wpFehler(<Grund>), wenn kein PDF moeglich ist.
+function wpDaten({ zeilen, name, minuten, beginn, stichtag, kategorien }) {
   const zr = wbZeitraum(stichtag);
   const jetzt = new Date(stichtag).getTime();
   const k = wbSchluessel(name);
@@ -103,15 +117,17 @@ function wpDaten({ zeilen, name, minuten, stichtag, kategorien }) {
     .map((x) => Object.assign({}, x, { ms: new Date(x.zeitpunkt).getTime() }))
     .filter((x) => Number.isFinite(x.ms) && (wbSchluessel(x.betrieb) || '(unbekannt)') === k);
   const bisher = eigene.filter((x) => x.ms < zr.bis);
-  if (!bisher.length) throw wpFehler('keine Zeile');
+  const beginnMs = wpBeginn(beginn);
+  if (beginnMs === null && !bisher.length) throw wpFehler('keine Zeile');
   let minB = null;
   if (minuten !== null && minuten !== undefined && String(minuten).trim() !== '') {
     minB = Number(minuten);
-    if (!Number.isInteger(minB) || minB <= 0) throw wpFehler('Minuten');
+    if (!Number.isFinite(minB) || minB <= 0) throw wpFehler('Minuten');
   }
-  const erste = Math.min(...bisher.map((x) => x.ms));
+  const erste = beginnMs !== null ? beginnMs : Math.min(...bisher.map((x) => x.ms));
   const beginnMontag = wpMontag(erste, 0);
   const nr = Math.round((zr.von - beginnMontag) / (7 * 24 * 3600 * 1000)) + 1;
+  if (nr < 1) throw wpFehler('Beginn');
   const wochen = [];
   for (let i = Math.max(0, nr - 8); i < nr; i += 1) {
     const von = wpMontag(zr.von, i - (nr - 1));
@@ -122,7 +138,6 @@ function wpDaten({ zeilen, name, minuten, stichtag, kategorien }) {
   const w = wbZaehlen(eigene, zr.von, zr.bis, kategorien, jetzt);
   const v = nr > 1 ? wbZaehlen(eigene, zr.vorVon, zr.vorBis, kategorien, jetzt) : null;
   const gruende = wpGruende(eigene, zr.von, zr.bis, kategorien);
-  if (gruende.reduce((s, g) => s + g[1], 0) !== w.pruefen) throw wpFehler('Gruende');
   if (w.bestellungen > 0 && w.positionen === 0) throw wpFehler('Positionen');
   const verarbeitet = bisher.filter((x) => x.ergebnis === 'verarbeitet');
   const [j0, m0, t0] = wbOrtsdatum(zr.von);
@@ -175,8 +190,8 @@ function wpBerichte({ zeilen, betriebe, stichtag, standard, kategorien, render }
   return wbBerichte({ zeilen, betriebe, stichtag, standard, kategorien }).map((b) => {
     const basis = { an: b.an.join(', '), betreff: b.betreff, text: b.text };
     try {
-      const D = wpDaten({ zeilen, name: b.betrieb, minuten: (konf.get(wbSchluessel(b.betrieb)) || {}).minuten_je_bestellung,
-        stichtag, kategorien });
+      const k = konf.get(wbSchluessel(b.betrieb)) || {};
+      const D = wpDaten({ zeilen, name: b.betrieb, minuten: k.minuten_je_bestellung, beginn: k.beginn, stichtag, kategorien });
       const html = render(D);
       return Object.assign(basis, { pdf: true, D, html, dateiname: wpDateiname(D), text_pdf: wpMailText(D) });
     } catch (e) {
@@ -188,5 +203,5 @@ function wpBerichte({ zeilen, betriebe, stichtag, standard, kategorien, render }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { WP_KEIN_PDF, WP_MONATE, wpFehler, wpIsoWoche, wpMontag, wpZeitraumText, wpErstellt, wpDateiteil,
-    wpDateiname, wpGruende, wpSek, wpDaten, wpMailText, wpBerichte };
+    wpDateiname, wpGruende, wpBeginn, wpSek, wpDaten, wpMailText, wpBerichte };
 }
