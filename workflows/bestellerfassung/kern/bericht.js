@@ -8,7 +8,9 @@
 //   Pruefgruende   die drei Kategorien mit den meisten PRUEFEN-Positionen (bei Gleichstand die Reihenfolge in
 //                  ZL_KATEGORIEN), im Klartext
 //   nicht lesbar   Laeufe mit Ergebnis "nicht lesbar"
-//   fehlgeschlagen Laeufe mit Ergebnis "Fehler" und Laeufe, die nie abgeschlossen wurden ("läuft" aus der Berichtswoche)
+//   fehlgeschlagen Laeufe mit Ergebnis "Fehler"
+//   ohne Abschluss Laeufe, die beim Erstellen des Berichts laenger als eine Stunde auf "läuft" stehen (seit 09.12.2026;
+//                  vorher zaehlten sie als fehlgeschlagen - meist ist nur die Zaehlzeile nicht abgeschlossen worden)
 //   Durchlaufzeit  Mittelwert der Dauer der verarbeiteten Laeufe (Hochladen bis fertige Datei)
 //   Vorwoche       Bestellungen und Positionen der Woche davor
 //   seit Beginn    Bestellungen und Positionen aller aufbewahrten Zeilen (hoechstens 12 Monate) bis zum Ende der Woche
@@ -18,6 +20,7 @@
 
 var WB_ZONE = 'Europe/Berlin';
 var WB_TAG = 24 * 3600 * 1000;
+var WB_OHNE_ABSCHLUSS_MS = 3600 * 1000; // "läuft" laenger als eine Stunde = ohne Abschluss
 
 function wbText(v) {
   return String(v ?? '').trim();
@@ -86,8 +89,8 @@ function wbDauer(minuten) {
   return wbZahl(h) + (h === 1 ? ' Stunde' : ' Stunden') + (r ? ' ' + r + (r === 1 ? ' Minute' : ' Minuten') : '');
 }
 
-// Zeilen eines Betriebs in [von, bis) -> Zahlen
-function wbZaehlen(zeilen, von, bis, kategorien) {
+// Zeilen eines Betriebs in [von, bis) -> Zahlen; jetzt (ms): Zeitpunkt des Berichts, fuer "ohne Abschluss"
+function wbZaehlen(zeilen, von, bis, kategorien, jetzt) {
   const z = zeilen.filter((x) => x.ms >= von && x.ms < bis);
   const v = z.filter((x) => x.ergebnis === 'verarbeitet');
   const sum = (f) => v.reduce((s, x) => s + (Number(x[f]) || 0), 0);
@@ -104,7 +107,8 @@ function wbZaehlen(zeilen, von, bis, kategorien) {
     ok: sum('positionen_ok'),
     pruefen: sum('positionen_pruefen'),
     nicht_lesbar: z.filter((x) => x.ergebnis === 'nicht lesbar').length,
-    fehler: z.filter((x) => x.ergebnis === 'Fehler' || x.ergebnis === 'läuft').length,
+    fehler: z.filter((x) => x.ergebnis === 'Fehler').length,
+    ohne_abschluss: z.filter((x) => x.ergebnis === 'läuft' && Number.isFinite(jetzt) && jetzt - x.ms > WB_OHNE_ABSCHLUSS_MS).length,
     dauer_s: dauern.length ? dauern.reduce((s, d) => s + d, 0) / dauern.length / 1000 : null,
     top,
   };
@@ -119,7 +123,7 @@ function wbBrief(b) {
   z.push('hier die Zahlen der Bestellerfassung für ' + b.betrieb + ' in der Woche von Montag, ' + b.vonText + ', bis Sonntag, ' +
     b.bisText + '.');
   z.push('');
-  if (!w.bestellungen && !w.nicht_lesbar && !w.fehler) {
+  if (!w.bestellungen && !w.nicht_lesbar && !w.fehler && !w.ohne_abschluss) {
     z.push('In dieser Woche wurden keine Bestellungen erfasst.');
     z.push('');
   }
@@ -135,6 +139,7 @@ function wbBrief(b) {
   }
   z.push('Nicht lesbare Belege: ' + wbZahl(w.nicht_lesbar));
   z.push('Fehlgeschlagene Läufe: ' + wbZahl(w.fehler));
+  z.push('Läufe ohne Abschluss (Zählung nicht abgeschlossen): ' + wbZahl(w.ohne_abschluss));
   if (w.dauer_s !== null) z.push('Mittlere Durchlaufzeit je Beleg: ' + wbZahl(w.dauer_s, 1) + ' Sekunden');
   if (b.minuten !== null) {
     z.push('Geschätzte Zeitersparnis, auf Basis Ihrer Angabe von ' + wbZahl(b.minuten, Number.isInteger(b.minuten) ? 0 : 1) +
@@ -160,6 +165,7 @@ function wbBrief(b) {
 // -> [{ betrieb, an: [Adressen], betreff, text, woche, vorwoche, seit, minuten }] nach Betrieb sortiert
 function wbBerichte({ zeilen, betriebe, stichtag, standard, kategorien }) {
   const zr = wbZeitraum(stichtag);
+  const jetzt = new Date(stichtag).getTime();
   const alle = (Array.isArray(zeilen) ? zeilen : []).filter((x) => x && x.zeitpunkt)
     .map((x) => Object.assign({}, x, { ms: new Date(x.zeitpunkt).getTime(), schluessel: wbSchluessel(x.betrieb) || '(unbekannt)' }))
     .filter((x) => Number.isFinite(x.ms));
@@ -187,8 +193,8 @@ function wbBerichte({ zeilen, betriebe, stichtag, standard, kategorien }) {
       an: an.length ? an : [standard],
       vonText: wbDatum(zr.von),
       bisText: wbDatum(zr.bis - WB_TAG / 2),
-      woche: wbZaehlen(eigene, zr.von, zr.bis, kategorien),
-      vorwoche: wbZaehlen(eigene, zr.vorVon, zr.vorBis, kategorien),
+      woche: wbZaehlen(eigene, zr.von, zr.bis, kategorien, jetzt),
+      vorwoche: wbZaehlen(eigene, zr.vorVon, zr.vorBis, kategorien, jetzt),
       seit: {
         erste: bisher.length ? wbDatum(Math.min(...bisher.map((x) => x.ms))) : null,
         bestellungen: verarbeitet.length,
@@ -204,6 +210,6 @@ function wbBerichte({ zeilen, betriebe, stichtag, standard, kategorien }) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { WB_ZONE, wbText, wbSchluessel, wbVersatz, wbMitternacht, wbOrtsdatum, wbZeitraum, wbDatum, wbZahl, wbAnzahl, wbProzent,
+  module.exports = { WB_ZONE, WB_OHNE_ABSCHLUSS_MS, wbText, wbSchluessel, wbVersatz, wbMitternacht, wbOrtsdatum, wbZeitraum, wbDatum, wbZahl, wbAnzahl, wbProzent,
     wbDauer, wbZaehlen, wbBrief, wbBerichte };
 }

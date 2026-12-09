@@ -31,7 +31,7 @@ Zeile je Position und dem Status `OK` oder `PRÜFEN`, bei `PRÜFEN` mit allen Gr
 in der Datei.
 
 Die Excel-Datei ist nur die Vorstufe. Ziel ist, das Ergebnis ins System des Kunden zu schreiben, über eine Schnittstelle oder
-sonst als Importdatei (siehe [Nächster Schritt](#nächster-schritt-übergabe-ins-erp-geplant)).
+sonst als Importdatei (siehe [Übergabe ins ERP](#übergabe-ins-erp)).
 
 **Für wen sie sich lohnt:** Betriebe mit vielen wiederkehrenden B2B-Bestellungen per Mail oder PDF, etwa Verbrauchsmaterial,
 Verpackung oder Komponenten, deren Artikelstamm als Liste vorliegt.
@@ -61,14 +61,17 @@ flowchart TB
     N -- "ja, genau einmal" --> I2["IONOS erneut fragen<br/>dieselbe Anfrage und der Fehler"]
     I2 --> P2["Zweite Antwort prüfen<br/>kern/antwort.js"]
     N -- "nein" --> E
-    P2 --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position"]
-    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck"]
+    P2 --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position<br/>kern/auftrag.js: Auftragsdatensatz"]
+    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck<br/>kern/import.js: Importdatei, nur bei Kopf OK"]
     M --> XL
     XL --> ZB["Zählzeile bauen und abschließen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
     ZB --> ZG{"Zählzeile geschrieben?"}
-    ZG -- "ja" --> AB["Abschlussseite<br/>Excel zum Herunterladen"]
+    ZG -- "ja" --> ID{"Importdatei da?"}
     ZG -- "nein" --> FA["Fehler-Alarm aufrufen<br/>„Zählzeile nicht geschrieben“ mit Lauf-ID, Lauf geht weiter"]
-    FA --> AB
+    FA --> ID
+    ID -- "ja" --> AI["Abschlussseite mit Importdatei<br/>Excel und CSV (Entwurf) zum Herunterladen"]
+    ID -- "nein" --> AB["Abschlussseite<br/>nur Excel, Hinweis oben"]
+    AI --> LF
     AB --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
 ```
 
@@ -201,7 +204,8 @@ Montag bis Sonntag davor (`kern/bericht.js`, fester Textbaustein, jede Zahl aus 
 
 - Zahl der Bestellungen und Positionen, Anteil OK und PRÜFEN,
 - die drei häufigsten Prüfgründe im Klartext (Zahl der Positionen),
-- nicht lesbare und fehlgeschlagene Belege, mittlere Durchlaufzeit,
+- nicht lesbare und fehlgeschlagene Belege, Läufe ohne Abschluss (Zeile länger als eine Stunde auf „läuft“, zählt nicht als
+  fehlgeschlagen; seit 09.12.2026), mittlere Durchlaufzeit,
 - Vergleich zur Vorwoche, Summe seit Beginn der Zählung,
 - „Geschätzte Zeitersparnis, auf Basis Ihrer Angabe von X Minuten je Bestellung“, nur wenn der Betrieb seine Minuten je
   Bestellung von Hand angegeben hat (Bestellungen × Minuten).
@@ -224,6 +228,7 @@ Häufigste Prüfgründe (Zahl der Positionen):
   3. Artikelnummer, Bezeichnung, Menge oder Einheit fehlt: 1
 Nicht lesbare Belege: 1
 Fehlgeschlagene Läufe: 1
+Läufe ohne Abschluss (Zählung nicht abgeschlossen): 0
 Mittlere Durchlaufzeit je Beleg: 26,1 Sekunden
 
 Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
@@ -248,7 +253,7 @@ Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
 | Abschlussseite | Form 2.3, Abschluss | gibt die Excel-Datei zurück, wartet höchstens 15 Minuten | – |
 | Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern, Fehler halten den Lauf nicht an | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres, Rolle mit Lesen, Anlegen, Ändern |
 | Zählzeile geschrieben? | If 2.2 | keine `id` aus „Zählzeile abschließen“ → Meldung | – |
-| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Fehler-Workflow mit Lauf-ID und Meldung der Datenbank | – |
+| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Fehler-Workflow mit Lauf-ID, Workflow und Knoten (seit 09.12.2026 ohne Meldung der Datenbank) | – |
 
 Dazu dreizehn Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung
 bauen“, „Anfrage bauen“, „Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Excel-Datei bauen“, „Zählzeile bauen“,
@@ -283,7 +288,9 @@ lesen und löschen darf), zwei Code-Nodes, Send Email 2.1 (SMTP).
    Empfängern in `betriebe` eintragen. Der eigene Fehler-Workflow setzt bei einem Fehlerlauf der Erfassung die Zeile auf
    „Fehler“ (Abfrage im Beleg der Instanz, nicht im Export). „Fehler-Alarm aufrufen“ auf diesen Fehler-Workflow stellen; er
    braucht dafür einen zweiten Einstieg „When Executed by Another Workflow“ (alle Daten annehmen), der aus `lauf_id`,
-   `workflow`, `knoten` und `meldung` eine Mail baut, und muss veröffentlicht sein.
+   `workflow` und `knoten` eine Mail baut, und muss veröffentlicht sein. Meine Alarm-Mail nennt seit 09.12.2026 statt der
+   Fehlermeldung nur eine feste Fehlerart (Zeitüberschreitung, KI-Dienst mit HTTP-Status, Beleg nicht lesbar, Datenbank,
+   Zählzeile nicht geschrieben, Mailversand, unbekannt): in einer Fehlermeldung kann Beleginhalt stehen.
 9. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
    `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
 
@@ -413,26 +420,61 @@ Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`). Dazu Tests
   Lieferadressen und fremde Absender prüft der Code nicht.
 - **Kein Ziel außer der Datei.** Siehe nächster Abschnitt.
 
-## Nächster Schritt: Übergabe ins ERP (geplant)
+## Übergabe ins ERP
 
-**Geplant, nicht gebaut, nicht getestet.**
+**Gebaut und getestet: Auftragsdatensatz und Importdatei. Nicht gebaut: ein Adapter, der in ein ERP schreibt.**
 
-- **Einheitlicher Auftragsdatensatz:** Kopf (Kunde mit Kundennummer, Bestellnummer, Bestelldatum, Wunschtermin, Lieferadresse),
-  Positionen (eigene Artikelnummer, Menge, Einheit, Preis je Einheit) sowie Status und Gründe — unabhängig vom Zielsystem, als
-  Ausgang der Prüfung statt der Excel-Zeilen.
-- **Importdatei:** als erster Weg eine Datei im Importformat der jeweiligen Warenwirtschaft (CSV oder XML), die der Innendienst
-  wie bisher einliest.
-- **Adapter mit Schreibzugriff:** legt den Auftrag im ERP nur als **Entwurf** an, nie freigegeben; `PRÜFEN`-Positionen bleiben
-  beim Menschen. Die Freigabe bleibt im ERP.
+```mermaid
+flowchart LR
+    P["Prüfung<br/>kern/pruefung.js, kern/ergebnis.js"] --> D["Auftragsdatensatz, Version 1<br/>kern/auftrag.js"]
+    D --> X["Excel-Liste<br/>kern/excel.js, inhaltlich unverändert"]
+    D --> K{"Kopf OK?"}
+    K -- "ja" --> C["Importdatei CSV, Profil „generisch“<br/>kern/import.js, jede Zeile „Entwurf“"]
+    K -- "nein, Hinweis oben" --> N["keine Importdatei<br/>Begründung steht in der Excel-Liste"]
+    C -.-> E["Warenwirtschaft: Import als Entwurf<br/>Freigabe beim Menschen"]
+```
+
+- **Auftragsdatensatz** (`kern/auftrag.js`, Version 1), einzige Quelle aller Ausgaben: Kopf (Besteller, Kundennummer,
+  Bestellnummer, Bestelldatum, Wunschtermin, Lieferadresse, Status), Positionen (Nummer, Artikelnummer, Bezeichnung, Menge,
+  Einheit, Preis je Einheit, Preiseinheit, Status, Prüfgründe), Hinweise (möglicherweise unvollständig, mehrere Bestellungen,
+  Besteller unklar, nicht lesbar). Die Excel-Liste entsteht aus ihm und ist byte-gleich mit der Ausgabe davor.
+- **Übergaberegel:** übergeben wird nur als Entwurf. Positionen mit `PRÜFEN` gehen mit, Status und Gründe stehen in eigenen
+  Spalten. Steht der Kopf auf `PRÜFEN` (Hinweis in Zeile 4: Besteller unklar, möglicherweise unvollständig, mehrere
+  Bestellungen, Artikelliste nicht verwendbar, nicht lesbar), gibt es keine Importdatei, nur die Excel-Liste mit Begründung.
+- **Importdatei** (`kern/import.js`) über ein Profil: Spalten und Reihenfolge, Trennzeichen, Dezimalzeichen, Datumsformat,
+  Zeichensatz, Zeilenende. **generisch:** Semikolon, Dezimalkomma, TT.MM.JJJJ, UTF-8 mit BOM, eine Zeile je Position, der Kopf
+  in jeder Zeile; die Abschlussseite bietet sie neben der Excel-Liste an. **odoo:** Komma, Dezimalpunkt, JJJJ-MM-TT, UTF-8,
+  Kopf nur in der ersten Zeile, wie die Odoo-Dokumentation den Import mehrzeiliger Aufträge beschreibt — **nicht gegen ein Odoo
+  geprüft**, die Spaltennamen sind ungeprüft.
+- **Belege sind fremde Eingaben:** ein Textfeld, das mit `=`, `+`, `-`, `@`, Tabulator oder Wagenrücklauf beginnt, bekommt in
+  der CSV ein führendes Apostroph und wirkt nicht als Formel; Textfelder stehen immer in Anführungszeichen. In der Excel-Liste
+  landen solche Werte als Text (gemeinsame Zeichenkette, keine Formel; gemessen an `=SUMME(A1:A9)`, `=HYPERLINK(…)`, `@A1`,
+  `+49 Teil`, `-5`).
+
+Gemessen am 09.12.2026: die gespeicherten Antworten aller 57 Lesetest-Eingaben und der 7 Demo-Tests durch den neuen Kern —
+Excel-Zeilen gleich (128 von 128), Dateien byteweise gleich, FALSCH GRÜN 0 mit und ohne Artikelliste, unnötig `PRÜFEN` 0.
+240 Importdateien (beide Profile, dazu vier eigene Fälle mit Umlauten, Semikolon und Anführungszeichen in der Bezeichnung,
+Dezimalkomma, Werten mit führendem `=`, `+`, `-`, `@`, Tabulator) unabhängig mit Python wieder eingelesen und Feld für Feld mit
+dem Datensatz verglichen: 0 Abweichungen in 16 950 Feldern. Belege mit Kopf-`PRÜFEN`: keine Importdatei. Live: ein Lauf mit
+beiden Dateien, CSV gegen Excel 0 Abweichungen, weiter genau eine Zählzeile, erfolgreiche Läufe nicht gespeichert.
+
+**Grenzen:**
+
+- **Kein Zielsystem angebunden, keins getestet.** Die Importdatei ist ein neutrales Format. Jedes Zielsystem braucht ein
+  eigenes Profil, ein Schreibweg einen eigenen Adapter und einen eigenen Zugang.
+- **Geschrieben wird nur als Entwurf**; die Freigabe bleibt im ERP beim Menschen.
+- **Kundennummer, Bestellnummer und Lieferadresse bleiben leer.** Mit diesen drei Feldern in der Anfrage erfand das Modell in
+  2 von 6 Demo-Läufen eine fehlende Menge (die Position stand dann `OK`); deshalb fragt die Anfrage sie nicht ab. Ein eigener
+  zweiter Aufruf nur für den Kopf ist nicht gemessen.
 
 ## Dateien
 
 ```
 workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
-kern/        zwölf Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+kern/        vierzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort)
-tests/       212 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       225 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau)

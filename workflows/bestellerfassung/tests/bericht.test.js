@@ -46,7 +46,8 @@ test('Zahlen der Woche, Vorwoche, seit Beginn, drei haeufigste Gruende, Zeitersp
   assert.equal(b.woche.ok, 9);
   assert.equal(b.woche.pruefen, 4);
   assert.equal(b.woche.nicht_lesbar, 1);
-  assert.equal(b.woche.fehler, 2);
+  assert.equal(b.woche.fehler, 1);
+  assert.equal(b.woche.ohne_abschluss, 1);
   assert.equal(Math.round(b.woche.dauer_s * 10) / 10, 12);
   assert.deepEqual(b.woche.top.map((t) => [t.kategorie, t.positionen]),
     [['preis_abweichend', 2], ['nicht_in_liste', 1], ['einheit_abweichend', 1]]);
@@ -57,7 +58,7 @@ test('Zahlen der Woche, Vorwoche, seit Beginn, drei haeufigste Gruende, Zeitersp
   assert.match(b.text, /davon OK: 9 \(69,2 %\)/);
   assert.match(b.text, /davon PRÜFEN: 4 \(30,8 %\)/);
   assert.match(b.text, /1\. Preis weicht von der Artikelliste ab: 2/);
-  assert.match(b.text, /Nicht lesbare Belege: 1\nFehlgeschlagene Läufe: 2/);
+  assert.match(b.text, /Nicht lesbare Belege: 1\nFehlgeschlagene Läufe: 1\nLäufe ohne Abschluss \(Zählung nicht abgeschlossen\): 1\n/);
   assert.match(b.text, /Mittlere Durchlaufzeit je Beleg: 12,0 Sekunden/);
   assert.match(b.text, /Geschätzte Zeitersparnis, auf Basis Ihrer Angabe von 6 Minuten je Bestellung: 18 Minuten/);
   assert.match(b.text, /Seit Beginn der Zählung am 30\.11\.2026: 4 Bestellungen, 18 Positionen\./);
@@ -110,4 +111,19 @@ test('Zahlenformat und Dauer', () => {
   assert.equal(wb.wbDauer(60), '1 Stunde');
   assert.equal(wb.wbAnzahl(1, 'Bestellung', 'Bestellungen'), '1 Bestellung');
   assert.equal(wb.wbAnzahl(1200, 'Bestellung', 'Bestellungen'), '1.200 Bestellungen');
+});
+
+test('"läuft" zaehlt erst nach einer Stunde als ohne Abschluss, nie als fehlgeschlagen (09.12.2026)', () => {
+  const zeilen = [
+    zeile('2026-12-13T21:59:00Z', 'Muster Verpackung GmbH', 'läuft'),
+    zeile('2026-12-13T22:30:00Z', 'Muster Verpackung GmbH', 'läuft'),
+  ];
+  // Stichtag Montag 00:00:30 Berlin (23:00:30Z): die erste Zeile steht 61,5 min auf "läuft", die zweite 30,5 min
+  const [b] = wb.wbBerichte({ zeilen, betriebe: [], stichtag: '2026-12-13T23:00:30Z', standard: STANDARD, kategorien: ZL_KATEGORIEN });
+  assert.equal(b.woche.ohne_abschluss, 1);
+  assert.equal(b.woche.fehler, 0);
+  assert.match(b.text, /Fehlgeschlagene Läufe: 0\nLäufe ohne Abschluss \(Zählung nicht abgeschlossen\): 1\n/);
+  const [c] = berichte(zeilen); // Montag 07:00 Berlin
+  assert.equal(c.woche.ohne_abschluss, 2);
+  assert.equal(c.woche.fehler, 0);
 });
