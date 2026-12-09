@@ -25,10 +25,10 @@ test('generisch: Semikolon, Dezimalkomma, BOM, CRLF, Kopf in jeder Zeile, Formel
   const zeilen = d.text.split('\r\n');
   assert.equal(zeilen.length, 4);
   assert.equal(zeilen[3], '');
-  assert.equal(zeilen[0].split(';').length, 16);
-  assert.equal(zeilen[1], '"PO-2026-0815";"Müller & Söhne; ""Kunststoff"" GmbH";"\'=1+1";"7.1.2026";"KW 46";"\'@Lager, Tor 3";' +
+  assert.equal(zeilen[0].split(';').length, 21);
+  assert.equal(zeilen[1], '"PO-2026-0815";"Müller & Söhne; ""Kunststoff"" GmbH";"\'=1+1";"";"7.1.2026";"KW 46";"\'@Lager, Tor 3";"";"";"";"";' +
     '"Entwurf";1;"\'-4711";"Schraube ""M6""; verzinkt\tA2";1250;"Stück";0,0092;1;"OK";""');
-  assert.equal(zeilen[2], '"PO-2026-0815";"Müller & Söhne; ""Kunststoff"" GmbH";"\'=1+1";"7.1.2026";"KW 46";"\'@Lager, Tor 3";' +
+  assert.equal(zeilen[2], '"PO-2026-0815";"Müller & Söhne; ""Kunststoff"" GmbH";"\'=1+1";"";"7.1.2026";"KW 46";"\'@Lager, Tor 3";"";"";"";"";' +
     '"Entwurf";2;"\'\'=HYPERLINK(1)";"\'+Fracht";2,5;"kg";;;"PRÜFEN";"Preis fehlt; Einheit unklar"');
 });
 
@@ -43,10 +43,10 @@ test('odoo: Komma, Dezimalpunkt, ISO-Datum, Kopf nur in der ersten Zeile, PRUEFE
   const d = im.imDatei(auftrag(), 'odoo');
   assert.notEqual(d.bytes[0], 0xef);
   const z = d.text.split('\n');
-  assert.equal(z[0], '"Customer","Customer Reference","Order Date","Delivery Date","Order Lines/Product","Order Lines/Description",' +
-    '"Order Lines/Quantity","Order Lines/Unit of Measure","Order Lines/Unit Price"');
-  assert.equal(z[1], '"Müller & Söhne; ""Kunststoff"" GmbH","PO-2026-0815","2026-01-07","KW 46","\'-4711","Schraube ""M6""; verzinkt\tA2",1250,"Stück",0.0092');
-  assert.equal(z[2], ',,,,"\'\'=HYPERLINK(1)","PRÜFEN: Preis fehlt; Einheit unklar | +Fracht",2.5,"kg",');
+  assert.equal(z[0], '"Customer","Customer Reference","Order Date","Order Lines/Product","Order Lines/Description",' +
+    '"Order Lines/Quantity","Order Lines/Unit Price"');
+  assert.equal(z[1], '"Müller & Söhne; ""Kunststoff"" GmbH","PO-2026-0815","2026-01-07","\'-4711","Schraube ""M6""; verzinkt\tA2",1250,0.0092');
+  assert.equal(z[2], ',,,"\'\'=HYPERLINK(1)","PRÜFEN: Preis fehlt; Einheit unklar | +Fracht",2.5,');
 });
 
 test('Uebergaberegel: Kopf PRUEFEN oder ohne Position -> keine Datei', () => {

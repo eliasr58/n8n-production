@@ -131,7 +131,15 @@ function xlBlatt(zeilen) {
     blatt.verbunden.push('A5:B5');
     blatt.info = true;
   }
-  blatt.kopfzeile = XL_KOPFZEILE + (info ? 1 : 0);
+  // Seit 09.12.2026: Kopffelder des Auftragsdatensatzes Version 2 (k.K: [Beschriftung, Text, 'wert' | 'hinweis']), je eine
+  // Zeile ueber dem Tabellenkopf; ein leeres Feld steht als Hinweis da. Ohne k.K ist die Datei wie vorher.
+  const kopffelder = Array.isArray(k.K) ? k.K : [];
+  kopffelder.forEach(([titel, text, art]) => {
+    blatt.zellen.push([{ t: 's', v: xlText(titel), stil: 'kopfTitel' }, null,
+      { t: 's', v: xlText(text), stil: art === 'wert' ? 'kopfWert' : 'kopfInfo' }, null, null, null, null, null]);
+    blatt.verbunden.push('A' + blatt.zellen.length + ':B' + blatt.zellen.length);
+  });
+  blatt.kopfzeile = XL_KOPFZEILE + (info ? 1 : 0) + kopffelder.length;
 
   blatt.zellen.push(XL_SPALTEN.map((s) => ({ t: 's', v: xlText(kopf[s]), stil: 'tabKopf' + s })));
   blatt.hoehen[blatt.kopfzeile] = 20;
@@ -164,7 +172,7 @@ function xlBlatt(zeilen) {
     breiten[s] = Math.min(Math.max(max, grenzen[s][0]), grenzen[s][1]);
   });
   // Die Beschriftungen des Kopfblocks stehen ueber A:B und muessen dort hineinpassen
-  const titel = Math.max(...[0, 1, 2].map((r) => blatt.zellen[r][0].v.length)) + 3;
+  const titel = Math.max(...[0, 1, 2].map((r) => blatt.zellen[r][0].v.length), ...kopffelder.map(([t]) => xlText(t).length)) + 3;
   if (breiten.A + breiten.B < titel) breiten.B = titel - breiten.A;
   blatt.breiten = breiten;
 

@@ -13,9 +13,11 @@
 //   Datum       Profil "TT.MM.JJJJ": wie im Beleg. Profil "JJJJ-MM-TT": TT.MM.JJJJ wird umgestellt, alles andere (etwa
 //               "KW 46") bleibt Text.
 // Profile: "generisch" (Semikolon, Dezimalkomma, TT.MM.JJJJ, UTF-8 mit BOM, Kopf in jeder Zeile) und "odoo" (Komma,
-// Dezimalpunkt, JJJJ-MM-TT, UTF-8, Kopf nur in der ersten Zeile eines Auftrags, wie die Odoo-Dokumentation zum Import von
-// Auftraegen mit mehreren Zeilen es beschreibt). Das Profil "odoo" ist NICHT gegen ein Odoo geprueft: Spaltennamen sind die
-// englischen Feldbeschriftungen, die Dokumentation nennt sie fuer Verkaufsauftraege nicht.
+// Dezimalpunkt, JJJJ-MM-TT, UTF-8, Kopf nur in der ersten Zeile eines Auftrags). Das Profil "odoo" ist seit 09.12.2026 gegen
+// die Importfunktion von Odoo Community 20.0 geprueft (lokal, base_import, Spaltenzuordnung durch Odoo): Spaltennamen sind
+// die Feldbeschriftungen von Odoo 20; ohne Wunschtermin ("Promised Delivery" nimmt nur ein Datum und ist eine Zusage des
+// Verkaeufers) und ohne Einheit (Odoo nimmt die Einheit des Artikels; "Stk" heisst dort "Units"). Die Fassung davor hatte
+// "Delivery Date" und "Order Lines/Unit of Measure" - beide ordnete Odoo 20 nicht zu und liess sie ohne Meldung weg.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
 var IM_FELDER = {
@@ -26,6 +28,13 @@ var IM_FELDER = {
   wunschtermin: { typ: 'datum', kopf: true, wert: (a) => a.kopf.wunschtermin },
   lieferadresse: { typ: 'text', kopf: true, wert: (a) => a.kopf.lieferadresse },
   zustand: { typ: 'text', kopf: true, wert: () => 'Entwurf' },
+  // seit 09.12.2026 (Auftragsdatensatz Version 2): weitere Kopffelder, Herkunft der Kundennummer, Hinweise zu leeren Feldern
+  anschrift: { typ: 'text', kopf: true, wert: (a) => a.kopf.anschrift || '' },
+  ust_idnr: { typ: 'text', kopf: true, wert: (a) => a.kopf.ust_idnr || '' },
+  email: { typ: 'text', kopf: true, wert: (a) => a.kopf.email || '' },
+  kundennummer_herkunft: { typ: 'text', kopf: true, wert: (a) => (a.kopf.herkunft && a.kopf.kundennummer ? a.kopf.herkunft.kundennummer : '') },
+  kopf_hinweise: { typ: 'text', kopf: true, wert: (a) => (a.kopf.hinweise ? Object.entries(a.kopf.hinweise)
+    .filter(([f, h]) => h && !a.kopf[f]).map(([f, h]) => f + ': ' + h).join('; ') : '') },
   pos: { typ: 'zahl', wert: (a, p) => p.nr },
   artikelnummer: { typ: 'text', wert: (a, p) => p.artikelnummer },
   bezeichnung: { typ: 'text', wert: (a, p) => p.bezeichnung },
@@ -44,8 +53,9 @@ var IM_PROFILE = {
     name: 'generisch', dateiname: 'Bestellung Import.csv', trenner: ';', dezimal: ',', datum: 'TT.MM.JJJJ',
     zeichensatz: 'utf-8-bom', zeilenende: '\r\n', kopfJedeZeile: true,
     spalten: [['bestellnummer', 'Bestellnummer'], ['besteller', 'Besteller'], ['kundennummer', 'Kundennummer'],
-      ['bestelldatum', 'Bestelldatum'], ['wunschtermin', 'Wunschtermin'], ['lieferadresse', 'Lieferadresse'],
-      ['zustand', 'Zustand'], ['pos', 'Position'], ['artikelnummer', 'Artikelnummer'], ['bezeichnung', 'Bezeichnung'],
+      ['kundennummer_herkunft', 'Kundennummer Herkunft'], ['bestelldatum', 'Bestelldatum'], ['wunschtermin', 'Wunschtermin'],
+      ['lieferadresse', 'Lieferadresse'], ['anschrift', 'Anschrift Besteller'], ['ust_idnr', 'USt-IdNr. Besteller'],
+      ['email', 'E-Mail Besteller'], ['kopf_hinweise', 'Hinweise Kopf'], ['zustand', 'Zustand'], ['pos', 'Position'], ['artikelnummer', 'Artikelnummer'], ['bezeichnung', 'Bezeichnung'],
       ['menge', 'Menge'], ['einheit', 'Einheit'], ['preis', 'Preis'], ['preiseinheit', 'Preiseinheit'],
       ['status', 'Status'], ['pruefgruende', 'Prüfgründe']],
   },
@@ -53,9 +63,8 @@ var IM_PROFILE = {
     name: 'odoo', dateiname: 'Angebot Import Odoo.csv', trenner: ',', dezimal: '.', datum: 'JJJJ-MM-TT',
     zeichensatz: 'utf-8', zeilenende: '\n', kopfJedeZeile: false,
     spalten: [['besteller', 'Customer'], ['bestellnummer', 'Customer Reference'], ['bestelldatum', 'Order Date'],
-      ['wunschtermin', 'Delivery Date'], ['artikelnummer', 'Order Lines/Product'],
-      ['bezeichnung_mit_pruefen', 'Order Lines/Description'], ['menge', 'Order Lines/Quantity'],
-      ['einheit', 'Order Lines/Unit of Measure'], ['preis', 'Order Lines/Unit Price']],
+      ['artikelnummer', 'Order Lines/Product'], ['bezeichnung_mit_pruefen', 'Order Lines/Description'],
+      ['menge', 'Order Lines/Quantity'], ['preis', 'Order Lines/Unit Price']],
   },
 };
 

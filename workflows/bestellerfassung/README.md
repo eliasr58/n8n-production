@@ -60,8 +60,11 @@ flowchart TB
     P --> N{"Neuer Versuch nötig?"}
     N -- "ja, genau einmal" --> I2["IONOS erneut fragen<br/>dieselbe Anfrage und der Fehler"]
     I2 --> P2["Zweite Antwort prüfen<br/>kern/antwort.js"]
-    N -- "nein" --> E
-    P2 --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position<br/>kern/auftrag.js: Auftragsdatensatz"]
+    N -- "nein" --> KA
+    P2 --> KA["Kopfanfrage bauen<br/>kern/kopf.js: eigener Systemtext, dieselbe Nachricht"]
+    KA --> KI["IONOS Kopf fragen<br/>zwei Lesungen nur für Kopfangaben"]
+    KI --> KP["Kopf prüfen<br/>kern/kopf.js: Lesungen gleich, Anschrift mit PLZ"]
+    KP --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position<br/>kern/kunden.js: Kunde aus der Kundenliste<br/>kern/auftrag.js: Auftragsdatensatz"]
     E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck<br/>kern/import.js: Importdatei, nur bei Kopf OK"]
     M --> XL
     XL --> ZB["Zählzeile bauen und abschließen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
@@ -77,6 +80,7 @@ flowchart TB
 
 1. **Formular.** Pflichtfeld „Bestellung“ (PDF), optional „Artikelliste“ (XLSX, XLS oder CSV), **Pflichtfeld „Empfänger“**:
    die eigene Firma, an die die Bestellung gerichtet ist. Ohne diesen Namen hielt das Modell den Adressblock oft für den Kunden.
+   Optional „Kundenliste“ (Abschnitt [Kopffelder und Kundenliste](#kopffelder-und-kundenliste)).
 2. **Artikelliste** (`kern/liste.js`, Abschnitt [Artikelliste](#artikelliste)): so, wie sie im Betrieb vorliegt. Die Liste geht
    nie an das Modell; sie wird nur im Code mit den Positionen verglichen (gemessen in den Laufdaten, siehe unten).
 3. **Text oder Bild.** Hat das PDF eine Textebene, geht der Text aller Seiten an das Modell, mit Seitenmarken, wenn sich die
@@ -420,6 +424,48 @@ Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`). Dazu Tests
   Lieferadressen und fremde Absender prüft der Code nicht.
 - **Kein Ziel außer der Datei.** Siehe nächster Abschnitt.
 
+## Kopffelder und Kundenliste
+
+**Kopffelder** liest ein **zweiter, eigener Modellaufruf** (`kern/kopf.js`) mit eigenem Systemtext und derselben Nachricht wie
+der erste; der erste Aufruf (Positionen) bleibt Byte für Byte gleich. Drei Zusätze im ersten Aufruf hatten das Modell eine
+fehlende Menge erfinden lassen, deshalb ein getrennter Aufruf. Gelesen werden Bestellnummer, Kundennummer, abweichende
+Lieferadresse, dazu als Zuordnungshilfe Anschrift, USt-IdNr. und E-Mail des Bestellers. Jedes Feld darf „steht nicht im Beleg“
+sein; ein leeres Feld ist ein sichtbarer Hinweis in Excel-Liste und Importdatei, kein `PRÜFEN`.
+
+Sicherungen, gemessen an 58 Lesetest-Eingaben und 7 Demo-Belegen (zwei Lesungen je Beleg):
+- **zwei Lesungen müssen gleich sein**, sonst bleibt das Feld leer mit Hinweis — das fing 5 von 6 falschen Kundennummern (meist
+  die Lieferantennummer des Empfängers);
+- **Anschrift und Lieferadresse nur mit Postleitzahl** (die Anschrift dazu mit Straße und Hausnummer), sonst leer mit dem
+  gelesenen Text im Hinweis;
+- **die Kundennummer aus dem Beleg trägt immer den Hinweis „laut Beleg, nicht bestätigt“** — bestätigt wird sie nur durch die
+  Kundenliste;
+- „wörtlich im PDF-Text“ ist gemessen und **nicht** eingeschaltet: jeder falsche Wert stand wörtlich im Text.
+
+| Feld | richtig | leer | falsch ohne Hinweis |
+|---|---|---|---|
+| Bestellnummer | 53 | 11 | 0 |
+| Kundennummer | 7 | 56 | 0 (1 falscher Wert mit Hinweis) |
+| Lieferadresse | 4 | 60 | 0 |
+| Anschrift Besteller | 38 | 11 | 0 |
+| USt-IdNr. Besteller | 13 | 36 | 0 |
+| E-Mail Besteller | 12 | 37 | 0 |
+
+(Anschrift, USt-IdNr., E-Mail: 15 Eingaben ohne Stammdaten des Bestellers nicht prüfbar, nicht mitgezählt.) Kosten des
+zweiten Aufrufs je Beleg rund 0,5 Cent, Laufzeit rund 7 Sekunden mehr.
+
+**Kundenliste** (`kern/kunden.js`), freiwilliges Formularfeld, gelesen wie die Artikelliste (Excel oder CSV, Kopfzeile gesucht,
+Synonyme wie Kd.-Nr., Debitor, Firma, PLZ Ort, USt-ID; Pflicht nur Kundennummer und Name). Die Liste bleibt im Workflow und
+steht in keiner Anfrage an das Modell (gemessen in den Laufdaten). Zuordnung, jeweils nur bei **genau einem** Treffer:
+1. Kundennummer laut Beleg steht in der Liste und der Name passt (Rechtsform darf abweichen),
+2. USt-IdNr.,
+3. Name und Postleitzahl.
+
+Keine Ähnlichkeit als Treffer; ein ähnlicher Eintrag steht höchstens als Vorschlag im Hinweis. Kein eindeutiger Treffer:
+Hinweis „Kunde nicht eindeutig“, der Beleg steht auf `PRÜFEN`, keine Importdatei. Ohne Kundenliste verhält sich alles wie
+vorher. Gemessen an einer erfundenen Liste mit Fallen (fast gleicher Name, Kunde mit zwei Standorten, geänderte Rechtsform,
+Empfänger nicht in der Liste): 53 Belege richtig zugeordnet, **0 falsch**, 11 „nicht eindeutig“. Ein im Formular falsch
+eingetragener Empfänger, den die Prüfung vorher nicht bemerkte, endet mit Kundenliste auf `PRÜFEN`.
+
 ## Übergabe ins ERP
 
 **Gebaut und getestet: Auftragsdatensatz, Importdatei und ein Adapter, der Angebotsentwürfe anlegt. Ein Zielsystem lokal
@@ -428,7 +474,7 @@ Bestellerfassung ruft den Adapter nicht auf; sie bietet die Importdatei an.
 
 ```mermaid
 flowchart LR
-    P["Prüfung<br/>kern/pruefung.js, kern/ergebnis.js"] --> D["Auftragsdatensatz, Version 1<br/>kern/auftrag.js"]
+    P["Prüfung<br/>kern/pruefung.js, kern/ergebnis.js"] --> D["Auftragsdatensatz, Version 2<br/>kern/auftrag.js"]
     D --> X["Excel-Liste<br/>kern/excel.js, inhaltlich unverändert"]
     D --> K{"Kopf OK?"}
     K -- "nein, Hinweis oben" --> N["keine Importdatei, kein Entwurf<br/>Begründung steht in der Excel-Liste"]
@@ -443,31 +489,36 @@ flowchart LR
 drei Artikelzeilen, darunter drei Positionen als Textzeile mit `PRÜFEN` und Grund — abweichende Einheit, unbekannter Artikel,
 fehlende Menge.*
 
-- **Auftragsdatensatz** (`kern/auftrag.js`, Version 1), einzige Quelle aller Ausgaben: Kopf (Besteller, Kundennummer,
-  Bestellnummer, Bestelldatum, Wunschtermin, Lieferadresse, Status), Positionen (Nummer, Artikelnummer, Bezeichnung, Menge,
+- **Auftragsdatensatz** (`kern/auftrag.js`, Version 2), einzige Quelle aller Ausgaben: Kopf (Besteller, Kundennummer,
+  Bestellnummer, Bestelldatum, Wunschtermin, Lieferadresse, Anschrift, USt-IdNr., E-Mail, Status, je Feld mit Herkunft
+  gelesen / aus Stammdaten / leer und Hinweis, Kunde laut Kundenliste), Positionen (Nummer, Artikelnummer, Bezeichnung, Menge,
   Einheit, Preis je Einheit, Preiseinheit, Status, Prüfgründe), Hinweise (möglicherweise unvollständig, mehrere Bestellungen,
   Besteller unklar, nicht lesbar). Die Excel-Liste entsteht aus ihm und ist byte-gleich mit der Ausgabe davor.
 - **Übergaberegel:** übergeben wird nur als Entwurf. Positionen mit `PRÜFEN` gehen mit und sind markiert. Steht der Kopf auf
   `PRÜFEN` (Hinweis in Zeile 4), gibt es keine Importdatei und keinen Entwurf, nur die Excel-Liste mit Begründung.
 - **Importdatei** (`kern/import.js`) über ein Profil: Spalten und Reihenfolge, Trennzeichen, Dezimalzeichen, Datumsformat,
   Zeichensatz. **generisch:** Semikolon, Dezimalkomma, TT.MM.JJJJ, UTF-8 mit BOM, Kopf in jeder Zeile; live auf der
-  Abschlussseite. **Odoo:** das gegen die Importfunktion von Odoo 20 geprüfte Profil steht in `adapter/odoo_profil.js` (Komma,
-  Dezimalpunkt, JJJJ-MM-TT, Kopf nur in der ersten Zeile, ohne Einheit und Wunschtermin). Das ältere Profil `odoo` in
-  `kern/import.js` ist überholt: zwei seiner Spalten ordnet Odoo 20 nicht zu und lässt sie ohne Meldung weg.
+  Abschlussseite; dazu die Kopffelder mit Herkunft und Hinweisen. **odoo:** Komma, Dezimalpunkt, JJJJ-MM-TT, Kopf nur in der
+  ersten Zeile, ohne Einheit und Wunschtermin — gegen die Importfunktion von Odoo 20 geprüft (58 Dateien: 40 übernommen und Feld
+  für Feld gleich, 18 mit Meldung abgewiesen; die ältere Fassung mit `Delivery Date` und `Order Lines/Unit of Measure` ließ Odoo
+  diese zwei Spalten ohne Meldung weg).
 - **Belege sind fremde Eingaben:** ein Textfeld, das mit `=`, `+`, `-`, `@`, Tabulator oder Wagenrücklauf beginnt, bekommt in
   der CSV ein führendes Apostroph; in der Excel-Liste landen solche Werte als Text, nie als Formel (gemessen).
 - **Adapter Odoo** (`adapter/odoo.js`, eigenes Modul neben dem Kern; je Zielsystem ein Adapter):
-  - **Kunde** über den gelesenen Bestellernamen gegen die Kontakte, beide normalisiert (Umlaute, Punkte, `&`, Leerraum).
-    Genau ein Treffer: schreiben. Kein oder mehrere: nichts schreiben, Meldung „Kunde nicht eindeutig“. Die eigene Firma zählt nie.
+  - **Kunde** zuerst über die Kundennummer (Feld „Referenz“ der Kontakte), wenn sie aus der Kundenliste stammt oder der Name
+    passt; sonst über den gelesenen Bestellernamen, normalisiert. Genau ein Treffer: schreiben. Kein oder mehrere: nichts
+    schreiben, „Kunde nicht eindeutig“. Die eigene Firma zählt nie.
+  - **Bestellnummer** in die Kundenreferenz. **Lieferadresse** nur, wenn sie beim Kunden genau so als Lieferanschrift
+    hinterlegt ist; sonst eine Textzeile `PRÜFEN: Lieferadresse laut Beleg …`. Nie eine Adresse anlegen.
   - **Artikel** über die Artikelnummer. Unbekannter Artikel, mehrdeutige Nummer, unbekannte oder abweichende Einheit, fehlende
     Menge: Textzeile `PRÜFEN: <Grund> | Pos. … | Artikelnummer | Bezeichnung | Menge | Preis` — nichts geraten.
     `PRÜFEN`-Positionen mit bekanntem Artikel: Beschreibung beginnt mit `PRÜFEN: <Gründe> |`. Ohne Preis im Beleg: 0, nie der
     Listenpreis.
-  - **Doppelt:** Schlüssel ist der SHA-256 der Belegdatei, im Feld „Herkunft“. Derselbe Beleg ergibt keinen zweiten Entwurf
-    („bereits vorhanden“), auch wenn das Modell ihn beim zweiten Mal anders liest. Kundennummer und Bestellnummer liest das
-    Modell nicht und taugen deshalb nicht als Schlüssel.
-  - **Nie:** bestätigen, ändern, löschen, Kunden oder Artikel anlegen. Der Adapter ruft nur `search_read`, `read` und `create`
-    auf `sale.order` auf und lehnt alles andere ab, bevor er sendet.
+  - **Doppelt:** zwei Schlüssel. Der SHA-256 der Belegdatei im Feld „Herkunft“ (derselbe Beleg, auch wenn das Modell ihn beim
+    zweiten Mal anders liest) und Kunde plus Bestellnummer (ein neu gescannter Beleg derselben Bestellung). Beides ergibt
+    „bereits vorhanden“ statt eines zweiten Entwurfs.
+  - **Nie:** bestätigen, ändern, löschen, Kunden oder Artikel anlegen. Der Adapter ruft nur `search_read`, `read`, `fields_get`
+    und `create` auf `sale.order` auf und lehnt alles andere ab, bevor er sendet.
   - **Technischer Benutzer** ohne Passwort, API-Schlüssel (in Odoo 20 höchstens drei Monate gültig), eine eigene Gruppe:
     Verkaufsaufträge und -zeilen nur anlegen und lesen, nur eigene. Kontakte, Artikel, Einheiten nur lesen (Odoo-Standard für
     interne Benutzer).
@@ -484,18 +535,24 @@ Adapter meldet „Odoo nicht erreichbar“. Stammdaten unverändert. Importprofi
 übernommen und Feld für Feld gleich (0 Abweichungen in 1 178 Feldern; leere Menge und leerer Preis werden 0), 18 von Odoo
 abgewiesen, je ganz und mit Meldung: unbekannter Artikel (8), Kundenname nicht genau so in den Kontakten (9), Datum mit
 zweistelliger Jahreszahl (1).
+Nachmittags mit Kopffeldern und Kundenliste (Datensatz Version 2): 31 neue Entwürfe Feld für Feld einschließlich
+Kundenreferenz und Kundennummer, **0 Abweichungen in 1 482 Feldern**; eine Lieferanschrift aus dem Beleg als hinterlegte
+Lieferadresse gesetzt; zweiter Durchlauf 0 neue; ein neu gescannter Beleg mit gleicher Bestellnummer ergab keinen zweiten
+Entwurf, die Gegenprobe ohne den zweiten Schlüssel einen. Lesetest-Eingaben mit Entwurf: vorher 48 von 51, mit Kundenliste 43
+von 43 (8 stehen jetzt auf „Kunde nicht eindeutig“).
 
 **Grenzen:**
 
 - **Ein Zielsystem, lokal getestet:** Odoo Community 20.0 in einem Container auf dem Mac, mit erfundenen Stammdaten. Jedes
   weitere Zielsystem braucht einen eigenen Adapter und einen eigenen Zugang; ein echtes Odoo eines Kunden ist nicht angebunden.
 - **Geschrieben wird nur als Entwurf.** Bestätigen, ändern und löschen bleibt beim Menschen im ERP.
-- **PDF-Angebotsbaukasten:** Ist in Odoo das Modul `sale_pdf_quote_builder` installiert (kommt mit der Verkaufs-App), verlangt
-  das Anlegen eines Angebots die Gruppe „Verkauf: Benutzer“ — und die darf bestätigen. Im Test ist das Modul deinstalliert; bei
-  einem echten Odoo ist das zu klären, bevor ein Adapter-Benutzer Rechte bekommt.
-- **Doppelt** heißt dieselbe Datei. Ein neu gescannter Beleg ist eine andere Datei und ergäbe einen zweiten Entwurf.
-- **Kundennummer, Bestellnummer, Lieferadresse bleiben leer:** mit diesen drei Feldern in der Anfrage erfand das Modell in 2 von
-  6 Demo-Läufen eine fehlende Menge; deshalb fragt die Anfrage sie nicht ab. Der Kunde wird über den Namen gefunden.
+- **PDF-Angebotsbaukasten** (`sale_pdf_quote_builder`, kommt mit der Verkaufs-App): sein Vorgabewert für Kopf- und Fußblätter
+  liest ein Feld, das nur „Verkauf: Benutzer“ sehen darf — und diese Gruppe darf bestätigen. Der Adapter setzt das Feld beim
+  Anlegen leer; mit installiertem Modul besteht der Rechtetest. Kopf- und Fußblätter hängt der Mensch bei Bedarf selbst an.
+- **Doppelt** sucht nur in den Aufträgen, die der Adapter selbst angelegt hat (er darf nur eigene lesen). Eine von Hand
+  erfasste Bestellung mit derselben Nummer erkennt er nicht.
+- **Kopffelder:** nur was zwei Lesungen gleich ergeben; die Kundennummer aus dem Beleg allein ist nie bestätigt. Ohne
+  Kundenliste wird der Kunde im ERP über Kundennummer oder Namen gesucht, die Prüfung „falscher Empfänger“ greift nur mit Liste.
 - **Importdatei:** kennt das ERP nicht; einen unbekannten Artikel oder einen anders geschriebenen Kundennamen weist der Import
   von Odoo ab, die Datei muss dann von Hand berichtigt werden.
 
@@ -504,10 +561,10 @@ zweistelliger Jahreszahl (1).
 ```
 workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
-adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe); odoo_profil.js: Importprofil, gegen Odoo 20 geprüft
-kern/        vierzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in der Live-Fassung
+kern/        sechzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort)
-tests/       232 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       244 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo

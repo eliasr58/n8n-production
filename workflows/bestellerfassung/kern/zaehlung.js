@@ -60,7 +60,7 @@ var ZL_MUSTER = [
 var ZL_HINWEISE = [
   [/^Möglicherweise unvollständig/, 'unvollstaendig'],
   [/^Mehrere Bestellungen in einer Datei/, 'mehrere_bestellungen'],
-  [/^Kunde (nicht prüfbar|fehlt|unklar)/, 'kunde_unklar'],
+  [/^Kunde (nicht prüfbar|fehlt|unklar|nicht eindeutig)/, 'kunde_unklar'], // "nicht eindeutig": Kundenliste, seit 09.12.2026
   [/^Artikelliste nicht (verwendbar|lesbar)/, 'liste_unbrauchbar'],
 ];
 

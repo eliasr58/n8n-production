@@ -7,6 +7,10 @@
 // Die drei Kopffelder fragt die Anfrage (anfrage.js) derzeit nicht ab - sie bleiben leer: mit ihnen im Systemtext erfand das
 // Modell in 2 von 6 Demo-Laeufen eine fehlende Menge (Messung 09.12.2026), wie schon am 08.12.2026 bei anderen Zusaetzen.
 //
+// Version 2 (seit 09.12.2026 nachmittags): Kopffelder aus dem zweiten Modellaufruf (kopf.js) mit Herkunft je Feld
+// ('gelesen', 'stammdaten' aus der Kundenliste, 'leer') und Hinweis, dazu die Zuordnung zur Kundenliste (kunden.js). Ein
+// leeres Feld ist ein Hinweis, kein PRUEFEN. auZeilen gibt die Kopffelder in der ersten Zeile unter "K" mit (excel.js zeigt
+// sie ueber dem Tabellenkopf); ohne "K" ist alles wie in Version 1.
 // Aufbau, Version 1:
 //   version      1
 //   art          'bestellung' | 'meldung' (Beleg nicht lesbar)
@@ -23,7 +27,9 @@
 // mehrere Bestellungen, Artikelliste nicht verwendbar, Beleg nicht lesbar); dann ist jede Position PRÜFEN.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
-var AU_VERSION = 1;
+var AU_VERSION = 2;
+var AU_KOPFFELDER = [['bestellnummer', 'Bestellnummer'], ['kundennummer', 'Kundennummer'], ['lieferadresse', 'Lieferadresse'],
+  ['anschrift', 'Anschrift Besteller'], ['ust_idnr', 'USt-IdNr. Besteller'], ['email', 'E-Mail Besteller']];
 var AU_TABELLENKOPF = { A: 'Pos', B: 'Artikelnummer', C: 'Bezeichnung', D: 'Menge', E: 'Einheit', F: 'Preis', G: 'Status', H: 'Grund' };
 
 function auText(v) {
@@ -43,8 +49,9 @@ function auZahlOderLeer(v, feld, nr) {
   throw new Error('Zeile ' + nr + ' ' + feld + ' weder Zahl noch leer');
 }
 
-// Zeilen der Tabelle (Kopfblock, Leerzeile, Tabellenkopf, Positionen) und Erfassung des Modells (oder null) -> Auftrag
-function auAusZeilen(zeilen, erfassung, art) {
+// Zeilen der Tabelle (Kopfblock, Leerzeile, Tabellenkopf, Positionen), Erfassung des Modells (oder null), art und zusatz
+// ({ kopf: Ergebnis von kfSichern | null, zuordnung: Ergebnis von kuZuordnen | null }) -> Auftrag
+function auAusZeilen(zeilen, erfassung, art, zusatz) {
   if (!Array.isArray(zeilen) || zeilen.length < 3 || !zeilen[0] || zeilen[0].A !== 'Kunde' || !zeilen[2] || zeilen[2].A !== 'Pos') {
     throw new Error('Zeilen nicht im erwarteten Aufbau - Kopfblock oder Tabellenkopf fehlt');
   }
@@ -62,19 +69,36 @@ function auAusZeilen(zeilen, erfassung, art) {
       pruefgruende: status === 'PRÜFEN' && grund ? grund.split('; ') : [],
     };
   });
+  const zs = zusatz || {};
+  const kf = zs.kopf || null;
+  const feld = (f) => (kf && kf[f] ? kf[f] : { wert: '', herkunft: 'leer', hinweis: kf ? 'steht nicht im Beleg' : 'nicht gelesen' });
+  const herkunft = {}; const kopfhinweise = {}; const werte = {};
+  for (const [f] of AU_KOPFFELDER) { const x = feld(f); werte[f] = x.wert; herkunft[f] = x.wert ? x.herkunft : 'leer'; kopfhinweise[f] = x.hinweis || ''; }
+  const zu = zs.zuordnung || null;
+  if (zu && zu.kunde) {
+    werte.kundennummer = zu.kunde.kundennummer;
+    herkunft.kundennummer = 'stammdaten';
+    kopfhinweise.kundennummer = 'aus Kundenliste (' + ({ kundennummer: 'Kundennummer und Name', ust_idnr: 'USt-IdNr.', name_plz: 'Name und Postleitzahl' }[zu.weg] || zu.weg) + ')';
+  }
   const auftrag = {
     version: AU_VERSION,
     art: art === 'meldung' ? 'meldung' : 'bestellung',
     kopf: {
-      besteller: String(k.B ?? ''), kundennummer: auKopfFeld(e.kundennummer), bestellnummer: auKopfFeld(e.bestellnummer),
-      bestelldatum: String(k.D ?? ''), wunschtermin: String(k.F ?? ''), lieferadresse: auKopfFeld(e.lieferadresse),
+      besteller: String(k.B ?? ''), kundennummer: auKopfFeld(werte.kundennummer || e.kundennummer),
+      bestellnummer: auKopfFeld(werte.bestellnummer || e.bestellnummer), bestelldatum: String(k.D ?? ''), wunschtermin: String(k.F ?? ''),
+      lieferadresse: auKopfFeld(werte.lieferadresse || e.lieferadresse), anschrift: auKopfFeld(werte.anschrift),
+      ust_idnr: auKopfFeld(werte.ust_idnr), email: auKopfFeld(werte.email),
       status: texte.length ? 'PRÜFEN' : 'OK',
+      herkunft, hinweise: kopfhinweise,
+      kunde: zu && zu.kunde ? { kundennummer: zu.kunde.kundennummer, name: zu.kunde.name, weg: zu.weg } : null,
+      kundenliste: !!zu,
     },
     positionen,
     hinweise: {
       moeglicherweise_unvollstaendig: texte.some((t) => t.startsWith('Möglicherweise unvollständig')),
       mehrere_bestellungen: texte.some((t) => t.startsWith('Mehrere Bestellungen')),
       besteller_unklar: texte.some((t) => t.startsWith('Kunde')),
+      kunde_nicht_eindeutig: texte.some((t) => t.startsWith('Kunde nicht eindeutig')),
       nicht_lesbar: art === 'meldung' || texte.some((t) => t.startsWith('Beleg nicht lesbar')),
       texte,
     },
@@ -87,13 +111,24 @@ function auAusZeilen(zeilen, erfassung, art) {
   return auftrag;
 }
 
-// Auftrag -> Zeilen der Tabelle fuer excel.js (Spalten A bis H, I nur mit Angaben zur Artikelliste)
+// Kopffeld fuer die Excel-Datei: Wert (mit Herkunft) oder sichtbarer Hinweis
+function auKopfText(a, f) {
+  const w = a.kopf[f]; const h = a.kopf.hinweise[f]; const her = a.kopf.herkunft[f];
+  if (!w) return '– ' + (h || 'steht nicht im Beleg');
+  return w + (her === 'stammdaten' ? ' (' + h + ')' : h ? ' (' + h + ')' : '');
+}
+
+// Auftrag -> Zeilen der Tabelle fuer excel.js (Spalten A bis H, I nur mit Angaben zur Artikelliste, K mit den Kopffeldern)
 function auZeilen(a) {
-  if (!a || a.version !== AU_VERSION) throw new Error('Auftragsdatensatz in unbekannter Version ' + String(a && a.version));
+  if (!a || (a.version !== AU_VERSION && a.version !== 1)) throw new Error('Auftragsdatensatz in unbekannter Version ' + String(a && a.version));
   const k = a.kopf;
   const kopf = { A: 'Kunde', B: k.besteller, C: 'Bestelldatum', D: k.bestelldatum, E: 'Wunschliefertermin', F: k.wunschtermin,
     G: a.hinweise.texte.length ? 'Hinweis' : '', H: a.hinweise.texte.join(' | ') };
   if (a.artikelliste !== null && a.artikelliste !== undefined) kopf.I = a.artikelliste;
+  if (a.version >= 2) {
+    kopf.K = AU_KOPFFELDER.map(([f, n]) => [n, auKopfText(a, f), a.kopf[f] ? 'wert' : 'hinweis']);
+    if (a.kopf.kunde) kopf.K.push(['Kunde laut Kundenliste', a.kopf.kunde.kundennummer + ' ' + a.kopf.kunde.name, 'wert']);
+  }
   return [
     kopf,
     { A: '', B: '', C: '', D: '', E: '', F: '', G: '', H: '' },
@@ -104,5 +139,5 @@ function auZeilen(a) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { AU_VERSION, AU_TABELLENKOPF, auText, auKopfFeld, auZahlOderLeer, auAusZeilen, auZeilen };
+  module.exports = { AU_VERSION, AU_KOPFFELDER, AU_TABELLENKOPF, auText, auKopfFeld, auZahlOderLeer, auAusZeilen, auKopfText, auZeilen };
 }

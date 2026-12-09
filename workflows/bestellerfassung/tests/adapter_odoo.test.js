@@ -4,7 +4,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const od = require('../adapter/odoo.js');
-const { OD_PROFIL } = require('../adapter/odoo_profil.js');
 const im = require('../kern/import.js');
 
 const BELEG = 'a'.repeat(64);
@@ -16,7 +15,8 @@ const auftrag = (positionen, kopf = {}) => ({ version: 1, art: 'bestellung',
     wunschtermin: 'KW 51/2026', lieferadresse: '', status: 'OK' }, kopf),
   positionen, hinweise: { texte: [] }, artikelliste: null, uebergabe: { erlaubt: true, gruende: [] } });
 
-function odoo({ vorhanden = [], kontakte = [{ id: 7, name: 'Mueller und Soehne G.m.b.H.' }], artikel = {}, fehler = null } = {}) {
+function odoo({ vorhanden = [], kontakte = [{ id: 7, name: 'Mueller und Soehne G.m.b.H.' }], artikel = {}, fehler = null, pdf = false,
+  refs = {}, gleicheRef = [], lieferanschriften = [] } = {}) {
   const aufrufe = [];
   const fetch = async (url, init) => {
     const [, model, methode] = url.match(/\/json\/2\/([^/]+)\/([^/]+)$/);
@@ -24,11 +24,14 @@ function odoo({ vorhanden = [], kontakte = [{ id: 7, name: 'Mueller und Soehne G
     aufrufe.push({ model, methode, rumpf, auth: init.headers.Authorization, db: init.headers['X-Odoo-Database'] });
     if (fehler) return fehler(model, methode);
     let antwort;
-    if (model === 'sale.order' && methode === 'search_read') antwort = vorhanden;
+    if (model === 'sale.order' && methode === 'search_read') antwort = rumpf.domain[0][0] === 'origin' ? vorhanden : gleicheRef;
     else if (model === 'res.company') antwort = [{ id: 1, partner_id: [1, 'Lieferant Beispiel'] }];
+    else if (model === 'res.partner' && rumpf.domain[0][0] === 'ref') antwort = (refs[rumpf.domain[0][2]] || []);
+    else if (model === 'res.partner' && rumpf.domain[0][0] === 'parent_id') antwort = lieferanschriften;
     else if (model === 'res.partner') antwort = kontakte;
     else if (model === 'uom.uom') antwort = [{ id: 1, name: 'Units' }, { id: 20, name: 'Rolle' }, { id: 21, name: 'Karton' }];
     else if (model === 'product.product') antwort = artikel[rumpf.domain[0][2]] || [];
+    else if (methode === 'fields_get') antwort = pdf ? { quotation_document_ids: { type: 'many2many' } } : {};
     else if (model === 'sale.order' && methode === 'create') antwort = [42];
     else if (model === 'sale.order' && methode === 'read') antwort = [{ id: 42, name: 'S00042', state: 'draft' }];
     return { ok: true, status: 200, text: async () => JSON.stringify(antwort) };
@@ -92,7 +95,11 @@ test('Zeilen: Artikel, PRUEFEN-Vermerk, unbekannter Artikel, Einheit weicht ab, 
   assert.equal(z[5].price_unit, 0);
   assert.deepEqual(z[6], { product_id: 101, name: 'PRÜFEN: unsicher | Teil 6', product_uom_qty: 1, product_uom_id: 1, price_unit: 3 });
   assert.ok(o.aufrufe.every((x) => x.auth === 'bearer k' && x.db === 'test'));
-  assert.deepEqual([...new Set(o.aufrufe.map((x) => x.methode))].sort(), ['create', 'read', 'search_read']);
+  assert.deepEqual([...new Set(o.aufrufe.map((x) => x.methode))].sort(), ['create', 'fields_get', 'read', 'search_read']);
+  assert.equal(v.quotation_document_ids, undefined);
+  const mitPdf = odoo({ artikel, pdf: true });
+  await od.odBuchen(a, BELEG, mitPdf.cfg);
+  assert.deepEqual(mitPdf.aufrufe.find((x) => x.methode === 'create').rumpf.vals_list[0].quotation_document_ids, [[6, 0, []]]);
 });
 
 test('Nie bestaetigen, aendern, loeschen, Stammdaten anlegen: odRuf lehnt ab, bevor gesendet wird', async () => {
@@ -115,13 +122,53 @@ test('Fehler: Odoo nicht erreichbar, HTTP 403, Entwurf nicht im Zustand draft, f
   assert.match(r3.meldung, /Belegschlüssel/);
 });
 
-test('Namen und Einheiten normalisiert; Importprofil odoo (adapter/odoo_profil.js) ohne Einheit und Wunschtermin', () => {
+test('Namen und Einheiten normalisiert; Importprofil odoo (kern/import.js) ohne Einheit und Wunschtermin', () => {
   assert.equal(od.odName('Müller & Söhne G.m.b.H.'), od.odName('mueller und soehne gmbh'));
   assert.notEqual(od.odName('Huber GmbH'), od.odName('Huber KG'));
   assert.equal(od.odEinheit('Stück'), od.odEinheit('Units'));
   assert.equal(od.odSuchwort('Brandl Gerätebau GmbH & Co. KG'), 'Gerätebau');
-  const d = im.imDatei(auftrag([pos(1, 'A-1', 2.5, 'Stk', null)], { bestelldatum: '01.12.2026' }), OD_PROFIL);
+  const d = im.imDatei(auftrag([pos(1, 'A-1', 2.5, 'Stk', null)], { bestelldatum: '01.12.2026' }), 'odoo');
   assert.equal(d.text.split('\n')[0], '"Customer","Customer Reference","Order Date","Order Lines/Product","Order Lines/Description",' +
     '"Order Lines/Quantity","Order Lines/Unit Price"');
   assert.equal(d.text.split('\n')[1], '"Müller & Söhne GmbH","","2026-12-01","A-1","Teil 1",2.5,');
+});
+
+test('Kunde ueber Kundennummer (ref) mit passendem Namen oder aus Kundenliste; sonst Name wie bisher', async () => {
+  const artikel = { 'A-1': [{ id: 101, default_code: 'A-1', uom_id: [1, 'Units'] }] };
+  const a = auftrag([pos(1, 'A-1', 5, 'Stk', 1)], { kundennummer: '20417', besteller: 'Müller & Söhne KG' });
+  const o = odoo({ artikel, kontakte: [], refs: { 20417: [{ id: 9, name: 'Müller & Söhne GmbH' }] } });
+  assert.equal((await od.odBuchen(a, BELEG, o.cfg)).ergebnis, 'angelegt');
+  assert.equal(o.aufrufe.find((x) => x.methode === 'create').rumpf.vals_list[0].partner_id, 9);
+  const fremd = odoo({ artikel, kontakte: [], refs: { 20417: [{ id: 9, name: 'Ganz Andere GmbH' }] } });
+  assert.equal((await od.odBuchen(a, BELEG, fremd.cfg)).ergebnis, 'Kunde nicht eindeutig');
+  const b = auftrag([pos(1, 'A-1', 5, 'Stk', 1)], { kundennummer: '20417', besteller: 'Lesefehler GmbH', herkunft: { kundennummer: 'stammdaten' } });
+  const ok = odoo({ artikel, kontakte: [], refs: { 20417: [{ id: 9, name: 'Ganz Andere GmbH' }] } });
+  assert.equal((await od.odBuchen(b, BELEG, ok.cfg)).ergebnis, 'angelegt');
+});
+
+test('Zweiter Doppelt-Schluessel Kunde + Bestellnummer; Gegenprobe ohne ihn legt an; Bestellnummer als Kundenreferenz', async () => {
+  const artikel = { 'A-1': [{ id: 101, default_code: 'A-1', uom_id: [1, 'Units'] }] };
+  const a = auftrag([pos(1, 'A-1', 5, 'Stk', 1)], { bestellnummer: 'PO-7' });
+  const r = await od.odBuchen(a, BELEG, odoo({ artikel, gleicheRef: [{ id: 3, name: 'S00003' }] }).cfg);
+  assert.deepEqual([r.ergebnis, r.meldung], ['bereits vorhanden', 'Bestellung PO-7 dieses Kunden schon übergeben als S00003']);
+  const o = odoo({ artikel, gleicheRef: [{ id: 3, name: 'S00003' }] });
+  assert.equal((await od.odBuchen(a, BELEG, Object.assign({}, o.cfg, { ohneZweitenSchluessel: true }))).ergebnis, 'angelegt');
+  assert.equal(o.aufrufe.find((x) => x.methode === 'create').rumpf.vals_list[0].client_order_ref, 'PO-7');
+});
+
+test('Lieferadresse: genau so hinterlegt -> partner_shipping_id, sonst Textzeile PRUEFEN; nie anlegen', async () => {
+  const artikel = { 'A-1': [{ id: 101, default_code: 'A-1', uom_id: [1, 'Units'] }] };
+  const lief = 'Werk 2, Pfleggasse 9, 94526 Metten';
+  const hinterlegt = [{ id: 30, name: 'Werk 2', street: 'Pfleggasse 9', zip: '94526', city: 'Metten' }];
+  const o = odoo({ artikel, lieferanschriften: hinterlegt });
+  const r = await od.odBuchen(auftrag([pos(1, 'A-1', 5, 'Stk', 1)], { lieferadresse: lief }), BELEG, o.cfg);
+  assert.equal(r.lieferadresse, 'gesetzt');
+  assert.equal(o.aufrufe.find((x) => x.methode === 'create').rumpf.vals_list[0].partner_shipping_id, 30);
+  const p = odoo({ artikel, lieferanschriften: [] });
+  const r2 = await od.odBuchen(auftrag([pos(1, 'A-1', 5, 'Stk', 1)], { lieferadresse: lief }), BELEG, p.cfg);
+  assert.equal(r2.lieferadresse, 'Textzeile');
+  const v = p.aufrufe.find((x) => x.methode === 'create').rumpf.vals_list[0];
+  assert.equal(v.partner_shipping_id, undefined);
+  assert.equal(v.order_line[1][2].name, 'PRÜFEN: Lieferadresse laut Beleg ' + lief + ' - beim Kunden nicht so hinterlegt');
+  assert.ok(!p.aufrufe.some((x) => x.model === 'res.partner' && x.methode === 'create'));
 });
