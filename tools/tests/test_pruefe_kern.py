@@ -50,6 +50,14 @@ class PruefeKern(unittest.TestCase):
         self.assertIn("  gleich   w.json / N0: a.js, b.js", zeilen)
         self.assertEqual(zeilen[-1], "  2 Module, 2 in Code-Nodes, 1 Code-Nodes mit Kernteil, 0 Fehler")
 
+    def test_testdatei_in_kern_ist_kein_modul(self):
+        o = self.baue()
+        (o / "kern" / "a_test.js").write_text("require('./a.js');\n", encoding="utf-8")
+        export(o / "workflows" / "w.json", A + "\n" + B)
+        zeilen, fehler = pk.pruefe(o)
+        self.assertEqual(fehler, 0)
+        self.assertEqual(zeilen[-1], "  2 Module, 2 in Code-Nodes, 1 Code-Nodes mit Kernteil, 0 Fehler")
+
     def test_wiederverwendetes_modul_gleich(self):
         o = self.baue("# Kommentar\n../../quelle/kern/f.js\n")
         export(o / "workflows" / "w.json", FREMD + "\n" + A + "\n" + B)

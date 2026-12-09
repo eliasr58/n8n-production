@@ -33,7 +33,8 @@ jobs:
 
       - name: Kerntests Bestellerfassung
         working-directory: workflows/bestellerfassung
-        run: node --test
+        # nur tests/: kern/wochenbericht_pdf_test.js druckt mit Playwright und Inter (Handtest, nicht in CI)
+        run: node --test "tests/**/*.test.js"
 
       - name: Kerntests Belegabgleich
         working-directory: workflows/belegabgleich

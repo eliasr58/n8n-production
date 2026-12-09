@@ -2,7 +2,7 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · zwei Workflows: Erfassung (27 Nodes) und Kennzahlen mit Wochenbericht (8 Nodes) · **getestet mit
+**Status:** aktiv als Demo · zwei Workflows: Erfassung (32 Nodes) und Kennzahlen mit Wochenbericht als PDF (15 Nodes) · **getestet mit
 n8n 2.34.4** am 08.12.2026 auf den Fassungen, deren Export hier liegt: sechs Läufe von außen über das Formular (drei Scans, ein
 Text-PDF mit Artikelliste, ein nicht lesbarer Beleg, ein Fehlerlauf) mit je genau einer Zählzeile, ein Wochenbericht und ein
 Löschlauf im Prüfrahmen, ein Lauf bei gesperrter Kennzahlen-Datenbank (Datei da, genau eine Meldung), die 57 erfundenen Belege des Prüfstands und 7 Demo-Tests mit unveränderten Ergebnissen; frühere Läufe
@@ -240,6 +240,55 @@ Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
 ```
 
 (Wortlaut aus dem Prüfrahmen vom 08.12.2026, Betriebsname ersetzt.)
+
+### Wochenbericht als PDF (seit 09.12.2026)
+
+[![Wochenbericht als PDF, Muster mit erfundenen Zahlen](bild/wochenbericht-muster.png)](bild/wochenbericht-muster.png)
+
+Seit 09.12.2026 bekommt jeder Betrieb montags eine kurze Mail mit diesem Bericht als PDF im Anhang (A4, eine Seite; Bild:
+Muster mit erfundenen Zahlen). Die Seite kommt aus einer festen Vorlage
+([`kern/wochenbericht_pdf.js`](kern/wochenbericht_pdf.js), `renderWochenbericht(D)`, ohne Abhängigkeiten; hier wie jeder Export
+mit `<ANSCHRIFT>` statt der Geschäftsanschrift im Fuß, ebenso das Bild); die Eingabe `D`
+baut [`kern/bericht_pdf.js`](kern/bericht_pdf.js) aus den Zählzeilen und enthält nur Zählwerte und die Firmenbezeichnung:
+Berichtsnummer (laufende Woche seit der ersten Zählzeile), Kalenderwoche nach ISO, die letzten acht Wochen, Vorwoche, Woche,
+Prüfgründe mit ihrer Bezeichnung aus `kern/zaehlung.js`, Summen seit Beginn und, nur wenn hinterlegt, die Minuten je Bestellung.
+
+```
+Guten Morgen,
+
+im Anhang finden Sie den Wochenbericht Ihrer Bestellerfassung für die Kalenderwoche 50 (7. bis 13. Dezember 2026).
+
+Kurz: 8 Bestellungen vorerfasst, 100 % der Positionen ohne Nacharbeit.
+
+Bei Fragen antworten Sie einfach auf diese Mail.
+
+Elias Röhrner, Röhrner Automation
+```
+
+Anhang `Wochenbericht_KW50-2026_<Betrieb ohne Sonderzeichen>.pdf`. **Gedruckt wird auf dem eigenen Server** mit
+[Gotenberg](https://gotenberg.dev) 9.13.0 (Variante nur mit Chromium) als weiterem Container im Docker-Netz, ohne veröffentlichten
+Port; Chromium lädt nur die hochgeladene Seite (Allow-Liste `^file:///tmp/`), JavaScript, Download und Webhook sind aus, `/tmp`
+liegt im Speicher, die Schrift Inter (SIL Open Font License) wird nur lesend eingehängt und eingebettet. Der Workflow
+„Kennzahlen“ hat dafür 15 Nodes: `PDF möglich?` → `PDF drucken` (HTTP, Never Error) → `PDF prüfen` (PDF mit genau einer Seite) →
+`PDF da?` → `Bericht mit PDF senden`. **Rückfall:** Ist kein PDF möglich oder scheitert der Druck, geht die bisherige Textmail
+von oben, und der Fehler-Workflow meldet die feste Fehlerart „Wochenbericht-PDF nicht erzeugt“ mit Schritt, Zahl und Grund aus
+fester Liste, ohne Betrieb und ohne Zahlen. Kein PDF gibt es, wenn ein Betrieb noch keine Zählzeile hat, wenn die Minuten je
+Bestellung keine ganze Zahl sind oder wenn die Prüfgründe der Woche die PRÜFEN-Positionen nicht genau aufteilen (eine Position mit
+zwei Gründen zählt in der Zählzeile in beiden Kategorien, die Vorlage verlangt Summe = PRÜFEN). Läufe des Berichts werden nicht
+gespeichert, auch nicht im Fehlerfall.
+
+**Gemessen am 09.12.2026:**
+- Die sechs Testfälle der Vorlage (normal, erste Woche, leere Woche, ohne PRÜFEN, ohne Minuten, langer Name mit großen Zahlen)
+  über den Druck des Servers: je eine Seite A4, nur Inter 400/500/600 eingebettet (CIDFontType2, keine Type-3-Schrift, keine
+  Ersatzschrift); Text gleich dem lokalen Druck. Verglichen wird der Text über die Glyphen: Die Vorlage nutzt `tnum` und `cv11`,
+  Chromium schreibt die ersetzten Glyphen (Ziffern, „a“) mit `/ActualText`, ein einfacher Textauszug verliert sie.
+- Jede Zahl gegen SQL: Das HTML, das der Workflow an den Druck schickte (mitgeschnitten im Netz des Containers), ist byte-gleich
+  mit der Vorlage, gefüllt aus einer eigenen SQL-Abfrage der Zählzeilen; das PDF der Antwort ist byte-gleich mit dem Mail-Anhang.
+  Gegenprobe: eine um 1 verfälschte Zahl schlägt an.
+- Kein Paket vom Druck-Container nach außen während des Drucks (Positivkontrolle: ein absichtlicher Verbindungsversuch wird
+  gesehen). Chromium versuchte beim ersten Start `update.googleapis.com` zu erreichen; die Allow-Liste hat es im Container
+  abgewiesen.
+
 
 ## Konnektoren
 
@@ -562,11 +611,13 @@ von 43 (8 stehen jetzt auf „Kunde nicht eindeutig“).
 workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
 adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in der Live-Fassung
-kern/        sechzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
-             artikelliste.js steht seit liste.js nur noch dort)
-tests/       244 Tests (node --test), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+kern/        achtzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+             artikelliste.js steht seit liste.js nur noch dort); dazu wochenbericht_pdf_test.js, der Drucktest der Vorlage
+             (Playwright und Inter nötig, nicht in CI; legt seine HTML- und PDF-Dateien neben sich ab)
+tests/       254 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
-bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo
+bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); wochenbericht-muster.png: PDF-Wochenbericht, Muster mit
+             erfundenen Zahlen; entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo
              (09.12.2026, erfundene Daten)
 ```

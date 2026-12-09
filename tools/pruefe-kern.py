@@ -74,9 +74,16 @@ def wiederverwendet(ordner):
     return fremd, fehler
 
 
+def kern_module(ordner):
+    """kern/*.js -> {Name: Text}, ohne Testdateien "*_test.js" (seit 09.12.2026: wochenbericht_pdf_test.js liegt neben der
+    Vorlage, weil es sie unter ./wochenbericht_pdf.js laedt; es ist kein Modul eines Code-Nodes)."""
+    return {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))
+            if not p.name.endswith("_test.js")}
+
+
 def fremd_benutzt(ordner):
     """Welche wiederverwendeten Module ("<ordner>/<datei>") stehen in Code-Nodes der Exporte dieses Workflows?"""
-    module = {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))}
+    module = kern_module(ordner)
     fremd, _ = wiederverwendet(ordner)
     alle = dict({n: t for n, t in module.items() if t}, **{n: t for n, t in fremd.items() if t})
     aus = set()
@@ -89,7 +96,7 @@ def fremd_benutzt(ordner):
 
 def pruefe(ordner, anderswo=frozenset()):
     """Gibt (zeilen, fehler) fuer einen Workflow-Ordner zurueck; anderswo: wiederverwendete Module in anderen Workflows."""
-    module = {p.name: p.read_bytes().decode("utf-8") for p in sorted((ordner / "kern").glob("*.js"))}
+    module = kern_module(ordner)
     zeilen, fehler, benutzt, anzahl = [], 0, set(), 0
     leer = [n for n, t in module.items() if not t]
     for n in leer:
