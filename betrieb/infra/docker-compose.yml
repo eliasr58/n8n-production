@@ -2,6 +2,10 @@ services:
   postgres:
     image: postgres:16
     restart: unless-stopped
+    # 07.12.2026 (Protokollfrist, Auftrag Elias): Container-Protokolle ins Journal, dort gilt die 7-Tage-Frist
+    # (roehrner-protokollfrist). Vorher json-file nur nach Groesse begrenzt. Rueckweg: /root/backups/<SICHERUNG>
+    logging:
+      driver: journald
     mem_limit: 768m
     memswap_limit: 1024m
     pids_limit: 256
@@ -21,6 +25,10 @@ services:
   n8n:
     image: n8nio/n8n:2.34.4
     restart: unless-stopped
+    # 07.12.2026 (Protokollfrist, Auftrag Elias): Container-Protokolle ins Journal, dort gilt die 7-Tage-Frist
+    # (roehrner-protokollfrist). Vorher json-file nur nach Groesse begrenzt. Rueckweg: /root/backups/<SICHERUNG>
+    logging:
+      driver: journald
     mem_limit: 1536m
     memswap_limit: 2048m
     pids_limit: 256
@@ -92,6 +100,35 @@ services:
     # des Journals (/etc/systemd/journald.conf.d/9dr2-frist.conf) auch hier gilt (E4, E5).
     logging:
       driver: journald
+
+  # 09.12.2026 (Auftrag Elias, Wochenbericht als PDF-Anhang): PDF-Druck fuer den Wochenbericht, genutzt nur von n8n
+  # (http://gotenberg:3000). Kein veroeffentlichter Port. Chromium laedt nur die hochgeladene Seite unter /tmp (kein http/https),
+  # kein JavaScript, kein Download, kein Webhook; /tmp im Speicher. Schrift Inter 4.1 (OFL) nur lesend aus ./druck-schriften.
+  # Rueckweg: docker compose stop gotenberg && docker compose rm -f gotenberg && cp -p docker-compose.yml.vor-gotenberg-2026-12-09 docker-compose.yml
+  gotenberg:
+    image: gotenberg/gotenberg:9.13.0-chromium@sha256:<HEX_WERT>
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --chromium-allow-list=^file:///tmp/.*
+      - --chromium-deny-public-ips=true
+      - --chromium-deny-private-ips=true
+      - --chromium-disable-javascript=true
+      - --api-disable-download-from=true
+      - --webhook-disable=true
+      - --api-timeout=30s
+      - --chromium-max-queue-size=10
+      - --gotenberg-hide-banner=true
+    logging:
+      driver: journald
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    volumes:
+      - ./druck-schriften:/usr/local/share/fonts/inter:ro
+    networks: [n8n-net]
 
 networks:
   n8n-net:

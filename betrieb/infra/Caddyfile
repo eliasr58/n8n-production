@@ -217,7 +217,49 @@ www.{$SITE_DOMAIN} {
 		rate_limit {
 			zone n8n_formtest_ip {
 				key         {remote_host}
-				events      20
+				events      60
+				window      10m
+				ipv6_prefix 56
+			}
+		}
+		reverse_proxy n8n:5678 {
+			header_up X-Forwarded-For {remote_host}
+			flush_interval -1
+		}
+	}
+
+	# --- Demo Bestellerfassung (30.11.2026, Entscheidung Elias) -------
+	# Formular mit eigenem n8n-Basic-Auth (Credential "Demo Bestellerfassung Formular"). Caddys
+	# basic_auth davor wuerde den Formular-POST der Sandbox-Seite abweisen (kein Authorization-Kopf).
+	# /form-waiting/* traegt die Abschlussseite; n8n prueft dort die signierte URL (resumeToken).
+	# Ein Durchlauf: 3 Anfragen an /form/, 10-12 an /form-waiting/ (Statusabfragen) - daher 60 (seit 08.12.2026,
+	# vorher 20: Sperre beim 7. Lauf; /form-test/* ebenso) und 300. Rueckweg: Caddyfile.vor-formgrenze-2026-12-08
+	# Rueckweg: /opt/n8n/Caddyfile.vor-demoform-2026-11-30
+	handle /form/<NOTION_ID> {
+		request_body {
+			max_size 10MB
+		}
+		rate_limit {
+			zone demo_formular_ip {
+				key         {remote_host}
+				events      60
+				window      10m
+				ipv6_prefix 56
+			}
+		}
+		reverse_proxy n8n:5678 {
+			header_up X-Forwarded-For {remote_host}
+			flush_interval -1
+		}
+	}
+	handle /form-waiting/* {
+		request_body {
+			max_size 10MB
+		}
+		rate_limit {
+			zone demo_formular_warten_ip {
+				key         {remote_host}
+				events      300
 				window      10m
 				ipv6_prefix 56
 			}
