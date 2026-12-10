@@ -367,3 +367,18 @@ class SshZiel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Formularpfad(unittest.TestCase):
+    """Kennung direkt hinter /form/ (Auftrag 10.12.2026): eigener Platzhalter statt <NOTION_ID>. Werte erfunden."""
+    UUID = "0f1e2d3c-4b5a-4968-8776-655443322110"
+    HEX32 = "0f1e2d3c4b5a49688776655443322110"
+
+    def test_kennung_hinter_form_wird_formular_pfad(self):
+        self.assertEqual(sanitize.text_scrub("\thandle /form/" + self.UUID + " {"), "\thandle /form/<FORMULAR_PFAD> {")
+        self.assertEqual(sanitize.text_scrub("https://n8n.example.eu/form/" + self.HEX32), "https://n8n.example.eu/form/<FORMULAR_PFAD>")
+        self.assertEqual(sanitize.restpruefung("handle /form/<FORMULAR_PFAD> {", "x"), [])
+
+    def test_dieselbe_kennung_anderswo_bleibt_notion_id(self):
+        self.assertEqual(sanitize.text_scrub("id " + self.UUID), "id <NOTION_ID>")
+        self.assertEqual(sanitize.text_scrub("/form-test/" + self.UUID), "/form-test/<NOTION_ID>")

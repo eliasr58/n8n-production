@@ -235,7 +235,7 @@ www.{$SITE_DOMAIN} {
 	# Ein Durchlauf: 3 Anfragen an /form/, 10-12 an /form-waiting/ (Statusabfragen) - daher 60 (seit 08.12.2026,
 	# vorher 20: Sperre beim 7. Lauf; /form-test/* ebenso) und 300. Rueckweg: Caddyfile.vor-formgrenze-2026-12-08
 	# Rueckweg: /opt/n8n/Caddyfile.vor-demoform-2026-11-30
-	handle /form/<NOTION_ID> {
+	handle /form/<FORMULAR_PFAD> {
 		request_body {
 			max_size 10MB
 		}

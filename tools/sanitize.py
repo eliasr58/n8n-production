@@ -167,6 +167,10 @@ SUBS = [
     (re.compile(r"(?<![\w.%+<-])[A-Za-z_][A-Za-z0-9_.-]*@(?=<(?:SERVER_IP|IPV6)>)"), "<benutzer>@"),
     (re.compile(r"/Users/[^/\s\"']+/"), "<LOKALER_PFAD>/"),
     (re.compile(r"pa-[A-Za-z0-9_-]{18,}"), "<PLAUSIBLE_SCRIPT_ID>"),
+    # Kennung eines n8n-Formulars direkt hinter /form/ (Auftrag 10.12.2026): eigener Platzhalter, sonst fiele sie als
+    # UUID oder 32 Hex-Zeichen unter <NOTION_ID>. Steht vor beiden Regeln; /form-test/ und andere Orte bleiben dort.
+    (re.compile(r"(/form/)(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9A-Fa-f-])"),
+     r"\1<FORMULAR_PFAD>"),
     # 32 Hex-Zeichen klein = Notion-ID (bisherige Bezeichnung). Lookarounds
     # statt \b: "_" ist ein Wortzeichen, "id_<hex>" hatte keine Wortgrenze.
     (re.compile(r"(?<![0-9A-Fa-f])[0-9a-f]{32}(?![0-9A-Fa-f])"), "<NOTION_ID>"),
