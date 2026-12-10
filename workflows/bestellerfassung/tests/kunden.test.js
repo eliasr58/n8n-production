@@ -29,9 +29,20 @@ test('Spalten E-Mail und Domain werden nicht gelesen (nur Kundennummer, Name, US
   const k = l.kunden[0];
   assert.equal(Object.prototype.hasOwnProperty.call(k, 'email'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(k, 'domain'), false);
-  assert.deepStrictEqual([k.kundennummer, k.name, k.plz, k.ort], ['K-7', 'Brandl Geraetebau GmbH', '94469', 'Deggendorf']);
+  assert.deepStrictEqual([k.kundennummer, k.name, k.plz], ['K-7', 'Brandl Geraetebau GmbH', '94469']);
   assert.doesNotMatch(JSON.stringify(l), /brandl\.example/);
   assert.deepStrictEqual(Object.keys(ku.KU_FELDER).filter((f) => f === 'email' || f === 'domain'), []);
+});
+
+test('Kundeneintrag enthaelt genau Kundennummer, Name, PLZ, USt-IdNr. - Strasse und Ort werden nicht mitgefuehrt', () => {
+  const l = ku.kuLesen(csv('Kundennummer;Name;Straße;PLZ Ort;USt-IdNr.\n' +
+    'K-8;Pichler Industrietechnik GmbH;Am Hafen 3;94032 Passau;de 900 000 091\n'), 'kunden.csv');
+  assert.equal(l.meldung, null);
+  assert.equal(l.kunden.length, 1);
+  assert.deepStrictEqual(Object.keys(l.kunden[0]).sort(), ['kundennummer', 'name', 'plz', 'ust']);
+  assert.deepStrictEqual(l.kunden[0], { kundennummer: 'K-8', name: 'Pichler Industrietechnik GmbH', plz: '94032', ust: 'de 900 000 091' });
+  assert.doesNotMatch(JSON.stringify(l), /Am Hafen|Passau/);
+  assert.equal(Object.prototype.hasOwnProperty.call(ku.KU_FELDER, 'strasse'), false);
 });
 
 test('Zuordnung: Kundennummer mit passendem Namen, USt-IdNr., Name plus PLZ - je genau ein Treffer', () => {

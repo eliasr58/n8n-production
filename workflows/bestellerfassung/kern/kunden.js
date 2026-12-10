@@ -16,7 +16,6 @@ var KU_FELDER = {
   kundennummer: { stark: ['kundennummer', 'kundennr', 'kdnr', 'kundenr', 'debitor', 'debitornr', 'debitorennummer', 'debitorennr',
     'customerno', 'customernumber', 'customerid'], schwach: ['nummer', 'nr', 'id'], name: 'Kundennummer' },
   name: { stark: ['name', 'firma', 'firmenname', 'kundenname', 'name1', 'kunde', 'customer', 'company'], schwach: ['bezeichnung'], name: 'Name' },
-  strasse: { stark: ['strasse', 'str', 'strassehausnummer', 'anschrift', 'adresse', 'street'], schwach: [] },
   plz: { stark: ['plz', 'postleitzahl', 'zip', 'postcode'], schwach: [] },
   ort: { stark: ['ort', 'stadt', 'plzort', 'city'], schwach: [] },
   ust: { stark: ['ustid', 'ustidnr', 'ustidnummer', 'umsatzsteuerid', 'umsatzsteueridnr', 'vat', 'vatid', 'vatno'], schwach: [] },
@@ -74,8 +73,7 @@ function kuAuswerten(blaetter) {
         const nr = liNummer(z[sp.kundennummer]); const name = kuText(z[sp.name]);
         if (!nr || !name) continue;
         const wert = (f) => (sp[f] === undefined ? '' : kuText(z[sp[f]]));
-        kunden.push({ kundennummer: nr, name, strasse: wert('strasse'), plz: kuPlz(wert('plz')) || kuPlz(wert('ort')),
-          ort: wert('ort'), ust: wert('ust') });
+        kunden.push({ kundennummer: nr, name, plz: kuPlz(wert('plz')) || kuPlz(wert('ort')), ust: wert('ust') });
       }
       if (!kunden.length) continue;
       return { kunden, meldung: null, info: kunden.length + ' Kunden aus ' + b.name + ', Kopfzeile ' + (k + 1) };
