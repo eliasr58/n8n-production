@@ -20,8 +20,6 @@ var KU_FELDER = {
   plz: { stark: ['plz', 'postleitzahl', 'zip', 'postcode'], schwach: [] },
   ort: { stark: ['ort', 'stadt', 'plzort', 'city'], schwach: [] },
   ust: { stark: ['ustid', 'ustidnr', 'ustidnummer', 'umsatzsteuerid', 'umsatzsteueridnr', 'vat', 'vatid', 'vatno'], schwach: [] },
-  email: { stark: ['email', 'mail', 'emailadresse'], schwach: [] },
-  domain: { stark: ['domain', 'maildomain'], schwach: [] },
 };
 var KU_KOPF_SUCHE = 50;
 var KU_RECHTSFORMEN = ['gmbh', 'mbh', 'ag', 'kg', 'co', 'ohg', 'ug', 'ek', 'ekfm', 'ekfr', 'gbr', 'se', 'ltd', 'inc', 'kgaa', 'eg',
@@ -77,7 +75,7 @@ function kuAuswerten(blaetter) {
         if (!nr || !name) continue;
         const wert = (f) => (sp[f] === undefined ? '' : kuText(z[sp[f]]));
         kunden.push({ kundennummer: nr, name, strasse: wert('strasse'), plz: kuPlz(wert('plz')) || kuPlz(wert('ort')),
-          ort: wert('ort'), ust: wert('ust'), email: wert('email'), domain: wert('domain') });
+          ort: wert('ort'), ust: wert('ust') });
       }
       if (!kunden.length) continue;
       return { kunden, meldung: null, info: kunden.length + ' Kunden aus ' + b.name + ', Kopfzeile ' + (k + 1) };

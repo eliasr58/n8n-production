@@ -21,6 +21,19 @@ test('Liste lesen: Kopfzeile gesucht, Synonyme, PLZ aus "PLZ Ort"', () => {
   assert.match(ku.kuLesen(csv('Name;Ort\nA;B\n'), 'x.csv').meldung, /Kundenliste nicht verwendbar/);
 });
 
+test('Spalten E-Mail und Domain werden nicht gelesen (nur Kundennummer, Name, USt-IdNr., PLZ dienen der Zuordnung)', () => {
+  const l = ku.kuLesen(csv('Kundennummer;Name;E-Mail;Domain;PLZ;Ort\n' +
+    'K-7;Brandl Geraetebau GmbH;einkauf@brandl.example;brandl.example;94469;Deggendorf\n'), 'kunden.csv');
+  assert.equal(l.meldung, null);
+  assert.equal(l.kunden.length, 1);
+  const k = l.kunden[0];
+  assert.equal(Object.prototype.hasOwnProperty.call(k, 'email'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(k, 'domain'), false);
+  assert.deepStrictEqual([k.kundennummer, k.name, k.plz, k.ort], ['K-7', 'Brandl Geraetebau GmbH', '94469', 'Deggendorf']);
+  assert.doesNotMatch(JSON.stringify(l), /brandl\.example/);
+  assert.deepStrictEqual(Object.keys(ku.KU_FELDER).filter((f) => f === 'email' || f === 'domain'), []);
+});
+
 test('Zuordnung: Kundennummer mit passendem Namen, USt-IdNr., Name plus PLZ - je genau ein Treffer', () => {
   assert.equal(ku.kuZuordnen(LISTE, { besteller: 'Huber Kunststofftechnik GmbH & Co. KG', kundennummer: 'k-1' }).weg, 'kundennummer');
   assert.equal(ku.kuZuordnen(LISTE, { besteller: 'Huber GmbH', kundennummer: 'K-1' }).kunde, null);
