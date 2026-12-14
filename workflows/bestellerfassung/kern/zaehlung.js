@@ -33,6 +33,7 @@ var ZL_KATEGORIEN = [
   ['mehrere_bestellungen', 'mehrere Bestellungen in einer Datei'],
   ['kunde_unklar', 'Kunde fehlt oder ist unklar'],
   ['liste_unbrauchbar', 'Artikelliste nicht verwendbar'],
+  ['lesungen_uneinig', 'zwei Lesungen uneinig'], // seit 14.12.2026 (Block 1c, Doppellesung)
   ['sonstige', 'sonstiger Grund'],
 ];
 var ZL_SCHLUESSEL = ZL_KATEGORIEN.map((k) => k[0]);
@@ -54,6 +55,8 @@ var ZL_MUSTER = [
   [/^(Preis|Menge|Positionsbetrag) fehlt - andere Positionen im Beleg haben /, 'luecke'],
   [/^Preis je .* umgerechnet \(/, 'info'],
   [/^Preis laut Beleg /, 'info'],
+  [/^zwei Lesungen uneinig( \(|$)/, 'lesungen_uneinig'], // seit 14.12.2026 (Block 1c, lesungen.js)
+  [/^Menge gleich Positionsnummer/, 'zahl_unklar'], // seit 14.12.2026 (Block 1c, pruefung.js)
 ];
 
 // Hinweise zum ganzen Beleg (Kopfzeile G "Hinweis", H getrennt durch " | ")
@@ -62,6 +65,7 @@ var ZL_HINWEISE = [
   [/^Mehrere Bestellungen in einer Datei/, 'mehrere_bestellungen'],
   [/^Kunde (nicht prüfbar|fehlt|unklar|nicht eindeutig)/, 'kunde_unklar'], // "nicht eindeutig": Kundenliste, seit 09.12.2026
   [/^Artikelliste nicht (verwendbar|lesbar)/, 'liste_unbrauchbar'],
+  [/^Zwei Lesungen uneinig/, 'lesungen_uneinig'], // seit 14.12.2026 (Block 1c, lesungen.js)
 ];
 
 function zlText(v) {

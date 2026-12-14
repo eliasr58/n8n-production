@@ -17,6 +17,7 @@
 //   Luecken       (Auftrag 08.12.2026, ohne das Modell) Hat eine Position keinen Preis, waehrend mindestens eine andere
 //                 Position desselben Belegs einen hat: PRUEFEN. Ebenso fuer Menge und Positionsbetrag. "Vorhanden" heisst:
 //                 der Wert enthaelt eine Ziffer ('lt. RV' zaehlt als fehlend). Belege ganz ohne Preise bleiben unberuehrt.
+//   Menge = Pos.  (Block 1c, 14.12.2026) Menge gleich Positionsnummer: PRUEFEN.
 //   Artikelliste  (Auftrag 08.12.2026) Als Liste kommt entweder wie bisher ein Array [{ artikelnummer, einheit }] (Pruefung
 //                 wie ergZeilen) oder das Ergebnis von liLesen (liste.js). Dann je Position: Artikelnummer in der Liste,
 //                 Einheit nur, wenn die Liste eine eindeutige Spalte Einheit hat, Preis je Einheit gegen den Listenpreis je
@@ -31,6 +32,8 @@ var PF_STUECK = ['stück', 'stueck', 'stk', 'stck', 'st', 'pcs', 'pc', 'pce', 'p
 var PF_RECHTSFORMEN = ['gmbh', 'mbh', 'ag', 'kg', 'co', 'ohg', 'ug', 'ek', 'gbr', 'se', 'ltd', 'inc', 'kgaa', 'eg',
   'haftungsbeschraenkt', 'und', 'cokg'];
 var PF_UNVOLLSTAENDIG = 'Möglicherweise unvollständig';
+// Menge gleich Positionsnummer (seit 14.12.2026, Block 1c)
+var PF_MENGE_POS = 'Menge gleich Positionsnummer - bitte mit dem Beleg vergleichen';
 // Luecken im Beleg: Feld, Name, Artikel
 var PF_LUECKEN = [['einzelpreis', 'Preis', 'einen'], ['menge', 'Menge', 'eine'], ['gesamtpreis', 'Positionsbetrag', 'einen']];
 
@@ -271,6 +274,13 @@ function pfZeilen(e, liste, kontext, zeilenBauen) {
       pos[i].gruende.push(name + ' fehlt - andere Positionen im Beleg haben ' + artikel + ' ' + name);
     });
   });
+  // Menge gleich Positionsnummer (seit 14.12.2026, Block 1c, ohne das Modell): in der Demo-Bestellung setzte das Modell bei
+  // gleicher Anfrage 5 von 36 Mal die Positionsnummer neben einer Packungsangabe als Menge ein. Gerechnet auf den gespeicherten
+  // Antworten von Block 1b: fing 5 von 5 (Pruefstand 2 von 2), schickte 0 richtige Positionen zusaetzlich nach PRUEFEN
+  // (Beleg 2026-12-14_postfachabruf-1c-nachweis.md, Teil B). Menge nach der Normalisierung, Positionsnummer = Zeile.
+  pos.forEach((p, i) => {
+    if (p.norm.menge !== null && p.norm.menge === i + 1) { p.pruefen = true; p.gruende.push(PF_MENGE_POS); }
+  });
   const hinweise = pfHinweise(erf, pos, k, format);
   const lst = liste && !Array.isArray(liste) && typeof liste === 'object' && Array.isArray(liste.artikel) ? liste : null;
   const kopfDaten = { kunde: erf.kunde, bestelldatum: erf.bestelldatum, wunschliefertermin: erf.wunschliefertermin };
@@ -339,6 +349,6 @@ function pfMeldungZeilen(meldung) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PF_STUECK, PF_UNVOLLSTAENDIG, PF_LUECKEN, pfText, pfEinheit, pfZahl, pfFormat, pfLesarten, pfPreiseinheit,
+  module.exports = { PF_STUECK, PF_UNVOLLSTAENDIG, PF_MENGE_POS, PF_LUECKEN, pfText, pfEinheit, pfZahl, pfFormat, pfLesarten, pfPreiseinheit,
     pfNahe, pfName, pfDice, pfGleicheFirma, pfSchluessel, pfPreisText, pfPosition, pfHinweise, pfZeilen, pfMeldungZeilen };
 }

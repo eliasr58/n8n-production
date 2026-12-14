@@ -196,3 +196,12 @@ test('Postfach (seit 12.12.2026): D.postfach und Zeile unter der Gesamtzahl im P
   assert.equal(D0.postfach, 0);
   assert.ok(!k.renderWochenbericht(D0).includes('Bestellpostfach'), 'Gegenprobe: ohne Postfach-Zeilen keine Zeile');
 });
+
+test('Block 1c: Pruefgrund lesungen_uneinig mit Bezeichnung im PDF und Klartext im Mailtext-Modul', () => {
+  const D = daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 4, 2, { lesungen_uneinig: 2 })]);
+  eq(D.gruende, [['lesungen_uneinig', 2]]);
+  const html = k.renderWochenbericht(D);
+  assert.match(html, /Zwei Lesungen uneinig/);
+  assert.doesNotMatch(html, /lesungen_uneinig/);
+  assert.ok(k.ZL_KATEGORIEN.some((x) => x[0] === 'lesungen_uneinig' && x[1] === 'zwei Lesungen uneinig'));
+});

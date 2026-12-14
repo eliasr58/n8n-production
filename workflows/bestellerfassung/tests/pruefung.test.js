@@ -297,3 +297,15 @@ test('Standardliste als liLesen-Ergebnis: Zeilen gleich wie mit dem Array (alter
   assert.deepEqual(Object.assign({}, neu[0], { I: undefined }), Object.assign({}, alt[0], { I: undefined }));
   assert.ok(neu[0].I && !alt[0].I);
 });
+
+test('Menge gleich Positionsnummer -> PRUEFEN (Block 1c), sonst unveraendert', () => {
+  const z = zeilen(erf([pos('500', '0,48', ''), pos('2', '0,48', ''), pos('6', '0,48', '')]));
+  assert.deepEqual(status(z), ['OK', 'PRÜFEN', 'OK']);
+  assert.match(z[4].H, /^Menge gleich Positionsnummer - bitte mit dem Beleg vergleichen/);
+  // Zahlenformat aufgeloest: "3,000" mit belegtem Komma ist 3 an Position 3
+  const z2 = zeilen(erf([pos('500', '0,48', ''), pos('7', '0,48', ''), pos('3,000', '0,48', '')]));
+  assert.deepEqual(status(z2), ['OK', 'OK', 'PRÜFEN']);
+  const zl = require('../kern/zaehlung.js');
+  assert.deepEqual(zl.zlZeile({ zeilen: z, lesefehler: null, sicher: [true, true, true], seiten: 1, mitListe: false, usage: [] })
+    .pruefgruende, { zahl_unklar: 1 });
+});
