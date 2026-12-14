@@ -69,41 +69,80 @@ Artikelnummern.
 
 ## Ablauf
 
+Drei Abläufe: das Formular nimmt die Bestellung an und gibt die Datei zurück, der Kern liest und prüft, der IONOS-Aufruf
+spricht mit dem Modell. Gestrichelt: Aufruf eines anderen Ablaufs und seine Rückgabe.
+
 ```mermaid
 flowchart TB
-    F["Formular „Bestellung hochladen“<br/>Basic Auth · PDF, optional Artikelliste, Pflichtfeld Empfänger"] --> ZA["Zählzeile anlegen<br/>Postgres: Zeile „läuft“ mit Betrieb und Fassung"]
-    ZA --> B["Artikelliste und PDF bereitstellen<br/>kern/liste.js: XLSX, XLS oder CSV, Kopfzeile und Spalten selbst gefunden"]
-    B --> T["PDF-Text lesen<br/>Extract from File, alle Seiten"]
-    T --> O{"Ohne Textebene?"}
-    O -- "ja, Scan" --> J["Bilder aus Scan lösen<br/>kern/scan.js, kern/bilder.js: alle Bilder in Seitenfolge"]
-    J --> L{"Bilder lesbar?"}
-    L -- "nein: JBIG2, JPEG 2000, CMYK …" --> M["Meldung bauen<br/>kern/pruefung.js"]
-    L -- "ja" --> FX{"Fax umwandeln?"}
-    FX -- "ja, Fax oder Flate" --> G["Fax-Bild umwandeln<br/>Edit Image: TIFF oder PNG → JPEG"]
-    FX -- "nein" --> A
-    G --> A
-    O -- "nein" --> A["Anfrage bauen<br/>kern/anfrage.js: Text oder alle Bilder, Empfänger"]
-    A --> I["IONOS fragen<br/>Chat Completions, json_object"]
-    I --> P["Antwort prüfen<br/>kern/antwort.js: finish_reason, JSON, Schema"]
-    P --> N{"Neuer Versuch nötig?"}
-    N -- "ja, genau einmal" --> I2["IONOS erneut fragen<br/>dieselbe Anfrage und der Fehler"]
-    I2 --> P2["Zweite Antwort prüfen<br/>kern/antwort.js"]
-    N -- "nein" --> KA
-    P2 --> KA["Kopfanfrage bauen<br/>kern/kopf.js: eigener Systemtext, dieselbe Nachricht"]
-    KA --> KI["IONOS Kopf fragen<br/>zwei Lesungen nur für Kopfangaben"]
-    KI --> KP["Kopf prüfen<br/>kern/kopf.js: Lesungen gleich, Anschrift mit PLZ"]
-    KP --> E["Ergebnis bauen<br/>kern/pruefung.js: nachrechnen, Vollständigkeit, Kunde<br/>kern/ergebnis.js: Prüfung je Position<br/>kern/kunden.js: Kunde aus der Kundenliste<br/>kern/auftrag.js: Auftragsdatensatz"]
-    E --> XL["Excel-Datei bauen<br/>kern/excel.js: Hinweis in Zeile 4, Artikelliste in Zeile 5, Farben, Druck<br/>kern/import.js: Importdatei, nur bei Kopf OK"]
-    M --> XL
-    XL --> ZB["Zählzeile bauen und abschließen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
-    ZB --> ZG{"Zählzeile geschrieben?"}
-    ZG -- "ja" --> ID{"Importdatei da?"}
-    ZG -- "nein" --> FA["Fehler-Alarm aufrufen<br/>„Zählzeile nicht geschrieben“ mit Lauf-ID, Lauf geht weiter"]
-    FA --> ID
-    ID -- "ja" --> AI["Abschlussseite mit Importdatei<br/>Excel und CSV (Entwurf) zum Herunterladen"]
-    ID -- "nein" --> AB["Abschlussseite<br/>nur Excel, Hinweis oben"]
-    AI --> LF
-    AB --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
+    subgraph FO["Formular · workflows/bestellerfassung.json"]
+        F["Bestellung hochladen<br/>Basic Auth · PDF, optional Artikelliste und Kundenliste, Pflichtfeld Empfänger"] --> AV["Aufruf vorbereiten<br/>Eingangsweg, Lauf, Betrieb; beginnt die Datei mit %PDF-?"]
+        AV --> NP{"Nur PDF?"}
+        NP -- "nein" --> SP["Abschlussseite nur PDF<br/>feste Meldung, kein Kernlauf"]
+        NP -- "ja" --> KA["Kern aufrufen"]
+        MG["Modell geantwortet?<br/>sonst Fehler: Modell-Limit oder Modell nicht erreichbar"] --> ID{"Importdatei da?"}
+        ID -- "ja" --> AI["Abschlussseite mit Importdatei<br/>Excel und CSV (Entwurf) zum Herunterladen"]
+        ID -- "nein" --> AB["Abschlussseite<br/>nur Excel, Hinweis oben"]
+        AI --> LF["Lesefehler melden<br/>nur nach einer Meldung: Lauf endet mit Fehler"]
+        AB --> LF
+    end
+    subgraph KE["Kern · workflows/kern.json"]
+        KS["Bestellung hochladen<br/>Einstieg für den Aufruf"] --> ZA["Zählzeile anlegen<br/>Postgres: Zeile „läuft“"]
+        ZA --> FU["Formular übernehmen"]
+        FU --> B["Artikelliste und PDF bereitstellen<br/>kern/liste.js, kern/kunden.js"]
+        B --> T["PDF-Text lesen<br/>Extract from File, alle Seiten"]
+        T --> O{"Ohne Textebene?"}
+        O -- "ja, Scan" --> J["Bilder aus Scan lösen<br/>kern/scan.js, kern/bilder.js"]
+        J --> L{"Bilder lesbar?"}
+        L -- "nein: JBIG2, JPEG 2000, CMYK …" --> M["Meldung bauen<br/>kern/pruefung.js"]
+        L -- "ja" --> FX{"Fax umwandeln?"}
+        FX -- "ja, Fax oder Flate" --> G["Fax-Bild umwandeln<br/>Edit Image: TIFF oder PNG → JPEG"]
+        FX -- "nein" --> A
+        G --> A
+        O -- "nein" --> A["Anfrage bauen<br/>kern/anfrage.js"]
+        A --> LV["Lesungen vorbereiten<br/>dieselbe Anfrage zweimal"]
+        LV --> I1["IONOS fragen<br/>je Lesung ein Aufruf"]
+        I1 --> M1{"Modell geantwortet 1?"}
+        M1 -- "ja" --> P["Antwort prüfen<br/>kern/antwort.js, je Lesung"]
+        P --> N{"Neuer Versuch nötig?"}
+        N -- "ja" --> EV["Erneut vorbereiten<br/>nur die ungültige Lesung, genau einmal"]
+        EV --> I2["IONOS erneut fragen"]
+        I2 --> M2{"Modell geantwortet 2?"}
+        M2 -- "ja" --> P2["Zweite Antwort prüfen<br/>kern/antwort.js"]
+        N -- "nein" --> KQ
+        P2 --> KQ["Kopfanfrage bauen<br/>kern/kopf.js"]
+        KQ --> IK["IONOS Kopf fragen<br/>zwei Kopflesungen"]
+        IK --> M3{"Modell geantwortet 3?"}
+        M3 -- "ja" --> KP["Kopf prüfen<br/>kern/kopf.js"]
+        M1 -- "nein" --> MF["Modellfehler zurückgeben<br/>keine Datei"]
+        M2 -- "nein" --> MF
+        M3 -- "nein" --> MF
+        KP --> E["Ergebnis bauen<br/>beide Lesungen gültig, sonst Fehler „Verarbeitung fehlgeschlagen“<br/>kern/lesungen.js, kern/pruefung.js, kern/ergebnis.js, kern/kunden.js, kern/auftrag.js"]
+        E --> XL["Excel-Datei bauen<br/>kern/excel.js, kern/import.js: Importdatei nur bei Kopf OK"]
+        M --> XL
+        XL --> ZB["Zählzeile bauen<br/>kern/zaehlung.js: nur Zahlen und feste Kategorien"]
+        ZB --> ZS["Zählzeile abschließen"]
+        ZS --> ZG{"Zählzeile geschrieben?"}
+        ZG -- "ja" --> DU["Datei übergeben"]
+        ZG -- "nein" --> FA["Meldung Zählzeile vorbereiten, Fehler-Alarm aufrufen<br/>Lauf geht weiter"]
+        FA --> DU
+    end
+    subgraph IO["IONOS-Aufruf · workflows/ionos-aufruf.json"]
+        AU["Aufruf übernehmen"] --> EI["Einstellungen<br/>Modell und Endpunkt nur hier"]
+        EI --> IA["IONOS anfragen<br/>Chat Completions, json_object"]
+        IA --> AE["Antwort einordnen"]
+        AE --> FE{"Fertig?"}
+        FE -- "ja: 2xx mit JSON" --> AA["Antwort ausgeben"]
+        FE -- "nein" --> NO{"Nochmal?"}
+        NO -- "ja: 429, 5xx, keine Antwort" --> W["Warten<br/>2, 4, 8 Sekunden"]
+        W --> IA
+        NO -- "nein" --> MM["Modellfehler melden<br/>nach drei Wiederholungen: Modell-Limit oder Modell nicht erreichbar;<br/>anderer HTTP-Status: Fehler „KI-Dienst HTTP …“"]
+    end
+    KA -.-> KS
+    DU -.-> MG
+    MF -.-> MG
+    I1 -.-> AU
+    I2 -.-> AU
+    IK -.-> AU
 ```
 
 1. **Formular.** Pflichtfeld „Bestellung“ (PDF), optional „Artikelliste“ (XLSX, XLS oder CSV), **Pflichtfeld „Empfänger“**:
@@ -127,9 +166,14 @@ flowchart TB
    Text, so wie sie gedruckt sind** („1.250“, „5,000“, „0,92“); umgerechnet wird nur im Code. Die Anfrage verlangt ein
    JSON-Objekt (`response_format` `json_object`), das Schema steht im Systemtext.
 5. **Antwort prüfen** (`kern/antwort.js`). Gültig ist eine Antwort nur mit `finish_reason` `stop`, parsebarem JSON und ohne
-   Schemafehler. Ist sie ungültig, fragt der Workflow **genau einmal** neu. Ist auch die zweite ungültig, steht jede Position
-   auf `PRÜFEN` mit dem Grund „KI-Antwort unvollständig, bitte von Hand prüfen“, und oben steht „Möglicherweise
-   unvollständig“. Ohne gültige Antwort wird keine Zeile `OK`.
+   Schemafehler. Der Kern stellt dieselbe Anfrage zweimal („Lesungen vorbereiten“). Ist eine Lesung ungültig, fragt er für
+   sie **genau einmal** neu („Erneut vorbereiten“, „IONOS erneut fragen“, „Zweite Antwort prüfen“). Ist eine Lesung auch
+   danach ungültig, wirft der Treiber von „Ergebnis bauen“ den Fehler „Verarbeitung fehlgeschlagen“: Der Lauf endet als
+   Fehlerlauf, es entsteht keine Datei, der Fehler-Alarm meldet die feste Fehlerart „Verarbeitung fehlgeschlagen“ und setzt die
+   Zählzeile auf „Fehler“ (gemessen am 14.12.2026 mit einem Prüfrahmen, der eine Lesung absichtlich abschneidet). Antwortet das
+   Modell auch nach drei Wiederholungen nicht (429 oder 5xx), endet der Lauf über „Modellfehler zurückgeben“ und „Modell
+   geantwortet?“ im Formular mit der Fehlerart „Modell-Limit“ oder „Modell nicht erreichbar“. Ohne zwei gültige Lesungen wird
+   keine Zeile `OK`.
 6. **Nachrechnen und Vollständigkeit** (`kern/pruefung.js`), Regeln unten.
 7. **Prüfung je Position** (`kern/ergebnis.js`, mit Artikelliste über `kern/pruefung.js`) gegen Pflichtfelder und Artikelliste:
    Artikelnummer, Einheit und Preis je Einheit, soweit die Liste die Spalte hat.
@@ -325,60 +369,132 @@ auch nicht im Fehlerfall; der Alarm sagt das, statt auf einen Lauf in n8n zu ver
 
 ## Konnektoren
 
+Gelesen aus den Exporten unter [`workflows/`](workflows/): Typ und Version je Node, Credential mit Typ und dem Namen in meiner
+Instanz (die IDs sind im Export durch `<CREDENTIAL_ID>` ersetzt). „Fehler halten den Lauf nicht an“ heißt `onError`
+„continueRegularOutput“, „Fehlerausgang“ heißt „continueErrorOutput“.
+
+**Formular** ([`workflows/bestellerfassung.json`](workflows/bestellerfassung.json), „Demo Bestellerfassung“, 10 Nodes)
+
 | Node | Typ | Wofür | Credential |
 |---|---|---|---|
-| Bestellung hochladen | Form Trigger 2.3 | Formular: zwei Dateifelder, Textfeld Empfänger | Basic Auth (`httpBasicAuth`) |
+| Bestellung hochladen | Form Trigger 2.3 | Formular: Bestellung, optional Artikelliste und Kundenliste, Textfeld Empfänger | Basic Auth (`httpBasicAuth`), „Demo Bestellerfassung Formular“ |
+| Nur PDF? | If 2.2 | beginnt die Bestellung mit `%PDF-` → Kern, sonst feste Meldung | – |
+| Abschlussseite nur PDF | Form 2.3, Abschluss | „Datei nicht verarbeitet“, kein Kernlauf | – |
+| Kern aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet | Kern mit dem Formular-Item | – |
+| Importdatei da? | If 2.2 | Importdatei im Ergebnis → Abschlussseite mit Importdatei | – |
+| Abschlussseite, Abschlussseite mit Importdatei | Form 2.3, Abschluss | gibt die Excel-Datei (und die Importdatei) zurück, wartet höchstens 15 Minuten | – |
+
+Dazu 3 Code-Nodes (v2): „Lesefehler melden“, „Aufruf vorbereiten“, „Modell geantwortet?“.
+
+**Kern** ([`workflows/kern.json`](workflows/kern.json), „Bestellerfassung Kern“, 34 Nodes)
+
+| Node | Typ | Wofür | Credential |
+|---|---|---|---|
+| Bestellung hochladen | Execute Workflow Trigger 1.1, alle Daten annehmen | Einstieg für den Aufruf aus dem Formular | – |
+| Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern, Fehler halten den Lauf nicht an | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres (`postgres`), „Kennzahlen Bestellerfassung (App)“ |
 | PDF-Text lesen | Extract from File 1.1, PDF | Textebene, alle Seiten zusammen | – |
 | Ohne Textebene? | If 2.2 | Text leer → Scan-Zweig | – |
 | Bilder lesbar? | If 2.2 | nicht lesbares Format → Meldung | – |
 | Fax umwandeln? | If 2.2 | ein TIFF oder PNG dabei → alle Bilder durch „Fax-Bild umwandeln“ | – |
 | Fax-Bild umwandeln | Edit Image 1 | GraphicsMagick: TIFF (Fax, Flate) oder PNG (Flate) → JPEG, Größe 100 %, Qualität 90 | – |
-| IONOS fragen | HTTP Request 4.2 | `POST https://openai.inference.de-txl.ionos.com/v1/chat/completions`, Zeitgrenze 300 s, Wiederholung bei Fehler | Header Auth (`httpHeaderAuth`) |
-| Neuer Versuch nötig? | If 2.2 | `pruefung.ok` ist `false` → neuer Versuch | – |
-| IONOS erneut fragen | HTTP Request 4.2 | wie „IONOS fragen“, mit der Anfrage aus „Antwort prüfen“ | Header Auth (`httpHeaderAuth`) |
-| Abschlussseite | Form 2.3, Abschluss | gibt die Excel-Datei zurück, wartet höchstens 15 Minuten | – |
-| Zählzeile anlegen, Zählzeile abschließen | Postgres 2.5, Abfrage mit Parametern, Fehler halten den Lauf nicht an | Zeile „läuft“ anlegen, dann mit den Zahlen abschließen | Postgres, Rolle mit Lesen, Anlegen, Ändern |
+| IONOS fragen, IONOS erneut fragen, IONOS Kopf fragen | Execute Workflow 1.3, aus der Datenbank, je Item, wartet | IONOS-Aufruf: zwei Lesungen, neuer Versuch je ungültiger Lesung, zwei Kopflesungen | – |
+| Modell geantwortet 1?, Modell geantwortet 2?, Modell geantwortet 3? | If 2.2 | ein Item mit `__modellfehler` → „Modellfehler zurückgeben“ | – |
+| Neuer Versuch nötig? | If 2.2 | `alle_ok` ist `false` → neuer Versuch | – |
 | Zählzeile geschrieben? | If 2.2 | keine `id` aus „Zählzeile abschließen“ → Meldung | – |
-| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Fehler-Workflow mit Lauf-ID, Workflow und Knoten (seit 09.12.2026 ohne Meldung der Datenbank) | – |
+| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Fehler-Alarm mit Lauf-ID, Workflow und Knoten, ohne Meldung der Datenbank | – |
 
-Dazu dreizehn Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung
-bauen“, „Anfrage bauen“, „Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Excel-Datei bauen“, „Zählzeile bauen“,
-„Meldung Zählzeile vorbereiten“, „Datei übergeben“, „Lesefehler melden“. Bestellung, Artikelliste und Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt
-nur die Zählzeile.
+Dazu 17 Code-Nodes (v2): „Formular übernehmen“, „Artikelliste und PDF bereitstellen“, „Bilder aus Scan lösen“, „Meldung bauen“, „Anfrage bauen“, „Antwort prüfen“, „Zweite Antwort prüfen“, „Ergebnis bauen“, „Kopfanfrage bauen“, „Kopf prüfen“, „Excel-Datei bauen“, „Zählzeile bauen“, „Datei übergeben“, „Meldung Zählzeile vorbereiten“, „Lesungen vorbereiten“, „Erneut vorbereiten“, „Modellfehler zurückgeben“.
 
-Workflow „Kennzahlen Bestellerfassung“ ([`workflows/kennzahlen.json`](workflows/kennzahlen.json)): Schedule Trigger 1.2
-(`0 7 * * 1` und `30 3 * * *`), Postgres 2.5 (Zählzeilen und Betriebe lesen; alte Zeilen löschen mit einer Rolle, die nur
-lesen und löschen darf), zwei Code-Nodes, Send Email 2.1 (SMTP).
+**IONOS-Aufruf** ([`workflows/ionos-aufruf.json`](workflows/ionos-aufruf.json), „Bestellerfassung IONOS-Aufruf“, 9 Nodes)
+
+| Node | Typ | Wofür | Credential |
+|---|---|---|---|
+| Aufruf übernehmen | Execute Workflow Trigger 1.1, alle Daten annehmen | Einstieg für den Aufruf aus dem Kern | – |
+| IONOS anfragen | HTTP Request 4.2, Never Error, volle Antwort, Zeitgrenze 300 s, Fehler halten den Lauf nicht an | `POST` an den Endpunkt aus „Einstellungen“ (`https://openai.inference.de-txl.ionos.com/v1/chat/completions`) | Header Auth (`httpHeaderAuth`), „IONOS AI Model Hub“ |
+| Fertig? | If 2.2 | Antwort 2xx mit JSON → „Antwort ausgeben“ | – |
+| Nochmal? | If 2.2 | 429, 5xx oder keine Antwort, höchstens drei Mal → „Warten“, sonst „Modellfehler melden“ | – |
+| Warten | Wait 1.1 | 2, 4, 8 Sekunden, dann erneut „IONOS anfragen“ | – |
+
+Dazu 4 Code-Nodes (v2): „Einstellungen“, „Antwort einordnen“, „Antwort ausgeben“, „Modellfehler melden“.
+
+**Fehler-Alarm** ([`workflows/fehler-alarm.json`](workflows/fehler-alarm.json), „Fehler-Alarm Bestellerfassung“, 9 Nodes)
+
+| Node | Typ | Wofür | Credential |
+|---|---|---|---|
+| Error Trigger | Error Trigger 1 | Einstieg als Error Workflow von Formular und Kennzahlen | – |
+| Bestellerfassung? | If 2.2 | Lauf der Bestellerfassung mit Lauf-ID → erst die Zählzeile | – |
+| Zählzeile auf Fehler | Postgres 2.5, Abfrage mit Parametern, Fehler halten den Lauf nicht an | Zeile des Laufs oder seines Aufrufers von „läuft“ auf „Fehler“ | Postgres (`postgres`), „Kennzahlen Bestellerfassung (App)“ |
+| Aufruf aus Bestellerfassung | Execute Workflow Trigger 1.2, alle Daten annehmen | zweiter Einstieg ohne Fehlerlauf: „Zählzeile nicht geschrieben“ (Kern), „Wochenbericht-PDF nicht erzeugt“ (Kennzahlen) | – |
+| Mail an kontakt@, Mail Zählzeile an kontakt@ | Send Email 2.1, Fehlerausgang | Alarm-Mail mit fester Fehlerart | SMTP (`smtp`), „SMTP account“ |
+| Alarm-Mail fehlgeschlagen melden | HTTP Request 4.2, Fehler halten den Lauf nicht an | scheitert eine der beiden Mails: Fehlersignal an einen Healthcheck, Adresse im Export `<HC_PING_URL>` | – |
+
+Dazu 2 Code-Nodes (v2): „Meldung bauen“, „Meldung Zählzeile bauen“.
+
+**Kennzahlen** ([`workflows/kennzahlen.json`](workflows/kennzahlen.json), „Kennzahlen Bestellerfassung“, 15 Nodes)
+
+| Node | Typ | Wofür | Credential |
+|---|---|---|---|
+| Montags 07:00 | Schedule Trigger 1.2 | `0 7 * * 1`: Wochenbericht | – |
+| Zählzeilen lesen, Betriebe lesen | Postgres 2.5, Abfrage | Zählzeilen und Betriebe lesen | Postgres (`postgres`), „Kennzahlen Bestellerfassung (App)“ |
+| PDF möglich?, PDF da? | If 2.2 | PDF-Weg, sonst Bericht ohne PDF und Meldung | – |
+| PDF drucken | HTTP Request 4.2, Fehler halten den Lauf nicht an | Gotenberg im Docker-Netz (`http://gotenberg:3000`): HTML → PDF | – |
+| Bericht mit PDF senden | Send Email 2.1, Fehlerausgang | Bericht mit PDF; scheitert er, Bericht ohne PDF und Meldung | SMTP (`smtp`), „SMTP account“ |
+| Bericht senden | Send Email 2.1 | Bericht ohne PDF | SMTP (`smtp`), „SMTP account“ |
+| Fehler-Alarm aufrufen | Execute Workflow 1.3, aus der Datenbank, wartet, Fehler halten den Lauf nicht an | Meldung „Wochenbericht-PDF nicht erzeugt“ an den Fehler-Alarm | – |
+| Täglich 03:30 | Schedule Trigger 1.2 | `30 3 * * *`: Löschlauf | – |
+| Alte Zählzeilen löschen | Postgres 2.5, Abfrage | Zählzeilen älter als 12 Monate, Testzeilen älter als 30 Tage | Postgres (`postgres`), „Kennzahlen Bestellerfassung (Löschlauf)“ |
+
+Dazu 4 Code-Nodes (v2): „Zeitraum bestimmen“, „Berichte bauen“, „PDF prüfen“, „Meldung PDF vorbereiten“.
+
+Zusammen 30 Code-Nodes in den fünf Exporten (gezählt nach `type` `n8n-nodes-base.code`). Bestellung, Artikelliste und
+Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile.
 
 ## Einrichtung
 
 1. **n8n 2.34.4.** Gemessen ist nur diese Version. „Edit Image“ braucht GraphicsMagick; im offiziellen Image von n8n 2.34.4
    ist es enthalten (gemessen: `GraphicsMagick 1.3.47`, TIFF mit Group 3/4 und Deflate, PNG mit libpng 1.6.58).
-2. **Credentials** anlegen: „Header Auth“ mit Name `Authorization` und Wert `Bearer <Token>` (Token des IONOS AI Model Hub)
-   und „Basic Auth“ mit eigenem Benutzer und Passwort für das Formular.
-3. **Importieren:** neuen Workflow anlegen, *⋯ → Import from file…*,
-   [`workflows/bestellerfassung.json`](workflows/bestellerfassung.json).
-4. **Credentials zuordnen** in „Bestellung hochladen“ (Basic Auth), „IONOS fragen“ und „IONOS erneut fragen“ (Header Auth).
-   Die IDs im Export sind absichtlich entfernt.
-5. **Einstellungen** unter *⋯ → Settings*: „Save successful production executions“ auf „Do not save“ — die Laufdaten enthalten
-   die hochgeladene Bestellung —, „Save manual executions“ aus, Zeitzone „Europe/Berlin“, als „Error Workflow“ ein eigener
-   Fehler-Workflow (der Export verweist auf einen Workflow meiner Instanz). Der Import übernimmt Einstellungen nicht.
-   Fehlerläufe speichert n8n mit der hochgeladenen Datei; ein nicht lesbarer Beleg endet absichtlich als Fehlerlauf.
-6. **Veröffentlichen.** Die Formularadresse steht im Node „Bestellung hochladen“ (*Production URL*); n8n vergibt beim Import
-   einen neuen Pfad.
-7. **Erreichbarkeit.** Liegt n8n hinter einem Proxy mit eigener Anmeldung, braucht der Formularpfad (`/form/<Pfad>`) und der
-   Rückweg der Abschlussseite (`/form-waiting/*`) eine Ausnahme. In meiner Instanz ist das eine Caddy-Regel mit Drossel je IP.
-8. **Kennzahlen:** Datenbank und Rollen nach [`kennzahlen/schema.sql`](kennzahlen/schema.sql) anlegen (Passwörter der Rollen
-   selbst wählen), je Rolle eine Postgres-Credential, [`workflows/kennzahlen.json`](workflows/kennzahlen.json) importieren,
-   Credentials zuordnen, Zeitzone „Europe/Berlin“ und Fehler-Workflow setzen, veröffentlichen. Betriebe mit Minuten und
-   Empfängern in `betriebe` eintragen. Der eigene Fehler-Workflow setzt bei einem Fehlerlauf der Erfassung die Zeile auf
-   „Fehler“ (Abfrage im Beleg der Instanz, nicht im Export). „Fehler-Alarm aufrufen“ auf diesen Fehler-Workflow stellen; er
-   braucht dafür einen zweiten Einstieg „When Executed by Another Workflow“ (alle Daten annehmen), der aus `lauf_id`,
-   `workflow` und `knoten` eine Mail baut, und muss veröffentlicht sein. Meine Alarm-Mail nennt seit 09.12.2026 statt der
-   Fehlermeldung nur eine feste Fehlerart (Zeitüberschreitung, KI-Dienst mit HTTP-Status, Beleg nicht lesbar, Datenbank,
-   Zählzeile nicht geschrieben, Mailversand, unbekannt): in einer Fehlermeldung kann Beleginhalt stehen.
-9. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
-   `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
+2. **Kennzahlen-Datenbank:** Datenbank und Rollen nach [`kennzahlen/schema.sql`](kennzahlen/schema.sql) anlegen (Passwörter
+   der Rollen selbst wählen), Betriebe mit Minuten und Empfängern in `betriebe` eintragen.
+3. **Credentials** anlegen:
+   - „Basic Auth“ mit eigenem Benutzer und Passwort für das Formular (Node „Bestellung hochladen“ im Formular),
+   - „Header Auth“ mit Name `Authorization` und Wert `Bearer <Token>` (Token des IONOS AI Model Hub) für den Node
+     „IONOS anfragen“ im IONOS-Aufruf,
+   - Postgres zweimal, je Rolle eine: `kennzahlen_app` (lesen, anlegen, ändern) für „Zählzeile anlegen“ und „Zählzeile
+     abschließen“ im Kern, „Zählzeile auf Fehler“ im Fehler-Alarm, „Zählzeilen lesen“ und „Betriebe lesen“ in den
+     Kennzahlen; `kennzahlen_cleanup` (lesen, löschen) nur für „Alte Zählzeilen löschen“,
+   - SMTP für die Mail-Nodes im Fehler-Alarm und in den Kennzahlen.
+4. **Importieren**, je Datei ein neuer Workflow mit *⋯ → Import from file…*, in dieser Reihenfolge:
+   [`fehler-alarm.json`](workflows/fehler-alarm.json), [`ionos-aufruf.json`](workflows/ionos-aufruf.json),
+   [`kern.json`](workflows/kern.json), [`bestellerfassung.json`](workflows/bestellerfassung.json) (Formular),
+   [`kennzahlen.json`](workflows/kennzahlen.json). Erst kommt, was aufgerufen wird, dann der Aufrufer. Vor dem Import jeden
+   Platzhalter `<WEBHOOK_ID>` durch eine eigene UUID ersetzen (je Vorkommen eine neue, etwa mit `uuidgen`); ob n8n sie beim
+   Import selbst neu vergibt, ist nicht gemessen.
+5. **Credentials zuordnen** in den unter 3 genannten Nodes. Die IDs im Export sind durch `<CREDENTIAL_ID>` ersetzt.
+6. **„Execute Workflow“-Nodes auf die neuen IDs stellen.** Der Export trägt die IDs meiner Instanz: im Formular „Kern
+   aufrufen“ → Kern; im Kern „IONOS fragen“, „IONOS erneut fragen“ und „IONOS Kopf fragen“ → IONOS-Aufruf und „Fehler-Alarm
+   aufrufen“ → Fehler-Alarm; in den Kennzahlen „Fehler-Alarm aufrufen“ → Fehler-Alarm.
+7. **Healthcheck:** Im Fehler-Alarm steht im Node „Alarm-Mail fehlgeschlagen melden“ `<HC_PING_URL>`. Durch die eigene
+   Fehler-Adresse eines Healthchecks ersetzen oder den Node abschalten; dann meldet niemand, dass eine Alarm-Mail gescheitert
+   ist. Absender der Mail-Nodes und Empfänger der Alarm-Mails (`kontakt@…`) auf die eigene Adresse stellen.
+8. **Fehler-Alarm veröffentlichen.** Als Error Workflow ist er erst danach wählbar.
+9. **Einstellungen** unter *⋯ → Settings*, der Import übernimmt sie nicht: in allen fünf „Save successful production
+   executions“ auf „Do not save“ — die Laufdaten enthalten die hochgeladene Bestellung —, „Save manual executions“ aus,
+   Zeitzone „Europe/Berlin“. **Error Workflow** „Fehler-Alarm Bestellerfassung“ im Formular und in den Kennzahlen (so im
+   Export; Kern und IONOS-Aufruf tragen keinen). Fehlerläufe speichert n8n mit der hochgeladenen Datei; ein nicht lesbarer
+   Beleg endet absichtlich als Fehlerlauf.
+10. **Veröffentlichen:** IONOS-Aufruf und Kern (n8n führt einen Ablauf aus der Datenbank nur aus, wenn er veröffentlicht ist),
+    dann Formular und Kennzahlen. Die Formularadresse steht im Node „Bestellung hochladen“ (*Production URL*).
+11. **Erreichbarkeit.** Liegt n8n hinter einem Proxy mit eigener Anmeldung, braucht der Formularpfad (`/form/<Pfad>`) und der
+    Rückweg der Abschlussseite (`/form-waiting/*`) eine Ausnahme. In meiner Instanz ist das eine Caddy-Regel mit Drossel je IP.
+12. **Fehler-Alarm, was er tut:** Endet ein Lauf von Formular oder Kennzahlen mit Fehler, setzt er bei der Bestellerfassung die
+    Zählzeile des Laufs (oder seines Aufrufers) von „läuft“ auf „Fehler“ und schickt eine Mail. Über den zweiten Einstieg
+    „Aufruf aus Bestellerfassung“ melden Kern („Zählzeile nicht geschrieben“) und Kennzahlen („Wochenbericht-PDF nicht
+    erzeugt“), ohne dass ihr Lauf scheitert. Meine Alarm-Mail nennt seit 09.12.2026 statt der Fehlermeldung nur eine feste
+    Fehlerart (`kern/fehlerart.js`: etwa Zeitüberschreitung, KI-Dienst mit HTTP-Status, Beleg nicht lesbar, Datenbank, Zählzeile
+    nicht geschrieben, Mailversand, Modell-Limit, Verarbeitung fehlgeschlagen, unbekannt): in einer Fehlermeldung kann
+    Beleginhalt stehen.
+13. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
+    `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
 
 ## Gemessen, nicht angenommen
 
@@ -464,10 +580,10 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
 ## Testabdeckung
 
-- **Kernlogik:** 212 Tests, ohne Abhängigkeiten, ohne npm:
+- **Kernlogik:** 280 Tests, ohne Abhängigkeiten, ohne npm:
 
   ```bash
-  cd workflows/bestellerfassung && node --test        # Node 22 oder neuer
+  cd workflows/bestellerfassung && node --test "tests/**/*.test.js"   # Node 22 oder neuer
   ```
 
   Je Modul die Regeln und Fehlerfälle: Deflate gegen Node-zlib in allen Stufen und Strategien (`inflate`); XLSX, XLS (zwei
@@ -480,7 +596,8 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
   Seitenmarken, mehrere Bilder, Empfänger (`anfrage`); `finish_reason`, Schemafehler, neuer Versuch (`antwort`); jeder Grund
   der Spalte „Grund“ (`ergebnis`); Hinweis in Zeile 4, Kopf, Farben, Druck, ZIP (`excel`); Zählzeile je Ergebnisart, Kategorie
 je Grund, kein Text aus dem Beleg, Schema-Sperre (`zaehlung`); Woche in Europe/Berlin über die Zeitumstellung, Zahlen,
-Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`). Dazu Tests, die aus der
+Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`); feste Fehlerart ohne Text aus dem Lauf (`fehlerart`). Dazu
+Tests, die aus der
   aufgezeichneten Antwort der Fassung vom 01.12.2026 Byte für Byte die damals heruntergeladene Excel-Datei bauen.
 - **Mutation:** am 01.12.2026 für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
   `pruefung.js`, `liste.js`, `inflate.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
@@ -645,17 +762,22 @@ von 43 (8 stehen jetzt auf „Kunde nicht eindeutig“).
 
 ```
 workflows/   bestellerfassung.json (Formular), kern.json, ionos-aufruf.json, fehler-alarm.json, kennzahlen.json; bereinigt
-             (Credential-IDs, Webhook-IDs und Healthcheck-Adresse entfernt)
+             (Platzhalter siehe unten)
 postfach/    dienst.py und Dockerfile des Postfach-Dienstes, postfach-freigeben (Pause nach Fehlanmeldungen aufheben)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
 adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in der Live-Fassung
 kern/        zwanzig Module (seit 14.12.2026 auch lesungen.js und fehlerart.js), byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort); dazu wochenbericht_pdf_test.js, der Drucktest der Vorlage
              (Playwright und Inter nötig, nicht in CI; legt seine HTML- und PDF-Dateien neben sich ab)
-tests/       272 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       280 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); wochenbericht-muster.png: PDF-Wochenbericht, Muster mit
              erfundenen Zahlen; entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo
              (09.12.2026, erfundene Daten)
 ```
+
+Adressen, IDs und Prüfsummen sind in den Exporten und Dateien durch Platzhalter ersetzt (`<HC_PING_URL>`, `<FORMULAR_PFAD>`,
+`<WEBHOOK_ID>`, `<CREDENTIAL_ID>`, `<HEX_WERT>`, in `postfach/dienst.py` auch `<EMAIL>`); `postfach/Dockerfile` und der Dienst
+`testpost` in [`../../betrieb/infra/docker-compose.yml`](../../betrieb/infra/docker-compose.yml) sind deshalb nicht direkt
+baufähig, ebenso dort `gotenberg`: es fehlen die Prüfsummen der Images und Pakete.
