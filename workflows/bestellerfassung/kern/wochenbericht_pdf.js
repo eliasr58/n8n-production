@@ -200,6 +200,7 @@ sup { font-size: 6pt; line-height: 0; font-weight: 400; }
 .gr { margin-top: 1.8mm; table-layout: fixed; }
 .gr td { padding: 1.7mm 0; border-top: 0.5pt solid ${F.LINIE}; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr tr:last-child td { border-bottom: 0.5pt solid ${F.LINIE}; }
+.gr td:first-child { white-space: normal; text-overflow: clip; line-height: 1.25; } /* seit 14.12.2026: lange Bezeichnung bricht um, statt abgeschnitten zu werden */
 .gr td.b { width: 20mm; padding-left: 3mm; }
 .gr td.b i { display: block; height: 5.5pt; background: ${F.ORANGE}; }
 .gr td.z { width: 9mm; padding-left: 2mm; font-weight: 600; }
