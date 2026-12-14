@@ -154,6 +154,7 @@ function wpDaten({ zeilen, name, minuten, beginn, stichtag, kategorien }) {
     wochen,
     vorwoche: v === null ? null : { pos: v.positionen, ok: v.ok, pruefen: v.pruefen, nicht_lesbar: v.nicht_lesbar,
       fehlgeschlagen: v.fehler, ohne_abschluss: v.ohne_abschluss, sek: wpSek(v.dauer_s) },
+    postfach: w.postfach,
     pos: w.positionen,
     ok: w.ok,
     pruefen: w.pruefen,

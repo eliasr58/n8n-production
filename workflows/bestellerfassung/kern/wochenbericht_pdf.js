@@ -215,7 +215,7 @@ sup { font-size: 6pt; line-height: 0; font-weight: 400; }
 <p class="zeitraum">Kalenderwoche ${esc(D.kw)} · ${esc(D.zeitraum)}</p>
 
 <div class="band">
-  <div><div class="w">${de(best)}</div><div class="l">${best === 1 ? 'Bestellung' : 'Bestellungen'} vorerfasst</div><div class="n">${nVor}</div></div>
+  <div><div class="w">${de(best)}</div><div class="l">${best === 1 ? 'Bestellung' : 'Bestellungen'} vorerfasst</div>${D.postfach > 0 ? '<div class="n">davon über das Bestellpostfach: ' + de(D.postfach) + '</div>' : ''}<div class="n">${nVor}</div></div>
   <div><div class="w">${oder(aAkt)}${aAkt !== null ? '<small>%</small>' : ''}</div><div class="l">der Positionen ohne Nacharbeit</div><div class="n">${nAnt}</div></div>
   ${dritte}
 </div>

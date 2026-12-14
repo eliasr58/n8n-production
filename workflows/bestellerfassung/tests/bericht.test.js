@@ -127,3 +127,24 @@ test('"läuft" zaehlt erst nach einer Stunde als ohne Abschluss, nie als fehlges
   assert.equal(c.woche.ohne_abschluss, 2);
   assert.equal(c.woche.fehler, 0);
 });
+
+test('Postfach (seit 12.12.2026): Zeile "davon über das Bestellpostfach" unter der Gesamtzahl, nur wenn N > 0', () => {
+  const zeilen = [
+    verarbeitet('2026-12-08T08:00:00Z', 'Muster Verpackung GmbH', 2, 0),
+    verarbeitet('2026-12-09T08:00:00Z', 'Muster Verpackung GmbH', 1, 1, {}, 9000),
+    Object.assign(verarbeitet('2026-12-10T08:00:00Z', 'Muster Verpackung GmbH', 3, 0), { eingangsweg: 'Postfach' }),
+    Object.assign(zeile('2026-12-10T09:00:00Z', 'Muster Verpackung GmbH', 'Fehler'), { eingangsweg: 'Postfach' }),
+    Object.assign(verarbeitet('2026-12-01T08:00:00Z', 'Muster Verpackung GmbH', 1, 0), { eingangsweg: 'Postfach' }),
+  ];
+  const b = berichte(zeilen)[0];
+  assert.equal(b.woche.bestellungen, 3);
+  assert.equal(b.woche.postfach, 1, 'nur verarbeitete Läufe der Woche zählen');
+  const text = wb.wbBrief(b);
+  const z = text.split('\n');
+  const i = z.findIndex((x) => x.startsWith('Bestellungen verarbeitet: 3'));
+  assert.equal(z[i + 1], 'davon über das Bestellpostfach: 1');
+  // Gegenprobe: Woche ohne Postfach-Zeile
+  const ohne = berichte(zeilen.filter((x) => x.eingangsweg !== 'Postfach'))[0];
+  assert.equal(ohne.woche.postfach, 0);
+  assert.ok(!wb.wbBrief(ohne).includes('Bestellpostfach'));
+});

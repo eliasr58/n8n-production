@@ -27,7 +27,7 @@ const daten = (zeilen, extra = {}) => k.wpDaten({ zeilen, name: 'Muster GmbH', m
   kategorien: k.ZL_KATEGORIEN, ...extra });
 const FELDER = ['betrieb', 'nr', 'kw', 'jahr', 'zeitraum', 'erstellt', 'muster', 'minuten_je_bestellung', 'wochen', 'vorwoche',
   'pos', 'ok', 'pruefen', 'nicht_lesbar', 'fehlgeschlagen', 'ohne_abschluss', 'sek', 'gruende', 'beginn', 'best_gesamt',
-  'pos_gesamt'];
+  'pos_gesamt', 'postfach'];
 
 test('ISO-Kalenderwoche, auch am Jahreswechsel', () => {
   eq(k.wpIsoWoche(2026, 12, 7), [2026, 50]);
@@ -181,4 +181,18 @@ test('Gegenprobe: die Vorlage wirft bei verfaelschter Summe, wpBerichte faengt e
   const b = k.wpBerichte({ zeilen, betriebe: [], stichtag: STICHTAG, standard: 'x@beispiel.example', kategorien: k.ZL_KATEGORIEN,
     render: falsch });
   eq([b[0].pdf, b[0].grund, b[0].alarm], [false, 'Vorlage', true]);
+});
+
+test('Postfach (seit 12.12.2026): D.postfach und Zeile unter der Gesamtzahl im PDF, nur wenn N > 0', () => {
+  const pf = (z) => Object.assign(z, { eingangsweg: 'Postfach' });
+  const z = [verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 2, 0), pf(verarbeitet('2026-12-09T08:00:00Z', 'Muster GmbH', 3, 1, { nicht_in_liste: 1 })),
+    pf(verarbeitet('2026-12-10T08:00:00Z', 'Muster GmbH', 1, 0))];
+  const D = daten(z);
+  assert.equal(D.postfach, 2);
+  const html = k.renderWochenbericht(D);
+  assert.ok(html.includes('<div class="n">davon über das Bestellpostfach: 2</div>'));
+  assert.ok(html.indexOf('Bestellungen vorerfasst') < html.indexOf('davon über das Bestellpostfach'), 'unter der Gesamtzahl');
+  const D0 = daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 2, 0)]);
+  assert.equal(D0.postfach, 0);
+  assert.ok(!k.renderWochenbericht(D0).includes('Bestellpostfach'), 'Gegenprobe: ohne Postfach-Zeilen keine Zeile');
 });

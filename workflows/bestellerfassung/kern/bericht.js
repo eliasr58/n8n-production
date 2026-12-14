@@ -103,6 +103,8 @@ function wbZaehlen(zeilen, von, bis, kategorien, jetzt) {
   const dauern = v.map((x) => Number(x.dauer_ms)).filter((d) => Number.isFinite(d) && d >= 0);
   return {
     bestellungen: v.length,
+    // seit 12.12.2026 (Postfachabruf): verarbeitete Läufe mit Eingangsweg "Postfach" - Teil von bestellungen
+    postfach: v.filter((x) => x.eingangsweg === 'Postfach').length,
     positionen: sum('positionen'),
     ok: sum('positionen_ok'),
     pruefen: sum('positionen_pruefen'),
@@ -128,6 +130,7 @@ function wbBrief(b) {
     z.push('');
   }
   z.push('Bestellungen verarbeitet: ' + wbZahl(w.bestellungen) + ' (Vorwoche: ' + wbZahl(b.vorwoche.bestellungen) + ')');
+  if (w.postfach > 0) z.push('davon über das Bestellpostfach: ' + wbZahl(w.postfach)); // Wortlaut Elias 12.12.2026, nur wenn N > 0
   z.push('Positionen: ' + wbZahl(w.positionen) + ' (Vorwoche: ' + wbZahl(b.vorwoche.positionen) + ')');
   if (w.positionen) {
     z.push('  davon OK: ' + wbZahl(w.ok) + ' (' + wbProzent(w.ok, w.positionen) + ')');
