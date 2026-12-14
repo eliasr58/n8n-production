@@ -12,10 +12,10 @@ const xl = require('../kern/excel.js');
 const K = { empfaenger: 'Beispiel Lieferant GmbH', seiten: 1, bilder: null, antwort_ok: true };
 const pos = (nr, menge, preis, extra = {}) => Object.assign({ artikelnummer: nr, bezeichnung: 'Teil ' + nr, menge, einheit: 'Stk',
   einzelpreis: preis, preiseinheit: null, rabatt: null, gesamtpreis: null, sicher: true, grund: 'eindeutig' }, extra);
-const erf = (positionen, extra = {}) => Object.assign({ kunde: 'Muster Kunststoff GmbH', bestelldatum: '27.10.2026',
+const erf = (positionen, extra = {}) => Object.assign({ kunde: 'Kunde Beispiel 10 GmbH', bestelldatum: '27.10.2026',
   wunschliefertermin: 'KW 46', seiten: 1, seiten_laut_beleg: null, anzahl_positionen: positionen.length, anzahl_bestellungen: 1,
   belegsumme: null, positionen, bestellnummer: 'PO-2026-0815', kundennummer: '20417',
-  lieferadresse: 'Werk 2\nIndustriestr. 5\n94032 Passau' }, extra);
+  lieferadresse: 'Werk 2\nIndustriestr. 5\n00103 Beispielhafen' }, extra);
 const ohneK = (zeilen) => zeilen.map((x, i) => { if (i) return x; const c = Object.assign({}, x); delete c.K; return c; });
 const rund = (z, e, art, zusatz) => {
   const a = au.auAusZeilen(z, e, art, zusatz);
@@ -25,7 +25,7 @@ const rund = (z, e, art, zusatz) => {
 };
 const KF = { bestellnummer: { wert: 'PO-2026-0815', herkunft: 'gelesen', hinweis: '' },
   kundennummer: { wert: '20417', herkunft: 'gelesen', hinweis: 'laut Beleg, nicht bestätigt' },
-  lieferadresse: { wert: 'Werk 2, Industriestr. 5, 94032 Passau', herkunft: 'gelesen', hinweis: '' },
+  lieferadresse: { wert: 'Werk 2, Industriestr. 5, 00103 Beispielhafen', herkunft: 'gelesen', hinweis: '' },
   anschrift: { wert: '', herkunft: 'leer', hinweis: 'steht nicht im Beleg' }, ust_idnr: { wert: '', herkunft: 'leer', hinweis: 'steht nicht im Beleg' },
   email: { wert: '', herkunft: 'leer', hinweis: 'nicht sicher gelesen (zwei Lesungen verschieden)' } };
 
@@ -34,7 +34,7 @@ test('Beleg ohne Hinweis: Kopf OK, Uebergabe erlaubt, Kopffelder aus dem Kopfauf
   const a = rund(pf.pfZeilen(e, null, K, er.ergZeilen), e, undefined, { kopf: KF });
   assert.equal(a.version, 2);
   assert.equal(a.kopf.bestellnummer, 'PO-2026-0815');
-  assert.equal(a.kopf.lieferadresse, 'Werk 2, Industriestr. 5, 94032 Passau');
+  assert.equal(a.kopf.lieferadresse, 'Werk 2, Industriestr. 5, 00103 Beispielhafen');
   assert.deepStrictEqual(a.kopf.herkunft, { bestellnummer: 'gelesen', kundennummer: 'gelesen', lieferadresse: 'gelesen', anschrift: 'leer', ust_idnr: 'leer', email: 'leer' });
   assert.equal(a.kopf.status, 'OK');
   const K2 = au.auZeilen(a)[0].K;
@@ -91,7 +91,7 @@ test('Ohne Kopfaufruf (gespeicherte Antworten): Felder leer mit Hinweis "nicht g
 test('Kundenliste: Treffer setzt Kundennummer aus Stammdaten; kein Treffer -> Hinweis, Kopf PRUEFEN, keine Uebergabe', () => {
   const e = erf([pos('A-1', '5', '1,00')]);
   const z = pf.pfZeilen(e, null, K, er.ergZeilen);
-  const a = rund(z, e, undefined, { kopf: KF, zuordnung: { kunde: { kundennummer: 'K-1', name: 'Muster Kunststoff GmbH' }, weg: 'ust_idnr' } });
+  const a = rund(z, e, undefined, { kopf: KF, zuordnung: { kunde: { kundennummer: 'K-1', name: 'Kunde Beispiel 10 GmbH' }, weg: 'ust_idnr' } });
   assert.equal(a.kopf.kundennummer, 'K-1');
   assert.equal(a.kopf.herkunft.kundennummer, 'stammdaten');
   assert.equal(a.uebergabe.erlaubt, true);
