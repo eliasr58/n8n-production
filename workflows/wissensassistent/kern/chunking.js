@@ -1,0 +1,116 @@
+// Wissensassistent, Kernlogik: Dokumente in Suchstuecke zerlegen - drei Varianten fuer die Messreihe.
+//
+// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Eingabe ist ein Dokument aus koLies (korpus.js).
+// Jedes Stueck traegt Dokument, Abteilung und die Abschnitte, die es beruehrt; daraus entsteht die Quellenangabe.
+// Ein Stueck gehoert immer zu genau einem Dokument und damit zu genau einer Abteilung (der SQL-Filter haengt daran).
+//
+//   A  feste Laenge: Fenster ueber den ganzen Text (Ueberschriften inline), opt.zeichen lang, opt.ueberlappung
+//      Zeichen Ueberlappung, geschnitten an Leerraum. Ein Stueck kann mehrere Abschnitte beruehren.
+//   B  je Abschnitt: nur der Abschnittstext; laenger als opt.maxZeichen -> an Satzgrenzen geteilt, gleiche Nummer.
+//   C  je Abschnitt mit Kopf: wie B, davor "<Dokumenttitel> - <Nr> <Abschnittstitel>" als Zusammenhang.
+//
+// Stueck: { id, dokument, titel, abteilung, variante, nr, abschnitte: ['2', ...], text } (A zusaetzlich von, bis).
+
+var CH_VARIANTEN = ['A', 'B', 'C'];
+var CH_VORGABE = { zeichen: 600, ueberlappung: 120, maxZeichen: 1200 };
+
+function chOpt(opt) {
+  const o = Object.assign({}, CH_VORGABE, opt || {});
+  if (!(Number.isInteger(o.zeichen) && o.zeichen >= 50)) throw new Error('zeichen muss eine ganze Zahl ab 50 sein');
+  if (!(Number.isInteger(o.ueberlappung) && o.ueberlappung >= 0 && o.ueberlappung < o.zeichen / 2)) {
+    throw new Error('ueberlappung muss zwischen 0 und der halben Laenge liegen');
+  }
+  if (!(Number.isInteger(o.maxZeichen) && o.maxZeichen >= 50)) throw new Error('maxZeichen muss eine ganze Zahl ab 50 sein');
+  return o;
+}
+
+function chStueck(dok, variante, nr, abschnitte, text) {
+  return { id: dok.id + '/' + variante + '/' + nr, dokument: dok.id, titel: dok.titel, abteilung: dok.abteilung,
+    variante, nr, abschnitte, text };
+}
+
+// Variante A: feste Laenge mit Ueberlappung
+function chFest(dok, opt) {
+  const o = chOpt(opt);
+  let body = '';
+  const bereiche = [];
+  dok.abschnitte.forEach((a, i) => {
+    if (i) body += '\n\n';
+    const von = body.length;
+    body += a.nr + ' ' + a.titel + '\n' + a.text;
+    bereiche.push({ nr: a.nr, von, bis: body.length });
+  });
+  const aus = [];
+  let von = 0;
+  while (von < body.length) {
+    let bis = Math.min(von + o.zeichen, body.length);
+    if (bis < body.length) {
+      let k = bis;
+      while (k > von + o.zeichen / 2 && !/\s/.test(body[k])) k--;
+      if (k > von + o.zeichen / 2) bis = k;
+    }
+    const text = body.slice(von, bis).trim();
+    if (text) {
+      const abschnitte = bereiche.filter((b) => b.von < bis && b.bis > von).map((b) => b.nr);
+      const s = chStueck(dok, 'A', aus.length + 1, abschnitte, text);
+      s.von = von;
+      s.bis = bis;
+      aus.push(s);
+    }
+    if (bis >= body.length) break;
+    let weiter = Math.max(bis - o.ueberlappung, von + 1);
+    while (weiter < bis && !/\s/.test(body[weiter - 1])) weiter++;
+    von = weiter;
+  }
+  return aus;
+}
+
+// Text an Satzgrenzen in Teile von hoechstens max Zeichen; ein einzelner laengerer Satz bleibt ein eigener Teil.
+function chSaetze(text, max) {
+  const saetze = text.split(/(?<=[.!?])\s+/);
+  const teile = [];
+  let akt = '';
+  for (const s of saetze) {
+    if (akt && akt.length + 1 + s.length > max) {
+      teile.push(akt);
+      akt = s;
+    } else {
+      akt = akt ? akt + ' ' + s : s;
+    }
+  }
+  if (akt) teile.push(akt);
+  return teile;
+}
+
+function chJeAbschnitt(dok, opt, variante) {
+  const o = chOpt(opt);
+  const aus = [];
+  for (const a of dok.abschnitte) {
+    for (const teil of chSaetze(a.text, o.maxZeichen)) {
+      const text = variante === 'C' ? dok.titel + ' - ' + a.nr + ' ' + a.titel + '\n' + teil : teil;
+      aus.push(chStueck(dok, variante, aus.length + 1, [a.nr], text));
+    }
+  }
+  return aus;
+}
+
+// Variante B: je Abschnitt, nur der Text
+function chAbschnitt(dok, opt) {
+  return chJeAbschnitt(dok, opt, 'B');
+}
+
+// Variante C: je Abschnitt, mit Dokument- und Abschnittstitel davor
+function chAbschnittKopf(dok, opt) {
+  return chJeAbschnitt(dok, opt, 'C');
+}
+
+function chZerlege(dok, variante, opt) {
+  if (variante === 'A') return chFest(dok, opt);
+  if (variante === 'B') return chAbschnitt(dok, opt);
+  if (variante === 'C') return chAbschnittKopf(dok, opt);
+  throw new Error('Variante unbekannt: ' + variante);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { CH_VARIANTEN, CH_VORGABE, chFest, chAbschnitt, chAbschnittKopf, chZerlege, chSaetze };
+}
