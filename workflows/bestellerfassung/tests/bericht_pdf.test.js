@@ -201,7 +201,8 @@ test('Block 1c: Pruefgrund lesungen_uneinig mit Bezeichnung im PDF und Klartext 
   const D = daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 4, 2, { lesungen_uneinig: 2 })]);
   eq(D.gruende, [['lesungen_uneinig', 2]]);
   const html = k.renderWochenbericht(D);
-  assert.match(html, /Zwei Lesungen uneinig/);
+  assert.match(html, /Zwei Lesungen stimmen nicht überein/);
+  assert.match(html, /Der Beleg wurde zweimal gelesen/);
   assert.doesNotMatch(html, /lesungen_uneinig/);
-  assert.ok(k.ZL_KATEGORIEN.some((x) => x[0] === 'lesungen_uneinig' && x[1] === 'zwei Lesungen uneinig'));
+  assert.ok(k.ZL_KATEGORIEN.some((x) => x[0] === 'lesungen_uneinig' && x[1] === 'zwei Lesungen stimmen nicht überein'));
 });

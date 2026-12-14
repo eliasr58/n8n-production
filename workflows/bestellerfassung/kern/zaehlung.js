@@ -33,7 +33,8 @@ var ZL_KATEGORIEN = [
   ['mehrere_bestellungen', 'mehrere Bestellungen in einer Datei'],
   ['kunde_unklar', 'Kunde fehlt oder ist unklar'],
   ['liste_unbrauchbar', 'Artikelliste nicht verwendbar'],
-  ['lesungen_uneinig', 'zwei Lesungen uneinig'], // seit 14.12.2026 (Block 1c, Doppellesung)
+  ['lesungen_uneinig', 'zwei Lesungen stimmen nicht überein'], // seit 14.12.2026 (Block 1c, Doppellesung; Wortlaut Elias 1d)
+  ['menge_gleich_position', 'Menge gleich Positionsnummer'], // seit 14.12.2026 (Block 1d: eigener Grund, Fehlalarm zählbar)
   ['sonstige', 'sonstiger Grund'],
 ];
 var ZL_SCHLUESSEL = ZL_KATEGORIEN.map((k) => k[0]);
@@ -56,7 +57,7 @@ var ZL_MUSTER = [
   [/^Preis je .* umgerechnet \(/, 'info'],
   [/^Preis laut Beleg /, 'info'],
   [/^zwei Lesungen uneinig( \(|$)/, 'lesungen_uneinig'], // seit 14.12.2026 (Block 1c, lesungen.js)
-  [/^Menge gleich Positionsnummer/, 'zahl_unklar'], // seit 14.12.2026 (Block 1c, pruefung.js)
+  [/^Menge gleich Positionsnummer/, 'menge_gleich_position'], // seit 14.12.2026 (Block 1c, pruefung.js; bis 1d zahl_unklar)
 ];
 
 // Hinweise zum ganzen Beleg (Kopfzeile G "Hinweis", H getrennt durch " | ")

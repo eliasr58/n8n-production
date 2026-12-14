@@ -307,5 +307,5 @@ test('Menge gleich Positionsnummer -> PRUEFEN (Block 1c), sonst unveraendert', (
   assert.deepEqual(status(z2), ['OK', 'OK', 'PRÜFEN']);
   const zl = require('../kern/zaehlung.js');
   assert.deepEqual(zl.zlZeile({ zeilen: z, lesefehler: null, sicher: [true, true, true], seiten: 1, mitListe: false, usage: [] })
-    .pruefgruende, { zahl_unklar: 1 });
+    .pruefgruende, { menge_gleich_position: 1 });
 });

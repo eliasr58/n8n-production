@@ -41,8 +41,10 @@ const KATEGORIEN = {
   mehrere_bestellungen: ['Mehrere Bestellungen in einer Datei', '{n} der {p} Positionen auf PRÜFEN stammen aus Dateien mit mehr als einer Bestellung. Einzeln eingereichte Bestellungen laufen ohne diese Rückfrage durch.'],
   kunde_unklar: ['Kunde nicht eindeutig', 'Bei {n} der {p} Positionen auf PRÜFEN war der Besteller nicht eindeutig zuzuordnen. Mit einer aktuellen Kundenliste gelingt die Zuordnung häufiger.'],
   liste_unbrauchbar: ['Artikelliste nicht verwendbar', '{n} der {p} Positionen auf PRÜFEN konnten nicht abgeglichen werden, weil die hochgeladene Artikelliste nicht verwendbar war. Bitte die Liste im vereinbarten Format hochladen.'],
-  // seit 14.12.2026 (Block 1c, Doppellesung): Bezeichnung und Satz als Vorschlag, Freigabe Elias offen
-  lesungen_uneinig: ['Zwei Lesungen uneinig', 'Bei {n} der {p} Positionen auf PRÜFEN ergaben zwei Lesungen desselben Belegs verschiedene Werte. Sie bleiben zur Kontrolle bei Ihnen, damit kein unsicherer Wert in den Auftrag gelangt.'],
+  // seit 14.12.2026 (Block 1c, Doppellesung): Bezeichnung und Hinweissatz Wortlaut Elias (Block 1d)
+  lesungen_uneinig: ['Zwei Lesungen stimmen nicht überein', 'Der Beleg wurde zweimal gelesen. Die Lesungen weichen hier voneinander ab. Bitte den Wert am Beleg prüfen.'],
+  // seit 14.12.2026 (Block 1d): Regel "Menge gleich Positionsnummer" mit eigenem Grund; Bezeichnung und Satz Vorschlag, Freigabe Elias offen
+  menge_gleich_position: ['Menge gleich Positionsnummer', '{n} der {p} Positionen auf PRÜFEN nennen als Menge dieselbe Zahl wie die Positionsnummer. Bitte dort die Menge am Beleg prüfen.'],
   sonstige: ['Sonstiger Grund', '{n} der {p} Positionen auf PRÜFEN haben einen Grund, der in keine der festen Gruppen fällt. Sie bleiben zur Kontrolle bei Ihnen.'],
 };
 

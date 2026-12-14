@@ -9,8 +9,11 @@
 // Vergleichsform: Artikelnummer ohne Leerraum, gross (wie pfSchluessel); Einheit klein ohne Punkt und Leerraum (wie der
 // Einheitenvergleich in pfZeilen, die Stueck-Schreibweisen hat pfEinheit schon auf Stk gebracht); Menge und Preis als Zahl
 // (Zahlenformat und Preiseinheit hat pfZeilen aufgeloest), leer gleich leer.
-// Kopffelder (Kunde, Bestelldatum, Wunschliefertermin) vergleicht diese Stufe nicht; Bestellnummer, Kundennummer,
-// Lieferadresse, Anschrift, USt-IdNr., E-Mail sichern die zwei Kopflesungen (kopf.js).
+// Seit Block 1d (14.12.2026, Entscheidung Elias) auch die Kopffelder aus dem Hauptaufruf: Kunde, Bestelldatum,
+// Wunschliefertermin. Verschieden -> Kopfzeile "Zwei Lesungen uneinig - <Feld> <Wert 1> / <Wert 2>", ganzer Beleg PRUEFEN.
+// Vergleichsform Kopf: ein Datum (TT.MM.JJ, TT.MM.JJJJ, JJJJ-MM-TT) als JJJJ-MM-TT, sonst klein ohne Leerraum und Satzzeichen
+// ("KW 46 / KW 48" = "KW 46, KW 48"). Bestellnummer, Kundennummer, Lieferadresse, Anschrift, USt-IdNr., E-Mail sichern die zwei
+// Kopflesungen (kopf.js).
 // Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.
 // Fehlertexte ohne ": " vor dem Kern - der Code-Node v2 schneidet eine Meldung bis zum ersten ": " ab.
 
@@ -18,6 +21,18 @@ var LS_GRUND = 'zwei Lesungen uneinig';
 var LS_HINWEIS = 'Zwei Lesungen uneinig';
 var LS_BELEG = 'Beleg prüfen, siehe Hinweis oben';
 var LS_FELDER = [['B', 'Artikelnummer'], ['D', 'Menge'], ['E', 'Einheit'], ['F', 'Preis']];
+// Kopfzeile der Tabelle (ergZeilen): B Kunde, D Bestelldatum, F Wunschliefertermin
+var LS_KOPF = [['B', 'Kunde'], ['D', 'Bestelldatum'], ['F', 'Wunschliefertermin']];
+
+// Kopfwert -> Vergleichsform (Datum als JJJJ-MM-TT, sonst klein ohne Leerraum und Satzzeichen)
+function lsKopfNorm(v) {
+  const t = String(v ?? '').trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]00:00(?::00)?(?:\.0+)?Z?)?$/);
+  if (m) return 'd' + m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/);
+  if (m) return 'd' + (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
 
 // Wert einer Spalte -> Vergleichsform
 function lsNorm(spalte, v) {
@@ -47,15 +62,25 @@ function lsVergleichen(a, b) {
   const pa = za.slice(3);
   const pb = zb.slice(3);
   const uneinig = [];
+  const kopfTeile = [];
   if (pa.length !== pb.length) {
     uneinig.push({ pos: null, feld: 'Positionen', a: pa.length, b: pb.length });
-    const h = LS_HINWEIS + ' - Positionen ' + pa.length + ' / ' + pb.length;
+    kopfTeile.push('Positionen ' + pa.length + ' / ' + pb.length);
+  }
+  for (const [sp, name] of LS_KOPF) {
+    if (lsKopfNorm(za[0][sp]) !== lsKopfNorm(zb[0][sp])) {
+      uneinig.push({ pos: 'Kopf', feld: name, a: za[0][sp], b: zb[0][sp] });
+      kopfTeile.push(name + ' ' + lsWert(za[0][sp]) + ' / ' + lsWert(zb[0][sp]));
+    }
+  }
+  if (kopfTeile.length) {
+    const h = LS_HINWEIS + ' - ' + kopfTeile.join('; ');
     aus[0] = Object.assign({}, aus[0], { G: 'Hinweis', H: aus[0].G === 'Hinweis' && aus[0].H ? aus[0].H + ' | ' + h : h });
     for (let i = 3; i < aus.length; i++) {
       aus[i] = Object.assign({}, aus[i], { G: 'PRÜFEN',
         H: [...new Set([LS_BELEG, ...String(aus[i].H || '').split('; ')].filter(Boolean))].join('; ') });
     }
-    return { zeilen: aus, uneinig, gleich: false };
+    if (pa.length !== pb.length) return { zeilen: aus, uneinig, gleich: false };
   }
   pa.forEach((x, i) => {
     const y = pb[i];
@@ -75,5 +100,5 @@ function lsVergleichen(a, b) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { LS_GRUND, LS_HINWEIS, LS_BELEG, LS_FELDER, lsNorm, lsWert, lsVergleichen };
+  module.exports = { LS_GRUND, LS_HINWEIS, LS_BELEG, LS_FELDER, LS_KOPF, lsNorm, lsKopfNorm, lsWert, lsVergleichen };
 }

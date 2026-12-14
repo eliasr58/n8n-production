@@ -76,3 +76,41 @@ test('Zaehlzeile: eigener Pruefgrund lesungen_uneinig, Text geht nicht mit', () 
 test('ohne zwei Tabellen: Fehler statt Gruen', () => {
   assert.throws(() => ls.lsVergleichen(tab([pos('VP-1001', '500')]), null), /Doppellesung ohne zwei Tabellen/);
 });
+
+// Block 1d (14.12.2026): Kopffelder aus dem Hauptaufruf - Kunde, Bestelldatum, Wunschliefertermin
+const erfK = (positionen, kopf) => Object.assign(erf(positionen), kopf);
+const tabK = (positionen, kopf) => pf.pfZeilen(erfK(positionen, kopf), null, K, er.ergZeilen);
+
+test('Kopf: anderer Wunschliefertermin in Lesung 2 -> Kopf Hinweis, ganzer Beleg PRUEFEN, beide Werte', () => {
+  const a = tabK([pos('VP-1001', '500')], {});
+  const b = tabK([pos('VP-1001', '500')], { wunschliefertermin: '21.12.2026' });
+  assert.deepEqual(status(a), ['OK']);
+  const r = ls.lsVergleichen(a, b);
+  assert.equal(r.gleich, false);
+  assert.deepEqual(status(r.zeilen), ['PRÜFEN']);
+  assert.equal(r.zeilen[0].G, 'Hinweis');
+  assert.equal(r.zeilen[0].H, 'Zwei Lesungen uneinig - Wunschliefertermin 14.12.2026 / 21.12.2026');
+  assert.deepEqual(r.uneinig, [{ pos: 'Kopf', feld: 'Wunschliefertermin', a: '14.12.2026', b: '21.12.2026' }]);
+  const z = zl.zlPruefen(zl.zlZeile({ zeilen: r.zeilen, lesefehler: null, sicher: [true], seiten: 1, mitListe: false, usage: [] }));
+  assert.deepEqual(z.pruefgruende, { lesungen_uneinig: 1 });
+});
+
+test('Kopf: Kunde und Bestelldatum verschieden, gleiche Werte in anderer Schreibweise gleich', () => {
+  const a = tabK([pos('VP-1001', '500')], { kunde: 'Kunde Beispiel 01', bestelldatum: '01.12.2026', wunschliefertermin: 'KW 46 / KW 48' });
+  const gleich = tabK([pos('VP-1001', '500')], { kunde: 'kunde beispiel 01', bestelldatum: '2026-12-01 00:00:00', wunschliefertermin: 'KW 46, KW 48' });
+  assert.equal(ls.lsVergleichen(a, gleich).gleich, true);
+  assert.equal(ls.lsKopfNorm('01.12.26'), ls.lsKopfNorm('2026-12-01'));
+  const anders = tabK([pos('VP-1001', '500')], { kunde: 'Lieferant Beispiel', bestelldatum: '02.12.2026', wunschliefertermin: 'KW 46 / KW 48' });
+  const r = ls.lsVergleichen(a, anders);
+  assert.deepEqual(r.uneinig.map((u) => u.feld), ['Kunde', 'Bestelldatum']);
+  assert.match(r.zeilen[0].H, /Zwei Lesungen uneinig - Kunde Kunde Beispiel 01 \/ Lieferant Beispiel; Bestelldatum 01\.12\.2026 \/ 02\.12\.2026/);
+});
+
+test('Kopf und Positionen zugleich verschieden: Kopf-Hinweis und Positionsgrund', () => {
+  const a = tabK([pos('VP-1001', '500'), pos('VP-3001', '7')], {});
+  const b = tabK([pos('VP-1001', '500'), pos('VP-3001', '')], { wunschliefertermin: '' });
+  const r = ls.lsVergleichen(a, b);
+  assert.deepEqual(r.uneinig.map((u) => u.feld), ['Wunschliefertermin', 'Menge']);
+  assert.match(r.zeilen[4].H, /zwei Lesungen uneinig \(Menge 7 \/ leer\)/);
+  assert.match(r.zeilen[3].H, /^Beleg prüfen, siehe Hinweis oben/);
+});
