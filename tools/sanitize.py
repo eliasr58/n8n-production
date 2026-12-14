@@ -147,7 +147,9 @@ SUBS = [
     # Namen interner Repositories und Sicherungspfade am Server (Abgleich 23.11.2026): sie sagen
     # nichts ueber den Betrieb, verraten aber, was sonst noch auf dem Server liegt.
     (re.compile(r"(\broot/git/)[A-Za-z0-9._-]+?\.git\b"), r"\1<REPO>.git"),
-    (re.compile(r"(/root/backups/)[^\s\"'<>]+"), r"\1<SICHERUNG>"),
+    # Satzzeichen am Ende gehoeren nicht zum Pfad (14.12.2026): "...monitor.sh)." verlor sonst ")." und der Kommentar
+    # in betrieb/ops/roehrner-monitor.sh endete mitten in der Klammer, ebenso "Caddyfile." im Caddyfile.
+    (re.compile(r"(/root/backups/)[^\s\"'<>]*[^\s\"'<>().,;:]"), r"\1<SICHERUNG>"),
     # Eigener n8n-Host vor den Mail- und Hostmustern (Nacharbeit 27.09.2026).
     (EIGENER_N8N_HOST, r"\1.example.eu"),
     # Ganze URL, auch wenn ein frueherer Lauf die UUID schon als <NOTION_ID>

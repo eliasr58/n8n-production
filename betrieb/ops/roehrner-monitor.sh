@@ -12,7 +12,7 @@ fehler=""
 # Annahme. Mit ihnen entfaellt die Funktionsprobe fuer sms-signatur.
 # Rueckweg: /root/backups/<SICHERUNG>
 # Seit 14.12.2026 (Auftrag Elias, Ueberwachung ergaenzen): auch postfach und gotenberg (Rueckweg:
-# /root/backups/<SICHERUNG>
+# /root/backups/<SICHERUNG>).
 for c in n8n-caddy-1 n8n-n8n-1 n8n-postgres-1 n8n-postfach-1 n8n-gotenberg-1; do
   status=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null) || status="nicht vorhanden"
   [ "$status" = "running" ] || fehler="${fehler}Container ${c}: ${status}. "

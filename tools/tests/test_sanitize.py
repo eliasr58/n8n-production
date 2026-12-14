@@ -330,6 +330,16 @@ class InterneNamen(unittest.TestCase):
         self.assertEqual(sanitize.text_scrub("# Rueckweg: /root/backups/2026-01-01-x1/Caddyfile"),
                          "# Rueckweg: /root/backups/<SICHERUNG>")
 
+    def test_sicherungspfad_ohne_satzzeichen_am_ende(self):
+        # 14.12.2026: ")." am Ende eines Kommentars fiel mit unter <SICHERUNG>
+        for roh, soll in (
+                ("# /root/backups/2026-01-01-x1/roehrner-monitor.sh).", "# /root/backups/<SICHERUNG>)."),
+                ("# Rueckweg /root/backups/2026-01-01-x1/Caddyfile.", "# Rueckweg /root/backups/<SICHERUNG>."),
+                ("(siehe /root/backups/2026-01-01-x1/), danach", "(siehe /root/backups/<SICHERUNG>), danach"),
+                ("Rueckweg: /root/backups/2026-01-01-x1/;", "Rueckweg: /root/backups/<SICHERUNG>;")):
+            self.assertEqual(sanitize.text_scrub(roh), soll)
+            self.assertEqual(sanitize.restpruefung(soll, "x"), [])
+
     def test_restpruefung_meldet_beide(self):
         self.assertEqual(len(sanitize.restpruefung("root/git/beispiel-intern.git", "x")), 1)
         self.assertEqual(len(sanitize.restpruefung("cp /root/backups/2026-01-01-x1/a .", "x")), 1)

@@ -91,8 +91,13 @@ SMTP-Passwort ungültig geworden war.
 Der Ping-Dienst schlägt Alarm, wenn `/fail` kommt oder der wöchentliche Ping
 ausbleibt.
 
-Daneben prüft `roehrner-monitor.timer` alle 15 Minuten Container, Platte,
-Arbeitsspeicher und das Alter der jüngsten Sicherung (`roehrner-monitor.sh`) und
+Daneben prüft `roehrner-monitor.timer` alle 15 Minuten die Container (Caddy,
+n8n, Postgres, postfach, Gotenberg), die Formularannahme intern (n8n ohne Caddy
+antwortet am Formularpfad mit seiner Anmeldeabfrage), den Weg von außen zum
+Formular (DNS, TLS und Caddy, ohne Zugangsdaten, nur vom Server selbst aus),
+die Zertifikate (jede Domain, die Caddy ausliefert, noch mindestens 14 Tage
+gültig), Platte, Arbeitsspeicher und das Alter der jüngsten Sicherung
+(`roehrner-monitor.sh`) und
 meldet an denselben Ping-Dienst, bei einem Befund als `/fail` mit Text. `alarm-mail@` selbst wird für den Test nicht benutzt — sein Betreff
 ist fest ein Alarm.
 

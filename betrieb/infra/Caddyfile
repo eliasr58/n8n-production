@@ -172,7 +172,7 @@ www.{$SITE_DOMAIN} {
 	# --- Uebrige Webhooks: dieselben Grenzen wie /api/kontakt ----
 	# Seit 27.10.2026 (CJ-2710, Entscheidung Elias) ohne Ausnahmen: die eigenen
 	# Bloecke fuer den sipgate-Dispatcher und den SMS-Dialog sind mit dem alten
-	# Telefonangebot entfernt. Rueckweg /root/backups/<SICHERUNG>
+	# Telefonangebot entfernt. Rueckweg /root/backups/<SICHERUNG>.
 	@webhook_allgemein {
 		path /webhook/*
 	}
