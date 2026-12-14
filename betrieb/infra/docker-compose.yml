@@ -130,5 +130,33 @@ services:
       - ./druck-schriften:/usr/local/share/fonts/inter:ro
     networks: [n8n-net]
 
+  # Postfachabruf Bestellerfassung, ergänzt 14.12.2026 (Live-Block, zweiter Anlauf; Fragment bau/postfach/compose-postfach.yml)
+  postfach:
+    image: roehrner-postfach:1          # python:3.13-slim per Digest + Pillow 13.0.0 per Hash (bau/postfach/Dockerfile)
+    restart: unless-stopped
+    networks: [n8n-net]                 # kein ports: - nur im Docker-Netz erreichbar (http://postfach:8025)
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: journald
+    environment:
+      POSTFACH_TESTHOSTS: ""            # live leer: TLS immer mit Prüfung; im Testbetrieb "testpost"
+    volumes:
+      - /opt/n8n/postfach/dienst.py:/dienst/dienst.py:ro
+      - /opt/n8n/betriebe:/betriebe:ro          # Listen je Betrieb, betriebe.json (in der Sicherung seit 12.12.2026)
+      - /opt/n8n/postfach/zustand:/zustand      # Fehlanmeldungen, Pause je Betrieb (Freigabe: postfach-freigeben <kennung>)
+
+  testpost:
+    image: dovecot/dovecot@sha256:<HEX_WERT>
+    profiles: ["test"]                  # startet nicht mit "docker compose up -d"; im Normalbetrieb gestoppt
+    networks: [n8n-net]
+    mem_limit: 256m
+    logging:
+      driver: journald
+    env_file: /root/.testpost.env       # USER_PASSWORD, Datei 600, nicht im Repo
+
 networks:
   n8n-net:

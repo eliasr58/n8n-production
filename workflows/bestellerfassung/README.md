@@ -2,19 +2,47 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** aktiv als Demo · zwei Workflows: Erfassung (32 Nodes) und Kennzahlen mit Wochenbericht als PDF (15 Nodes) · **getestet mit
-n8n 2.34.4** am 08.12.2026 auf den Fassungen, deren Export hier liegt: sechs Läufe von außen über das Formular (drei Scans, ein
-Text-PDF mit Artikelliste, ein nicht lesbarer Beleg, ein Fehlerlauf) mit je genau einer Zählzeile, ein Wochenbericht und ein
-Löschlauf im Prüfrahmen, ein Lauf bei gesperrter Kennzahlen-Datenbank (Datei da, genau eine Meldung), die 57 erfundenen Belege des Prüfstands und 7 Demo-Tests mit unveränderten Ergebnissen; frühere Läufe
-von außen (Artikelliste mit fremden Spaltennamen und 10.000 Zeilen, Flate-Scan, Fax, Scan mit zwei Seiten, Text-PDF mit 33
-Positionen, verdeckter Preis) liefen auf früheren Fassungen · **das Formular liegt hinter Basic Auth** mit eigenen Zugangsdaten nur
-für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem Ordner sind erfunden: Lieferant „Lieferant
-Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
+**Status (14.12.2026):** aktiv als Demo · fünf Workflows: Formular (10 Nodes) → Kern (34 Nodes) → IONOS-Aufruf (9 Nodes),
+dazu Fehler-Alarm (9 Nodes) und Kennzahlen mit Wochenbericht als PDF (15 Nodes) · **getestet mit n8n 2.34.4** am 14.12.2026 auf
+den Fassungen, deren Export hier liegt: 65 erfundene Belege über eine Testkopie des Kerns, drei Läufe über das Formular von außen
+(zweimal Text-PDF, einmal Scan), ein Bild (abgewiesen), Fehlerläufe des Fehler-Alarms in einer Testkopie · **das Formular liegt
+hinter Basic Auth** mit eigenen Zugangsdaten nur für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem
+Ordner sind erfunden: Lieferant „Lieferant Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
 **Modell:** `Qwen/Qwen3.8-27B` über den IONOS AI Model Hub. Die Excel-Dateien unter [`beispiele/`](beispiele/) und die
 aufgezeichneten Antworten unter `tests/testdaten/` stammen aus einer früheren Fassung vom 01.12.2026 mit einem anderen Modell;
 das Bild oben aus einem Lauf vom 07.12.2026 vor dem Umbau. Die beiden Beispielbelege ergeben in der heutigen Fassung dieselben
 Status (siehe [Gemessen, nicht angenommen](#gemessen-nicht-angenommen)).
+
+## Stand 14.12.2026: zwei Lesungen je Beleg
+
+```mermaid
+flowchart LR
+    F["Formular<br/>nur PDF, sonst feste Meldung"] --> K["Kern<br/>Zählzeile, Lesen, Prüfen, Excel"]
+    P["Postfachabruf je Betrieb<br/>(vorbereitet)"] -.-> K
+    K --> I["IONOS-Aufruf<br/>Modell und Endpunkt an einer Stelle"]
+    K -- "Fehler" --> A["Fehler-Alarm<br/>Mail, Zählzeile auf Fehler"]
+```
+
+- **Zwei Lesungen:** Der Kern stellt dem Modell dieselbe Anfrage zweimal und vergleicht Artikelnummer, Menge, Einheit und Preis
+  je Position sowie Kunde, Bestelldatum und Wunschliefertermin (`kern/lesungen.js`). Weichen die Lesungen ab, steht die Stelle auf
+  `PRÜFEN` mit beiden Werten. Dazu die Regel „Menge gleich Positionsnummer“ → `PRÜFEN` (`kern/pruefung.js`). Je Bestellung vier
+  Anfragen an das Modell (zwei Lesungen, zwei Kopflesungen), bei ungültiger Antwort bis zu sechs; ist eine Antwort auch nach dem
+  neuen Versuch ungültig, endet der Lauf mit einem Fehler statt mit einer Datei.
+- **Gemessen, selbst erstellte Belege, Stand 14.12.2026:** In über 300 Testläufen kein falsch grüner Beleg (grün = alle
+  Positionen `OK` ohne Hinweis, obwohl ein Wert falsch war); ohne die Sicherung wären es mindestens zwei gewesen (dieselben
+  Antworten mit nur einer Lesung und ohne die Regel). Jede falsch gelesene kritische Zelle stand auf `PRÜFEN`; kritische Felder
+  1444 von 1454 richtig.
+- **Grüne Belege:** 39 bis 41 von 65 je Lauf (Messwert mit Streuung zwischen Läufen derselben Belege, keine Zusage).
+- **Kosten:** im Mittel 1,8 ct je Bestellung, Median 1,5 ct (65 Belege; Text-PDF 1,76 / 1,47 ct, Scan 1,96 / 1,59 ct, bei
+  zwei Seiten bis 4,5 ct), gerechnet aus der Zahl der Token zum Listenpreis (0,40 € / 2,70 € je Million Token Ein-/Ausgabe).
+- **Bild im Formular** wird nicht verarbeitet (feste Meldung, kein Lauf des Kerns).
+- **Postfachabruf:** ein Dienst im Docker-Netz ohne veröffentlichten Port ([`postfach/`](postfach/)) liest einen benannten Ordner
+  eines IMAP-Postfachs; je Betrieb eine eigene Kopie des Abrufs. Bereit, noch an keinen Betrieb angeschlossen.
+- **Fehler-Alarm:** Mail mit fester Fehlerart; scheitert die Mail, geht ein Fehlersignal an einen Healthcheck (Adresse im Export
+  als Platzhalter).
+
+Die Abschnitte darunter beschreiben den Kern im Einzelnen; Messwerte dort tragen ihr eigenes Datum.
 
 ## Problem und für wen
 
@@ -354,6 +382,9 @@ lesen und löschen darf), zwei Code-Nodes, Send Email 2.1 (SMTP).
 
 ## Gemessen, nicht angenommen
 
+Alle Zahlen in diesem Abschnitt stammen aus selbst erstellten, erfundenen Belegen und gelten für das genannte Datum; sie sind
+Messwerte, keine Zusage.
+
 **Prüfstand mit 55 erfundenen Belegen** (07.12.2026): 40 Eingaben aus 38 Fällen eines eigenen Lesetests (Text-PDF, Scan, Fax;
 Excel, CSV, Mailtext und HTML-Mail als gedrucktes PDF) und 15 künstlich verschlechterte Scans (schief, gedreht, 100 dpi,
 Fax-Optik, Handyfoto, blass, Stempel, handschriftliche Menge, Kaffeefleck, zwei Seiten, zwei Bestellungen in einer Datei,
@@ -613,13 +644,15 @@ von 43 (8 stehen jetzt auf „Kunde nicht eindeutig“).
 ## Dateien
 
 ```
-workflows/   Erfassung und Kennzahlen, bereinigt (Credential-IDs und Webhook-IDs entfernt)
+workflows/   bestellerfassung.json (Formular), kern.json, ionos-aufruf.json, fehler-alarm.json, kennzahlen.json; bereinigt
+             (Credential-IDs, Webhook-IDs und Healthcheck-Adresse entfernt)
+postfach/    dienst.py und Dockerfile des Postfach-Dienstes, postfach-freigeben (Pause nach Fehlanmeldungen aufheben)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
 adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in der Live-Fassung
-kern/        achtzehn Module, byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+kern/        zwanzig Module (seit 14.12.2026 auch lesungen.js und fehlerart.js), byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort); dazu wochenbericht_pdf_test.js, der Drucktest der Vorlage
              (Playwright und Inter nötig, nicht in CI; legt seine HTML- und PDF-Dateien neben sich ab)
-tests/       258 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
+tests/       272 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
              der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
 beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
 bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); wochenbericht-muster.png: PDF-Wochenbericht, Muster mit

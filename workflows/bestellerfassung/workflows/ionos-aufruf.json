@@ -1,0 +1,301 @@
+{
+  "id": "iEsXScIbaPXu1X00",
+  "name": "Bestellerfassung IONOS-Aufruf",
+  "description": null,
+  "active": true,
+  "nodes": [
+    {
+      "id": "35f16e53-83e4-5492-b4e2-faf29f1b5513",
+      "name": "Aufruf übernehmen",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "60793ef5-b426-57b0-8b72-a04713ab04e8",
+      "name": "Einstellungen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Bestellerfassung, Aufruf des Sprachmodells (seit 11.12.2026, Auftrag Elias Teil F): Modell und Endpunkt stehen genau\n// hier und sonst an keiner Stelle des Ablaufs; das Feld model der Anfrage aus dem Kern wird hier gesetzt.\n// Antwortet IONOS mit 429 oder 5xx (oder gar nicht), wiederholt der Ablauf mit wachsendem Abstand, höchstens drei Mal.\nconst MODELL = 'Qwen/Qwen3.8-27B';\nconst ENDPUNKT = 'https://openai.inference.de-txl.ionos.com/v1/chat/completions';\nconst WARTEN_S = [2, 4, 8];\nconst a = $input.first().json.anfrage;\nif (!a || typeof a !== 'object') throw new Error('Verarbeitung fehlgeschlagen');\nreturn [{ json: { endpunkt: ENDPUNKT, warten_s: WARTEN_S, anfrage: Object.assign({}, a, { model: MODELL }) } }];\n"
+      }
+    },
+    {
+      "id": "a7c9e490-4cd9-5ea0-a7af-a58b55aef24e",
+      "name": "IONOS anfragen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Einstellungen').first().json.endpunkt }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Einstellungen').first().json.anfrage) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "IONOS AI Model Hub",
+          "id": "<CREDENTIAL_ID>"
+        }
+      }
+    },
+    {
+      "id": "a96667b9-5e45-5091-aa9a-ab5dcc25b2d4",
+      "name": "Antwort einordnen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Antwort von IONOS einordnen. $runIndex zählt die Anfragen dieses Aufrufs (0 = erste).\nconst e = $('Einstellungen').first().json;\nconst j = $input.first().json;\nconst status = Number(j.statusCode ?? 0);\nif (status >= 200 && status < 300) {\n  let body = j.body;\n  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (x) { body = null; } }\n  if (body && typeof body === 'object') return [{ json: { weiter: 'fertig', body } }];\n}\nconst limit = status === 429;\nconst wiederholbar = limit || status >= 500 || status === 0 || (status >= 200 && status < 300);\nif (wiederholbar && $runIndex < e.warten_s.length) return [{ json: { weiter: 'warten', warten: e.warten_s[$runIndex] } }];\nif (wiederholbar) return [{ json: { weiter: 'fehler', fehlerart: limit ? 'Modell-Limit' : 'Modell nicht erreichbar' } }];\nreturn [{ json: { weiter: 'fehler', fehlerart: 'KI-Dienst HTTP ' + status } }];\n"
+      }
+    },
+    {
+      "id": "17d7f64e-41b5-5d86-aeb7-6d71d64e6d8f",
+      "name": "Fertig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "88ceafd2-86d4-520e-99e5-795c2a2522f2",
+              "leftValue": "={{ $json.weiter }}",
+              "rightValue": "fertig",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d5ec29c4-d4a4-56e9-baac-81facac82e47",
+      "name": "Antwort ausgeben",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Wie vorher der HTTP-Knoten: genau die Antwort von IONOS als json.\nreturn [{ json: $input.first().json.body }];\n"
+      }
+    },
+    {
+      "id": "297089ba-4877-510b-a0ee-86943da72c22",
+      "name": "Nochmal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8fc26e87-837c-57b6-8895-c9b0c37af626",
+              "leftValue": "={{ $json.weiter }}",
+              "rightValue": "warten",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8024b911-0784-5b24-9297-6b98dd707189",
+      "name": "Warten",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.warten }}",
+        "unit": "seconds"
+      },
+      "webhookId": "<WEBHOOK_ID>"
+    },
+    {
+      "id": "c25cfad4-05e1-5f9f-9070-981d8b790af0",
+      "name": "Modellfehler melden",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Nach drei Wiederholungen bei 429/5xx: Rueckgabe { __modellfehler } statt Fehler - ein Fehler im Unterlauf kommt beim\n// Aufrufer nur als \"Error executing workflow with item at index 0\" an (gemessen 11.12.2026, Lauf 17878), die Fehlerart ginge\n// verloren. Der Kern gibt sie als Ergebnis zurück, Formular und Postfachabruf werfen dann selbst mit fester Fehlerart.\n// Andere Antworten (4xx ausser 429) sind kein Fall für eine spätere Wiederholung: Fehler wie bisher.\nconst f = String($input.first().json.fehlerart);\nif (f !== 'Modell-Limit' && f !== 'Modell nicht erreichbar') throw new Error(f);\nreturn [{ json: { __modellfehler: f } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Aufruf übernehmen": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellungen": {
+      "main": [
+        [
+          {
+            "node": "IONOS anfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IONOS anfragen": {
+      "main": [
+        [
+          {
+            "node": "Antwort einordnen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antwort einordnen": {
+      "main": [
+        [
+          {
+            "node": "Fertig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fertig?": {
+      "main": [
+        [
+          {
+            "node": "Antwort ausgeben",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nochmal?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nochmal?": {
+      "main": [
+        [
+          {
+            "node": "Warten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Modellfehler melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warten": {
+      "main": [
+        [
+          {
+            "node": "IONOS anfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}

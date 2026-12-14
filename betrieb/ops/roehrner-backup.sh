@@ -8,10 +8,12 @@ WORK=$(mkdir -p /var/tmp/roehrner-backup && mktemp -d -p /var/tmp/roehrner-backu
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$ZIEL"
 docker exec n8n-postgres-1 pg_dumpall -U n8n --clean --if-exists > "$WORK/postgres-alle-datenbanken.sql"
-tar cf "$WORK/konfiguration.tar" -C /opt/n8n n8n-data .env docker-compose.yml Caddyfile caddy-build site
+tar cf "$WORK/konfiguration.tar" -C /opt/n8n n8n-data .env docker-compose.yml Caddyfile caddy-build site betriebe
 # 27.10.2026 (CJ-2710, Auftrag Elias): `opt/whisper/Dockerfile` und
 # `opt/n8n/sms-signatur.js` sind aus der Liste genommen - beide gehoerten nur
 # zur alten Telefon-/SMS-Annahme und sind geloescht.
+# Rueckweg: /root/backups/<SICHERUNG>
+# 07.12.2026 (Protokollfrist, Auftrag Elias): roehrner-protokollfrist.{sh,service,timer,service.d} aufgenommen.
 # Rueckweg: /root/backups/<SICHERUNG>
 tar cf "$WORK/system.tar" -C / \
   usr/local/bin/roehrner-backup.sh \
@@ -37,6 +39,10 @@ tar cf "$WORK/system.tar" -C / \
   etc/systemd/system/roehrner-workflow-export.service \
   etc/systemd/system/roehrner-workflow-export.timer \
   etc/systemd/system/roehrner-workflow-export.service.d \
+  usr/local/bin/roehrner-protokollfrist.sh \
+  etc/systemd/system/roehrner-protokollfrist.service \
+  etc/systemd/system/roehrner-protokollfrist.timer \
+  etc/systemd/system/roehrner-protokollfrist.service.d \
   etc/fail2ban/jail.local \
   etc/ufw/user.rules \
   etc/docker/daemon.json \

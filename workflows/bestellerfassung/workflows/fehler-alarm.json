@@ -1,0 +1,311 @@
+{
+  "id": "YrwOkg92lqOb7djd",
+  "name": "Fehler-Alarm Bestellerfassung",
+  "description": null,
+  "active": true,
+  "nodes": [
+    {
+      "id": "f0a1b2c3-0001-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f0a1b2c3-0002-4000-8000-000000000002",
+      "name": "Meldung bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Fehler-Alarm Bestellerfassung: Fehlerart aus einer festen Liste statt der Fehlermeldung (seit 09.12.2026, Auftrag Elias).\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Die Mail traegt keinen Text aus dem Lauf mehr: weder message\n// noch description des Fehlers. Dort koennen Inhalte des Belegs stehen (etwa der Name eines Bildfilters aus der PDF in der\n// Meldung \"nicht lesbar\") oder Werte einer Datenbankzeile (CHECK-Verletzung: \"Failing row contains (...)\").\n// Gelesen wird nur:\n//   - Name und Typ des Knotens (aus dem Workflow, nicht aus dem Lauf; geprueft gegen ein enges Zeichenmuster),\n//   - httpCode (nur drei Ziffern),\n//   - ob Meldung, Name oder Code auf eine Zeitueberschreitung deuten (nur ja/nein),\n//   - Lauf-ID (nur Ziffern), Zeitpunkt (nur Zahl), Workflow-Name (Zeichenmuster).\n// Ausgegeben wird nur eine der Fehlerarten aus FA_ARTEN; \"KI-Dienst HTTP\" mit dem dreistelligen Status.\n\nvar FA_ARTEN = ['Zeitüberschreitung', 'KI-Dienst HTTP', 'KI-Dienst nicht erreichbar', 'Beleg nicht lesbar', 'Datenbank',\n  'Zählzeile nicht geschrieben', 'Mailversand', 'Wochenbericht-PDF nicht erzeugt', 'unbekannt',\n  'Modell-Limit', 'Modell nicht erreichbar', 'Postfach-Anmeldung fehlgeschlagen', 'Postfach nicht erreichbar',\n  'Postfach-Ordner fehlt', 'Postfach-Dienst nicht erreichbar', 'Postfach-Fehler', 'Postfach-Anfrage ungültig',\n  'Stammdaten des Betriebs fehlen', 'Verarbeitung fehlgeschlagen', 'Abruf pausiert'];\n\n// Seit 11.12.2026 (Postfachabruf, Teil F): Fehler, die der eigene Code mit fester Meldung wirft (IONOS-Aufruf, Postfachabruf).\n// Die Meldung wird nur auf genaue Gleichheit mit dieser Liste geprueft (ohne den Zusatz \" [line N]\" des Code-Nodes) und nie\n// selbst ausgegeben, wenn sie nicht in der Liste steht.\nvar FA_FEST = ['Modell-Limit', 'Modell nicht erreichbar', 'Postfach-Anmeldung fehlgeschlagen', 'Postfach nicht erreichbar',\n  'Postfach-Ordner fehlt', 'Postfach-Dienst nicht erreichbar', 'Postfach-Fehler', 'Postfach-Anfrage ungültig',\n  'Stammdaten des Betriebs fehlen', 'Verarbeitung fehlgeschlagen', 'Beleg nicht lesbar', 'Abruf pausiert'];\n\nfunction faFest(meldung) {\n  const m = String(meldung ?? '').replace(/\\s*\\[line [0-9]+\\]$/, '').trim();\n  if (FA_FEST.includes(m)) return m;\n  return /^KI-Dienst HTTP [1-5][0-9]{2}$/.test(m) ? m : null;\n}\n\n// Seit 09.12.2026 (Wochenbericht als PDF-Anhang): Gruende aus fester Liste, gesetzt vom Wochenbericht (bericht_pdf.js,\n// Treiber meldung_pdf.js); alles andere wird \"unbekannt\".\nvar FA_PDF_GRUENDE = {\n  'Gruende': 'Prüfgründe teilen die PRÜFEN-Positionen nicht auf', // bis Vorlage Fassung 1 (09.12.2026)\n  'Minuten': 'Minuten je Bestellung ungültig',\n  'Beginn': 'Beginn liegt nach der Berichtswoche oder ist kein Datum',\n  'Positionen': 'Bestellungen ohne Positionen',\n  'Vorlage': 'Vorlage hat die Seite nicht erzeugt',\n  'Druck': 'Druckdienst lieferte kein PDF mit einer Seite',\n  'Versand': 'Versand mit Anhang gescheitert',\n};\n\n// Knoten der Bestellerfassung, die am Beleg scheitern (Lesen, Bilder, Fax, Meldung \"nicht lesbar\", Anfrage ohne Inhalt)\nvar FA_BELEG_KNOTEN = ['PDF-Text lesen', 'Bilder aus Scan lösen', 'Fax-Bild umwandeln', 'Lesefehler melden',\n  'Artikelliste und PDF bereitstellen', 'Anfrage bauen'];\nvar FA_ZEIT = /ECONNABORTED|ETIMEDOUT|ESOCKETTIMEDOUT|timed? ?out|timeout|aborted/i;\nvar FA_NAME = /^[\\p{L}\\p{N} ?!.,()&@'\\-]{1,80}$/u;\n\n// Wo die Ursache steht, je Workflow (seit 09.12.2026): Workflows ohne gespeicherte Laeufe (saveDataErrorExecution none)\n// bekommen einen eigenen Satz; alle anderen den bisherigen mit der Lauf-ID.\nvar FA_OHNE_LAUFDATEN = ['D81KlSdG9KAjjXgF']; // Kennzahlen Bestellerfassung (Wochenbericht)\nvar FA_SATZ_OHNE_LAUFDATEN = 'Läufe des Wochenberichts werden nicht gespeichert; in n8n ist dazu kein Lauf abrufbar, die Ursache zeigen nur die Angaben oben.';\n\nfunction faWoUrsache(workflowId, laufId) {\n  return FA_OHNE_LAUFDATEN.includes(String(workflowId ?? '')) ? FA_SATZ_OHNE_LAUFDATEN\n    : 'Die Fehlermeldung selbst steht nur in n8n beim Lauf ' + laufId + '.';\n}\n\nfunction faName(v) {\n  const s = String(v ?? '').trim();\n  return FA_NAME.test(s) ? s : 'unbekannt';\n}\n\nfunction faLaufId(v) {\n  const s = String(v ?? '').trim();\n  return /^[0-9]{1,15}$/.test(s) ? s : 'unbekannt';\n}\n\nfunction faZeitpunkt(v) {\n  const n = typeof v === 'number' ? v : (typeof v === 'string' && /^[0-9]{10,15}$/.test(v) ? Number(v) : NaN);\n  const d = Number.isFinite(n) ? new Date(n) : new Date();\n  return (Number.isFinite(d.getTime()) ? d : new Date()).toISOString();\n}\n\n// Fehler aus dem Payload des Error Triggers (execution.error) -> Fehlerart (Text aus FA_ARTEN, bei HTTP mit Status).\n// schritt: execution.lastNodeExecuted, falls der Fehler keinen Knoten traegt (Code-Node, Lauf 17631).\nfunction faArt(fehler, schritt) {\n  const e = fehler && typeof fehler === 'object' ? fehler : {};\n  const knoten = e.node && typeof e.node === 'object' ? e.node : {};\n  const name = String(knoten.name || schritt || '');\n  const typ = String(knoten.type ?? '');\n  const code = String(e.httpCode ?? '').trim();\n  const fest = faFest(e.message);\n  if (fest) return fest;\n  const zeit = [e.message, e.name, e.code, e.description].some((x) => typeof x === 'string' && FA_ZEIT.test(x));\n  if (zeit) return 'Zeitüberschreitung';\n  if (typ === 'n8n-nodes-base.httpRequest' || /^IONOS/.test(name)) {\n    return /^[1-5][0-9]{2}$/.test(code) ? 'KI-Dienst HTTP ' + code : 'KI-Dienst nicht erreichbar';\n  }\n  if (typ === 'n8n-nodes-base.postgres') return 'Datenbank';\n  if (typ === 'n8n-nodes-base.emailSend') return 'Mailversand';\n  if (FA_BELEG_KNOTEN.includes(name)) return 'Beleg nicht lesbar';\n  return 'unbekannt';\n}\n\n// Ausgabe von \"Zählzeile auf Fehler\" (Postgres, continueRegularOutput) -> Zeile fuer die Mail; null = nicht gelaufen\nfunction faZaehlzeile(ausgabe) {\n  if (ausgabe === null || ausgabe === undefined) return null;\n  const j = typeof ausgabe === 'object' ? ausgabe : {};\n  if (j.error !== undefined || j.message !== undefined) {\n    return 'Zählzeile: nicht geschrieben (Kennzahlen-Datenbank nicht erreichbar oder Abfrage gescheitert)';\n  }\n  if (j.keine === true) return 'Zählzeile: keine offene Zählzeile in diesem Abruf';\n  if (j.id !== undefined && j.id !== null && String(j.id) !== '') return 'Zählzeile: auf Fehler gesetzt';\n  if (j.id === null || j.success === true) return 'Zählzeile: schon abgeschlossen (etwa als nicht lesbar), nicht geändert';\n  return 'Zählzeile: nicht geschrieben (keine Antwort der Datenbank)';\n}\n\n// Payload des Error Triggers und Ausgabe von \"Zählzeile auf Fehler\" (oder null) -> { betreff, text }\nfunction faMeldung(payload, zaehlzeile) {\n  const p = payload && typeof payload === 'object' ? payload : {};\n  const ex = p.execution && typeof p.execution === 'object' ? p.execution : {};\n  const e = ex.error && typeof ex.error === 'object' ? ex.error : {};\n  const name = faName((p.workflow || {}).name);\n  const id = faLaufId(ex.id);\n  const schritt = faName((e.node && e.node.name) || ex.lastNodeExecuted);\n  const z = faZaehlzeile(zaehlzeile);\n  const text = ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(e.timestamp), 'Schritt: ' + schritt,\n    'Fehlerart: ' + faArt(e, ex.lastNodeExecuted)];\n  if (z) text.push(z);\n  text.push(faWoUrsache((p.workflow || {}).id, id));\n  return { betreff: 'n8n-Fehler: ' + name + ' (Lauf ' + id + ')', text: text.join('\\n') };\n}\n\n// Aufruf aus der Bestellerfassung (Zaehlzeile nicht geschrieben, der Lauf geht weiter) -> { betreff, text }.\n// Gelesen werden nur lauf_id, workflow und knoten; eine mitgeschickte Meldung der Datenbank wird nicht ausgegeben.\nfunction faMeldungZaehlzeile(aufruf) {\n  const j = aufruf && typeof aufruf === 'object' ? aufruf : {};\n  const name = faName(j.workflow);\n  const id = faLaufId(j.lauf_id);\n  return {\n    betreff: 'n8n-Fehler: Zählzeile nicht geschrieben, ' + name + ' (Lauf ' + id + ')',\n    text: ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(null), 'Schritt: ' + faName(j.knoten),\n      'Fehlerart: Zählzeile nicht geschrieben',\n      'Die Verarbeitung läuft ohne Zählzeile weiter; der Lauf fehlt im Wochenbericht oder steht dort als ohne Abschluss.'].join('\\n'),\n  };\n}\n\n// Aufruf aus dem Wochenbericht (PDF nicht erzeugt, der Bericht geht als Textmail) -> { betreff, text }. Gelesen werden nur\n// lauf_id, workflow, knoten, anzahl und gruende (Schluessel aus FA_PDF_GRUENDE, Werte nur Ziffern); kein Betrieb, keine Zahl\n// aus dem Bericht.\nfunction faMeldungWochenbericht(aufruf) {\n  const j = aufruf && typeof aufruf === 'object' ? aufruf : {};\n  const name = faName(j.workflow);\n  const id = faLaufId(j.lauf_id);\n  const zahl = (v) => (/^[0-9]{1,4}$/.test(String(v ?? '')) ? String(v) : 'unbekannt');\n  const g = j.gruende && typeof j.gruende === 'object' && !Array.isArray(j.gruende) ? j.gruende : {};\n  const gruende = Object.keys(g).sort().map((k) => (FA_PDF_GRUENDE[k] || 'unbekannt') + ': ' + zahl(g[k]));\n  return {\n    betreff: 'n8n-Fehler: Wochenbericht-PDF nicht erzeugt, ' + name + ' (Lauf ' + id + ')',\n    text: ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(null), 'Schritt: ' + faName(j.knoten),\n      'Fehlerart: Wochenbericht-PDF nicht erzeugt', 'Betroffene Berichte: ' + zahl(j.anzahl),\n      'Grund: ' + (gruende.length ? gruende.join('; ') : 'unbekannt'),\n      'Statt der Mail mit PDF geht die bisherige Textmail ohne Anhang an den Empfänger.',\n      FA_SATZ_OHNE_LAUFDATEN].join('\\n'),\n  };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { FA_ARTEN, FA_FEST, faFest, FA_BELEG_KNOTEN, FA_PDF_GRUENDE, FA_OHNE_LAUFDATEN, FA_SATZ_OHNE_LAUFDATEN, faWoUrsache, faName, faLaufId, faZeitpunkt, faArt, faZaehlzeile, faMeldung,\n    faMeldungZaehlzeile, faMeldungWochenbericht };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Fehlerweg (Error Trigger): seit 09.12.2026 erst \"Zählzeile auf Fehler\" (nur Bestellerfassung), dann diese Meldung - die\n// Mail sagt so auch, ob die Zaehlzeile geschrieben ist. Inhalt nur aus faMeldung: Workflow, Lauf-ID, Zeitpunkt, Schritt,\n// Fehlerart aus fester Liste, Zaehlzeile. Keine Fehlermeldung, keine Bestellinhalte, keine Dateien.\nconst payload = $('Error Trigger').first().json;\nconst z = $('Zählzeile auf Fehler').isExecuted ? $('Zählzeile auf Fehler').first().json : null;\nreturn [{ json: faMeldung(payload, z) }];\n"
+      }
+    },
+    {
+      "id": "f0a1b2c3-0003-4000-8000-000000000003",
+      "name": "Mail an kontakt@",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "kontakt@roehrner.eu",
+        "toEmail": "kontakt@roehrner.eu",
+        "subject": "={{ (String($workflow.name ?? '').startsWith('TEST ') ? 'TEST ' : '') + $json.betreff }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "name": "SMTP account",
+          "id": "<CREDENTIAL_ID>"
+        }
+      },
+      "webhookId": "<WEBHOOK_ID>",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9c4e2a10-7d3b-4f61-8a25-3e1f0b9d7c01",
+      "name": "Bestellerfassung?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b8e1c2d-9f3a-4e57-b1c6-0d2e3f4a5b01",
+              "leftValue": "={{ /^(TEST )?(Demo Bestellerfassung|Bestellerfassung (Formular|Postfach)) /.test(String($('Error Trigger').first().json.workflow?.name ?? '') + ' ') ? 'ja' : 'nein' }}",
+              "rightValue": "ja",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "4b8e1c2d-9f3a-4e57-b1c6-0d2e3f4a5b02",
+              "leftValue": "={{ String($('Error Trigger').first().json.execution?.id ?? '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9c4e2a10-7d3b-4f61-8a25-3e1f0b9d7c02",
+      "name": "Zählzeile auf Fehler",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH u AS (UPDATE zaehlzeile SET ergebnis = 'Fehler', dauer_ms = round(extract(epoch from (clock_timestamp() - zeitpunkt)) * 1000) WHERE (lauf_id = CAST($1 AS bigint) OR aufrufer_lauf = CAST($1 AS bigint)) AND ergebnis = 'läuft' RETURNING id), i AS (INSERT INTO zaehlzeile (lauf_id, eingangsweg, ergebnis) SELECT CAST($1 AS bigint), 'Formular', 'Fehler' WHERE CAST($2 AS text) = 'Formular' AND NOT EXISTS (SELECT 1 FROM zaehlzeile WHERE lauf_id = CAST($1 AS bigint) OR aufrufer_lauf = CAST($1 AS bigint)) RETURNING id) SELECT coalesce((SELECT min(id) FROM u), (SELECT min(id) FROM i)) AS id, CASE WHEN CAST($2 AS text) = 'Postfach' AND NOT EXISTS (SELECT 1 FROM u) THEN true END AS keine",
+        "options": {
+          "queryReplacement": "={{ [ String($('Error Trigger').first().json.execution.id), / Postfach /.test(' ' + String($('Error Trigger').first().json.workflow?.name ?? '') + ' ') ? 'Postfach' : 'Formular' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Kennzahlen Bestellerfassung (App)",
+          "id": "<CREDENTIAL_ID>"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9c4e2a10-7d3b-4f61-8a25-3e1f0b9d7c03",
+      "name": "Aufruf aus Bestellerfassung",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "9c4e2a10-7d3b-4f61-8a25-3e1f0b9d7c04",
+      "name": "Meldung Zählzeile bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Fehler-Alarm Bestellerfassung: Fehlerart aus einer festen Liste statt der Fehlermeldung (seit 09.12.2026, Auftrag Elias).\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Die Mail traegt keinen Text aus dem Lauf mehr: weder message\n// noch description des Fehlers. Dort koennen Inhalte des Belegs stehen (etwa der Name eines Bildfilters aus der PDF in der\n// Meldung \"nicht lesbar\") oder Werte einer Datenbankzeile (CHECK-Verletzung: \"Failing row contains (...)\").\n// Gelesen wird nur:\n//   - Name und Typ des Knotens (aus dem Workflow, nicht aus dem Lauf; geprueft gegen ein enges Zeichenmuster),\n//   - httpCode (nur drei Ziffern),\n//   - ob Meldung, Name oder Code auf eine Zeitueberschreitung deuten (nur ja/nein),\n//   - Lauf-ID (nur Ziffern), Zeitpunkt (nur Zahl), Workflow-Name (Zeichenmuster).\n// Ausgegeben wird nur eine der Fehlerarten aus FA_ARTEN; \"KI-Dienst HTTP\" mit dem dreistelligen Status.\n\nvar FA_ARTEN = ['Zeitüberschreitung', 'KI-Dienst HTTP', 'KI-Dienst nicht erreichbar', 'Beleg nicht lesbar', 'Datenbank',\n  'Zählzeile nicht geschrieben', 'Mailversand', 'Wochenbericht-PDF nicht erzeugt', 'unbekannt',\n  'Modell-Limit', 'Modell nicht erreichbar', 'Postfach-Anmeldung fehlgeschlagen', 'Postfach nicht erreichbar',\n  'Postfach-Ordner fehlt', 'Postfach-Dienst nicht erreichbar', 'Postfach-Fehler', 'Postfach-Anfrage ungültig',\n  'Stammdaten des Betriebs fehlen', 'Verarbeitung fehlgeschlagen', 'Abruf pausiert'];\n\n// Seit 11.12.2026 (Postfachabruf, Teil F): Fehler, die der eigene Code mit fester Meldung wirft (IONOS-Aufruf, Postfachabruf).\n// Die Meldung wird nur auf genaue Gleichheit mit dieser Liste geprueft (ohne den Zusatz \" [line N]\" des Code-Nodes) und nie\n// selbst ausgegeben, wenn sie nicht in der Liste steht.\nvar FA_FEST = ['Modell-Limit', 'Modell nicht erreichbar', 'Postfach-Anmeldung fehlgeschlagen', 'Postfach nicht erreichbar',\n  'Postfach-Ordner fehlt', 'Postfach-Dienst nicht erreichbar', 'Postfach-Fehler', 'Postfach-Anfrage ungültig',\n  'Stammdaten des Betriebs fehlen', 'Verarbeitung fehlgeschlagen', 'Beleg nicht lesbar', 'Abruf pausiert'];\n\nfunction faFest(meldung) {\n  const m = String(meldung ?? '').replace(/\\s*\\[line [0-9]+\\]$/, '').trim();\n  if (FA_FEST.includes(m)) return m;\n  return /^KI-Dienst HTTP [1-5][0-9]{2}$/.test(m) ? m : null;\n}\n\n// Seit 09.12.2026 (Wochenbericht als PDF-Anhang): Gruende aus fester Liste, gesetzt vom Wochenbericht (bericht_pdf.js,\n// Treiber meldung_pdf.js); alles andere wird \"unbekannt\".\nvar FA_PDF_GRUENDE = {\n  'Gruende': 'Prüfgründe teilen die PRÜFEN-Positionen nicht auf', // bis Vorlage Fassung 1 (09.12.2026)\n  'Minuten': 'Minuten je Bestellung ungültig',\n  'Beginn': 'Beginn liegt nach der Berichtswoche oder ist kein Datum',\n  'Positionen': 'Bestellungen ohne Positionen',\n  'Vorlage': 'Vorlage hat die Seite nicht erzeugt',\n  'Druck': 'Druckdienst lieferte kein PDF mit einer Seite',\n  'Versand': 'Versand mit Anhang gescheitert',\n};\n\n// Knoten der Bestellerfassung, die am Beleg scheitern (Lesen, Bilder, Fax, Meldung \"nicht lesbar\", Anfrage ohne Inhalt)\nvar FA_BELEG_KNOTEN = ['PDF-Text lesen', 'Bilder aus Scan lösen', 'Fax-Bild umwandeln', 'Lesefehler melden',\n  'Artikelliste und PDF bereitstellen', 'Anfrage bauen'];\nvar FA_ZEIT = /ECONNABORTED|ETIMEDOUT|ESOCKETTIMEDOUT|timed? ?out|timeout|aborted/i;\nvar FA_NAME = /^[\\p{L}\\p{N} ?!.,()&@'\\-]{1,80}$/u;\n\n// Wo die Ursache steht, je Workflow (seit 09.12.2026): Workflows ohne gespeicherte Laeufe (saveDataErrorExecution none)\n// bekommen einen eigenen Satz; alle anderen den bisherigen mit der Lauf-ID.\nvar FA_OHNE_LAUFDATEN = ['D81KlSdG9KAjjXgF']; // Kennzahlen Bestellerfassung (Wochenbericht)\nvar FA_SATZ_OHNE_LAUFDATEN = 'Läufe des Wochenberichts werden nicht gespeichert; in n8n ist dazu kein Lauf abrufbar, die Ursache zeigen nur die Angaben oben.';\n\nfunction faWoUrsache(workflowId, laufId) {\n  return FA_OHNE_LAUFDATEN.includes(String(workflowId ?? '')) ? FA_SATZ_OHNE_LAUFDATEN\n    : 'Die Fehlermeldung selbst steht nur in n8n beim Lauf ' + laufId + '.';\n}\n\nfunction faName(v) {\n  const s = String(v ?? '').trim();\n  return FA_NAME.test(s) ? s : 'unbekannt';\n}\n\nfunction faLaufId(v) {\n  const s = String(v ?? '').trim();\n  return /^[0-9]{1,15}$/.test(s) ? s : 'unbekannt';\n}\n\nfunction faZeitpunkt(v) {\n  const n = typeof v === 'number' ? v : (typeof v === 'string' && /^[0-9]{10,15}$/.test(v) ? Number(v) : NaN);\n  const d = Number.isFinite(n) ? new Date(n) : new Date();\n  return (Number.isFinite(d.getTime()) ? d : new Date()).toISOString();\n}\n\n// Fehler aus dem Payload des Error Triggers (execution.error) -> Fehlerart (Text aus FA_ARTEN, bei HTTP mit Status).\n// schritt: execution.lastNodeExecuted, falls der Fehler keinen Knoten traegt (Code-Node, Lauf 17631).\nfunction faArt(fehler, schritt) {\n  const e = fehler && typeof fehler === 'object' ? fehler : {};\n  const knoten = e.node && typeof e.node === 'object' ? e.node : {};\n  const name = String(knoten.name || schritt || '');\n  const typ = String(knoten.type ?? '');\n  const code = String(e.httpCode ?? '').trim();\n  const fest = faFest(e.message);\n  if (fest) return fest;\n  const zeit = [e.message, e.name, e.code, e.description].some((x) => typeof x === 'string' && FA_ZEIT.test(x));\n  if (zeit) return 'Zeitüberschreitung';\n  if (typ === 'n8n-nodes-base.httpRequest' || /^IONOS/.test(name)) {\n    return /^[1-5][0-9]{2}$/.test(code) ? 'KI-Dienst HTTP ' + code : 'KI-Dienst nicht erreichbar';\n  }\n  if (typ === 'n8n-nodes-base.postgres') return 'Datenbank';\n  if (typ === 'n8n-nodes-base.emailSend') return 'Mailversand';\n  if (FA_BELEG_KNOTEN.includes(name)) return 'Beleg nicht lesbar';\n  return 'unbekannt';\n}\n\n// Ausgabe von \"Zählzeile auf Fehler\" (Postgres, continueRegularOutput) -> Zeile fuer die Mail; null = nicht gelaufen\nfunction faZaehlzeile(ausgabe) {\n  if (ausgabe === null || ausgabe === undefined) return null;\n  const j = typeof ausgabe === 'object' ? ausgabe : {};\n  if (j.error !== undefined || j.message !== undefined) {\n    return 'Zählzeile: nicht geschrieben (Kennzahlen-Datenbank nicht erreichbar oder Abfrage gescheitert)';\n  }\n  if (j.keine === true) return 'Zählzeile: keine offene Zählzeile in diesem Abruf';\n  if (j.id !== undefined && j.id !== null && String(j.id) !== '') return 'Zählzeile: auf Fehler gesetzt';\n  if (j.id === null || j.success === true) return 'Zählzeile: schon abgeschlossen (etwa als nicht lesbar), nicht geändert';\n  return 'Zählzeile: nicht geschrieben (keine Antwort der Datenbank)';\n}\n\n// Payload des Error Triggers und Ausgabe von \"Zählzeile auf Fehler\" (oder null) -> { betreff, text }\nfunction faMeldung(payload, zaehlzeile) {\n  const p = payload && typeof payload === 'object' ? payload : {};\n  const ex = p.execution && typeof p.execution === 'object' ? p.execution : {};\n  const e = ex.error && typeof ex.error === 'object' ? ex.error : {};\n  const name = faName((p.workflow || {}).name);\n  const id = faLaufId(ex.id);\n  const schritt = faName((e.node && e.node.name) || ex.lastNodeExecuted);\n  const z = faZaehlzeile(zaehlzeile);\n  const text = ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(e.timestamp), 'Schritt: ' + schritt,\n    'Fehlerart: ' + faArt(e, ex.lastNodeExecuted)];\n  if (z) text.push(z);\n  text.push(faWoUrsache((p.workflow || {}).id, id));\n  return { betreff: 'n8n-Fehler: ' + name + ' (Lauf ' + id + ')', text: text.join('\\n') };\n}\n\n// Aufruf aus der Bestellerfassung (Zaehlzeile nicht geschrieben, der Lauf geht weiter) -> { betreff, text }.\n// Gelesen werden nur lauf_id, workflow und knoten; eine mitgeschickte Meldung der Datenbank wird nicht ausgegeben.\nfunction faMeldungZaehlzeile(aufruf) {\n  const j = aufruf && typeof aufruf === 'object' ? aufruf : {};\n  const name = faName(j.workflow);\n  const id = faLaufId(j.lauf_id);\n  return {\n    betreff: 'n8n-Fehler: Zählzeile nicht geschrieben, ' + name + ' (Lauf ' + id + ')',\n    text: ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(null), 'Schritt: ' + faName(j.knoten),\n      'Fehlerart: Zählzeile nicht geschrieben',\n      'Die Verarbeitung läuft ohne Zählzeile weiter; der Lauf fehlt im Wochenbericht oder steht dort als ohne Abschluss.'].join('\\n'),\n  };\n}\n\n// Aufruf aus dem Wochenbericht (PDF nicht erzeugt, der Bericht geht als Textmail) -> { betreff, text }. Gelesen werden nur\n// lauf_id, workflow, knoten, anzahl und gruende (Schluessel aus FA_PDF_GRUENDE, Werte nur Ziffern); kein Betrieb, keine Zahl\n// aus dem Bericht.\nfunction faMeldungWochenbericht(aufruf) {\n  const j = aufruf && typeof aufruf === 'object' ? aufruf : {};\n  const name = faName(j.workflow);\n  const id = faLaufId(j.lauf_id);\n  const zahl = (v) => (/^[0-9]{1,4}$/.test(String(v ?? '')) ? String(v) : 'unbekannt');\n  const g = j.gruende && typeof j.gruende === 'object' && !Array.isArray(j.gruende) ? j.gruende : {};\n  const gruende = Object.keys(g).sort().map((k) => (FA_PDF_GRUENDE[k] || 'unbekannt') + ': ' + zahl(g[k]));\n  return {\n    betreff: 'n8n-Fehler: Wochenbericht-PDF nicht erzeugt, ' + name + ' (Lauf ' + id + ')',\n    text: ['Workflow: ' + name, 'Ausführung: ' + id, 'Zeitpunkt: ' + faZeitpunkt(null), 'Schritt: ' + faName(j.knoten),\n      'Fehlerart: Wochenbericht-PDF nicht erzeugt', 'Betroffene Berichte: ' + zahl(j.anzahl),\n      'Grund: ' + (gruende.length ? gruende.join('; ') : 'unbekannt'),\n      'Statt der Mail mit PDF geht die bisherige Textmail ohne Anhang an den Empfänger.',\n      FA_SATZ_OHNE_LAUFDATEN].join('\\n'),\n  };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { FA_ARTEN, FA_FEST, faFest, FA_BELEG_KNOTEN, FA_PDF_GRUENDE, FA_OHNE_LAUFDATEN, FA_SATZ_OHNE_LAUFDATEN, faWoUrsache, faName, faLaufId, faZeitpunkt, faArt, faZaehlzeile, faMeldung,\n    faMeldungZaehlzeile, faMeldungWochenbericht };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Aufruf aus der Bestellerfassung (Zaehlzeile nicht geschrieben, der Lauf geht weiter). Seit 09.12.2026 ohne die Meldung der\n// Datenbank: nur Workflow, Lauf-ID, Zeitpunkt, Schritt und die feste Fehlerart (faMeldungZaehlzeile).\n// Seit 09.12.2026 auch aus dem Wochenbericht (Feld art = \"Wochenbericht-PDF nicht erzeugt\", faMeldungWochenbericht).\nconst aufruf = $input.first()?.json;\nreturn [{ json: aufruf && aufruf.art === 'Wochenbericht-PDF nicht erzeugt' ? faMeldungWochenbericht(aufruf) : faMeldungZaehlzeile(aufruf) }];\n"
+      }
+    },
+    {
+      "id": "9c4e2a10-7d3b-4f61-8a25-3e1f0b9d7c05",
+      "name": "Mail Zählzeile an kontakt@",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "kontakt@roehrner.eu",
+        "toEmail": "kontakt@roehrner.eu",
+        "subject": "={{ (String($workflow.name ?? '').startsWith('TEST ') ? 'TEST ' : '') + $json.betreff }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "name": "SMTP account",
+          "id": "<CREDENTIAL_ID>"
+        }
+      },
+      "webhookId": "<WEBHOOK_ID>",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4c6bd351-9336-523d-a78d-c7b4d75bd7a3",
+      "name": "Alarm-Mail fehlgeschlagen melden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "<HC_PING_URL>",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain; charset=utf-8",
+        "body": "={{ 'Alarm-Mail fehlgeschlagen\\n' + String($json.betreff ?? '') }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Bestellerfassung?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung bauen": {
+      "main": [
+        [
+          {
+            "node": "Mail an kontakt@",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bestellerfassung?": {
+      "main": [
+        [
+          {
+            "node": "Zählzeile auf Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aufruf aus Bestellerfassung": {
+      "main": [
+        [
+          {
+            "node": "Meldung Zählzeile bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung Zählzeile bauen": {
+      "main": [
+        [
+          {
+            "node": "Mail Zählzeile an kontakt@",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zählzeile auf Fehler": {
+      "main": [
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail an kontakt@": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Alarm-Mail fehlgeschlagen melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail Zählzeile an kontakt@": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Alarm-Mail fehlgeschlagen melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}

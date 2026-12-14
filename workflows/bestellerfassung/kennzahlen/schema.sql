@@ -68,3 +68,31 @@ RESET ROLE;
 -- Rueckweg: ALTER TABLE betriebe DROP COLUMN beginn;
 ALTER TABLE betriebe ADD COLUMN beginn date;
 COMMENT ON COLUMN betriebe.beginn IS 'Beginn der Berichte je Betrieb (seit 09.12.2026): Berichtsnummer = Kalenderwochen ab der Woche des Beginns. Leer: erste aufbewahrte Zaehlzeile.';
+
+-- Seit 11.12.2026 (Postfachabruf): zweiter Eingangsweg und der Lauf des aufrufenden Ablaufs (Formular oder Postfachabruf);
+-- lauf_id ist seither der Lauf des Kern-Unterablaufs. Rueckweg: Spalte und Index entfernen, Pruefung auf 'Formular' zuruecksetzen.
+SET ROLE kennzahlen_owner;
+ALTER TABLE zaehlzeile DROP CONSTRAINT zaehlzeile_eingangsweg_check;
+ALTER TABLE zaehlzeile ADD CONSTRAINT zaehlzeile_eingangsweg_check CHECK (eingangsweg IN ('Formular', 'Postfach'));
+ALTER TABLE zaehlzeile ADD COLUMN aufrufer_lauf bigint CHECK (aufrufer_lauf IS NULL OR aufrufer_lauf > 0);
+CREATE INDEX zaehlzeile_aufrufer_lauf ON zaehlzeile (aufrufer_lauf);
+COMMENT ON COLUMN zaehlzeile.aufrufer_lauf IS 'Seit 11.12.2026: Lauf-ID des aufrufenden Ablaufs (Formular oder Postfachabruf); lauf_id ist der Lauf des Kern-Unterablaufs.';
+
+-- Seit 14.12.2026 (Doppellesung, Kopfvergleich): zwei weitere Pruefgruende, lesungen_uneinig (zwei Lesungen weichen ab) und
+-- menge_gleich_position (Menge gleich Positionsnummer); dazu eine Tabelle fuer Testlaeufe mit demselben Aufbau, die der
+-- Wochenbericht nicht liest und der taegliche Loeschlauf nach 30 Tagen leert. Beide Tabellen ziehen ihre IDs aus zaehlzeile_id_seq.
+CREATE OR REPLACE FUNCTION kz_gruende_ok(j jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT jsonb_typeof(j) = 'object' AND NOT EXISTS (
+    SELECT 1 FROM jsonb_each(j) e
+    WHERE e.key <> ALL (ARRAY['nicht_in_liste', 'einheit_abweichend', 'preis_abweichend', 'liste_doppelt', 'angabe_fehlt',
+                              'luecke', 'zahl_unklar', 'preiseinheit_unklar', 'rechenprobe', 'modell_unsicher',
+                              'antwort_ungueltig', 'unvollstaendig', 'mehrere_bestellungen', 'kunde_unklar',
+                              'liste_unbrauchbar', 'lesungen_uneinig',
+                              'menge_gleich_position', 'sonstige'])
+       OR jsonb_typeof(e.value) <> 'number' OR e.value::text !~ '^[1-9][0-9]*$')
+$$;
+CREATE TABLE zaehlzeile_test (LIKE zaehlzeile INCLUDING ALL);
+GRANT SELECT, INSERT, UPDATE ON zaehlzeile_test TO kennzahlen_app;
+GRANT SELECT, DELETE ON zaehlzeile_test TO kennzahlen_cleanup;
+COMMENT ON TABLE zaehlzeile_test IS 'Zählzeilen der TEST-Abläufe (seit 14.12.2026, Block 1d), Aufbau wie zaehlzeile. Der Live-Wochenbericht liest sie nicht. Nie Belegnummer, Besteller, Artikel, Preise, Dateinamen, Freitext aus dem Beleg.';
+RESET ROLE;

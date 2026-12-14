@@ -1,0 +1,10 @@
+#!/bin/sh
+# Postfachabruf eines Betriebs nach Pause wieder freigeben (Handgriff Elias, 12.12.2026): loescht Pause und Fehlerzaehler.
+# Aufruf am Mac: ssh n8n-server postfach-freigeben <kennung>
+set -e
+K="$1"
+case "$K" in ''|*[!a-z0-9-]*) echo "Kennung nur a-z, 0-9, -"; exit 2;; esac
+D=/opt/n8n/postfach/zustand
+ls "$D/$K.pausiert" "$D/$K.fehler" 2>/dev/null || echo "kein Zustand fuer $K"
+rm -f "$D/$K.pausiert" "$D/$K.fehler"
+echo "freigegeben: $K (naechster Abruf meldet sich wieder an)"
