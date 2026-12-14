@@ -202,7 +202,14 @@ test('Block 1c: Pruefgrund lesungen_uneinig mit Bezeichnung im PDF und Klartext 
   eq(D.gruende, [['lesungen_uneinig', 2]]);
   const html = k.renderWochenbericht(D);
   assert.match(html, /Zwei Lesungen stimmen nicht überein/);
-  assert.match(html, /Der Beleg wurde zweimal gelesen/);
+  assert.match(html, /2 der 2 Positionen auf PRÜFEN wurden in zwei Lesungen verschieden gelesen/);
   assert.doesNotMatch(html, /lesungen_uneinig/);
   assert.ok(k.ZL_KATEGORIEN.some((x) => x[0] === 'lesungen_uneinig' && x[1] === 'zwei Lesungen stimmen nicht überein'));
+});
+
+test('Live-Block: Hinweissatz Menge gleich Positionsnummer mit Zahlen', () => {
+  const D = daten([verarbeitet('2026-12-08T08:00:00Z', 'Muster GmbH', 4, 3, { menge_gleich_position: 3 })]);
+  const html = k.renderWochenbericht(D);
+  assert.match(html, /Menge gleich Positionsnummer/);
+  assert.match(html, /3 der 3 Positionen auf PRÜFEN haben als Menge genau ihre Positionsnummer/);
 });
