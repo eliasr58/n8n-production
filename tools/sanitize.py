@@ -27,9 +27,11 @@ IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 # IPv6 mit optionalem Praefix. Die Lookarounds verhindern Treffer in
 # Uhrzeiten (09:33:07 hat weder acht Gruppen noch "::") und in "std::x".
+# Seit 14.12.2026 auch nicht nach "?": "(?::00)" in einem regulaeren Ausdruck (kern/lesungen.js) wurde zu "(?<IPV6>)"
+# und machte den exportierten Code kaputt.
 _H = r"[0-9A-Fa-f]{1,4}"
 IPV6 = re.compile(
-    rf"(?<![\w:.])(?:(?:{_H}:){{7}}{_H}|(?:{_H}:){{1,7}}:(?:{_H}(?::{_H}){{0,6}})?"
+    rf"(?<![\w:.?])(?:(?:{_H}:){{7}}{_H}|(?:{_H}:){{1,7}}:(?:{_H}(?::{_H}){{0,6}})?"
     rf"|:(?::{_H}){{1,7}})(?:/\d{{1,3}})?(?![\w:])")
 IPV6_BEHALTEN = {"::", "::1"}
 

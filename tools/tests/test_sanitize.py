@@ -354,6 +354,13 @@ class SshZiel(unittest.TestCase):
         self.assertEqual(sanitize.text_scrub("scp deploy@<SERVER_IP>:/x ."), "scp <benutzer>@<SERVER_IP>:/x .")
         self.assertEqual(sanitize.text_scrub("ssh n8n-admin@" + self.IP6), "ssh <benutzer>@<IPV6>")
 
+    def test_ipv6_nicht_in_regex_gruppe(self):
+        # 14.12.2026: "(?::00)" in kern/lesungen.js wurde als IPv6 ersetzt und machte den Export kaputt
+        regex = "t.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[ T]00:00(?::00)?(?:\\.0+)?Z?)?$/)"
+        self.assertEqual(sanitize.text_scrub(regex), regex)
+        self.assertEqual(sanitize.restpruefung(regex, "x"), [])
+        self.assertEqual(sanitize.text_scrub("fe80::1 und 2a01:4f8::1"), "<IPV6> und <IPV6>")
+
     def test_restpruefung_meldet_benutzer(self):
         self.assertEqual(len(sanitize.restpruefung("ssh root@<SERVER_IP>", "x")), 1)
         self.assertEqual(len(sanitize.restpruefung("ssh n8n@<IPV6>", "x")), 1)
