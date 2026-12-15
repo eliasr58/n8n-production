@@ -21,7 +21,12 @@
 //   antwort                                            Antwort mit Quellen
 //   fehler_kostenrest, fehler_einbettung, fehler_suche, fehler_reranker, fehler_modell
 //                                                      fester Fehlertext AN_FEHLER, gezaehlt als Fehler mit den Kosten bis dahin
-// Zaehlen: dienste.zaehle(login, kosten, fehler). Schlaegt das fehl, geht die Antwort trotzdem hinaus (zaehlfehler: true).
+// Zaehlen: dienste.zaehle(login, kosten, fehler, art), art aus abZaehlart(weg) (seit 15.12.2026, Sitzung C: Absage im Code,
+// Absage durch das Modell, gesperrte Antwort eigens gezaehlt). Schlaegt das fehl, geht die Antwort trotzdem hinaus (zaehlfehler: true).
+//
+// n8n (seit Sitzung C): abSchritt fuehrt abFrage mit den Dienst-Antworten aus, die der Workflow schon hat. Fehlt eine, kommt der
+// Bedarf zurueck (Dienst und Argumente); der Workflow ruft den Dienst in seinem Knoten und startet den naechsten Schritt mit einer
+// Antwort mehr. Entschieden wird also auch in n8n nur hier, in abFrage.
 
 if (typeof zuPruefe === 'undefined' && typeof require === 'function') {
   var { zuPruefe } = require('./zugang.js');
@@ -83,6 +88,25 @@ function abAuswahl(treffer, abteilung, frage, werte, einstellung) {
   return { geliefert, sperre: null, kennungen, fehlend: [], passend: passend.length };
 }
 
+// Weg -> Art fuer den Zaehler: Absage im Code (ohne Modellaufruf), Absage durch das Modell (Marke), gesperrte Antwort (Zitat- oder
+// Zahlenpruefung nach dem Modell), Antwort; alles andere (Zugang, Kostenrest, Fehlerwege) 'sonst'. Abgrenzung wie die Auswertung
+// in Sitzung B/B2 (Absagen im Code = Wege schwelle und kennung).
+var AB_ZAEHLART = { schwelle: 'absage_code', kennung: 'absage_code', marke: 'absage_modell', ohne_zitat: 'gesperrt',
+  fremdes_zitat: 'gesperrt', zahl_ohne_beleg: 'gesperrt', antwort: 'antwort' };
+function abZaehlart(weg) {
+  return Object.prototype.hasOwnProperty.call(AB_ZAEHLART, weg) ? AB_ZAEHLART[weg] : 'sonst';
+}
+
+// Fehlerweg -> feste Meldung fuer den Fehler-Alarm: Ort und HTTP-Status, nie etwas aus der Anfrage, kein Doppelpunkt (der
+// Code-Node kuerzt eine Fehlermeldung bis zum ersten ": "). Kein Fehlerweg -> null.
+var AB_MELDUNG = { fehler_kostenrest: 'Kostenrest nicht lesbar', fehler_einbettung: 'Einbettung fehlgeschlagen',
+  fehler_suche: 'Suche fehlgeschlagen', fehler_reranker: 'Reranker fehlgeschlagen', fehler_modell: 'Modellaufruf fehlgeschlagen' };
+function abMeldung(weg, status) {
+  if (!Object.prototype.hasOwnProperty.call(AB_MELDUNG, weg)) return null;
+  if (weg === 'fehler_kostenrest' || weg === 'fehler_suche') return AB_MELDUNG[weg];
+  return AB_MELDUNG[weg] + ' HTTP ' + (typeof status === 'string' && /^\d{3}$/.test(status) ? status : 'ohne Antwort');
+}
+
 function abStatus(err) {
   return err && typeof err.status === 'number' ? String(err.status) : 'ohne Antwort';
 }
@@ -102,7 +126,7 @@ async function abFrage(eingabe, dienste, einstellung) {
     const r = { antwort, weg, kosten: ksRunde(kosten), gezaehlt: false, zaehlfehler: false, protokoll: p };
     if (zaehlen) {
       try {
-        await d.zaehle(login, r.kosten, fehler === true);
+        await d.zaehle(login, r.kosten, fehler === true, abZaehlart(weg));
         r.gezaehlt = true;
       } catch (err) {
         r.zaehlfehler = true;
@@ -173,6 +197,38 @@ async function abFrage(eingabe, dienste, einstellung) {
   return ende(anAntwort(t.text, zi.zitate, geliefert), 'antwort', true, false);
 }
 
+// Die Dienste von abFrage in der Reihenfolge, in der abFrage sie ruft (zaehle ausgenommen)
+var AB_DIENSTE = ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell'];
+
+// Ein Schritt fuer n8n: eingabe { login, frage }, antworten { <dienst>: { wert } | { fehler: true, status } }, einstellung.
+// -> { fertig: false, dienst, argumente }, wenn abFrage einen Dienst ohne Antwort ruft (das Ergebnis dieses Durchgangs zaehlt nicht);
+// -> { fertig: true, weg, antwort, kosten, zaehlung: { login, kosten, fehler, art } | null, fehler, meldung } sonst.
+// Ein Dienst-Fehler geht als Ausnahme mit `status` in abFrage und nimmt dort den Fehlerweg. Gezaehlt wird nicht hier: abFrage
+// meldet die Zaehlung, der Workflow bucht sie (wissen.zaehle).
+async function abSchritt(eingabe, antworten, einstellung) {
+  const a = antworten || {};
+  let bedarf = null;
+  let zaehlung = null;
+  const dienste = { zaehle: async (login, kosten, fehler, art) => { zaehlung = { login, kosten, fehler, art }; } };
+  for (const name of AB_DIENSTE) {
+    dienste[name] = async (...argumente) => {
+      const x = Object.prototype.hasOwnProperty.call(a, name) ? a[name] : undefined;
+      if (bedarf || x === undefined || x === null) {
+        if (!bedarf) bedarf = { dienst: name, argumente };
+        throw new Error('Antwort fehlt');
+      }
+      if (x.fehler === true) throw Object.assign(new Error('Dienst fehlgeschlagen'), { status: x.status });
+      return x.wert;
+    };
+  }
+  const r = await abFrage(eingabe, dienste, einstellung);
+  if (bedarf) return { fertig: false, dienst: bedarf.dienst, argumente: bedarf.argumente };
+  const fehler = r.weg.startsWith('fehler_');
+  return { fertig: true, weg: r.weg, antwort: r.antwort, kosten: r.kosten, zaehlung, fehler,
+    meldung: fehler ? abMeldung(r.weg, r.protokoll.status) : null };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { AB_DIMENSION, AB_EINSTELLUNG, abEinstellung, abAuswahl, abFrage };
+  module.exports = { AB_DIMENSION, AB_EINSTELLUNG, AB_ZAEHLART, AB_MELDUNG, AB_DIENSTE, abEinstellung, abAuswahl, abZaehlart, abMeldung,
+    abFrage, abSchritt };
 }

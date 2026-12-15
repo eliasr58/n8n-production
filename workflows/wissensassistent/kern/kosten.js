@@ -1,14 +1,14 @@
 // Wissensassistent, Kernlogik: Was kostet eine Anfrage, und reicht das Budget noch? Entschieden im Code.
 //
 // Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.
-// - Budget 5 EUR fuer alles, einschliesslich Messreihe und Demo. Den Rest liefert wissen.kostenrest() (5 EUR minus alle
-//   Buchungen in wissen.zaehler). Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext
+// - Budget 10 EUR fuer alles, einschliesslich Messreihe und Demo (seit 15.12.2026, Ausbau V2; vorher 5 EUR). Den Rest liefert
+//   wissen.kostenrest() (10 EUR minus alle Buchungen in wissen.zaehler); KS_GRENZE_EUR nennt dieselbe Zahl. Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext
 //   KS_HINWEIS, ohne Claude-Aufruf.
 // - Preise in EUR je 1 Mio. Token wie in der Messreihe (messung.mjs): Embedding BGE-M3 bei IONOS 0,02; Claude 2,00 Eingabe,
 //   10,00 Ausgabe (USD-Preise 1:1 als EUR, eher zu hoch). Ist die Verbrauchsangabe einer Claude-Antwort unlesbar, wird der
 //   schlimmste Fall gebucht (KS_CLAUDE_SCHLIMMSTER_FALL_EUR), nie 0.
 
-var KS_GRENZE_EUR = 5;
+var KS_GRENZE_EUR = 10;
 var KS_MIN_REST_EUR = 0.10;
 var KS_PREIS = { embed: { ein: 0.02 }, claude: { ein: 2.00, aus: 10.00 } };
 var KS_CLAUDE_SCHLIMMSTER_FALL_EUR = 0.05;

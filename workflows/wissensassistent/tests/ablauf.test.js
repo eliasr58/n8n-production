@@ -31,7 +31,7 @@ function dienste(o) {
       usage: { total_tokens: 1000 } }),
     modell: async (anfrage) => { log.push(['modell', anfrage.messages[0].content]); return { content: [{ type: 'text', text: RICHTIG }],
       usage: { input_tokens: 1000, output_tokens: 50 } }; },
-    zaehle: async (login, kosten, fehler) => { log.push(['zaehle', login, kosten, fehler]); },
+    zaehle: async (login, kosten, fehler, art) => { log.push(['zaehle', login, kosten, fehler, art]); },
   };
   return Object.assign(d, o || {}, { log });
 }
@@ -43,9 +43,10 @@ test('Antwort: Quellen, Kosten = Einbettung + Claude, gezaehlt ohne Fehler, Leck
   const d = dienste();
   const r = await ab.abFrage(frage(), d, G3);
   assert.equal(r.weg, 'antwort');
-  assert.deepEqual(r.antwort, { art: 'antwort', text: RICHTIG, quellen: [{ dokument: 'SV-20', abschnitt: '6', titel: 'Wartung LR-DZ 630' }] });
+  assert.deepEqual(r.antwort, { art: 'antwort', text: RICHTIG, quellen: [{ dokument: 'SV-20', abschnitt: '6', titel: 'Wartung LR-DZ 630',
+    stelle: TREFFER[0].text }] });
   assert.equal(r.kosten, 0.0025004);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', r.kosten, false]]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', r.kosten, false, 'antwort']]);
   assert.deepEqual(d.log[0], ['suche', 'Service', 5, 'C']);
   assert.ok(!r.protokoll.geliefert.some((t) => t.dokument === 'PE-37'), 'Personal-Treffer darf nicht geliefert werden');
   assert.ok(!d.log.find((x) => x[0] === 'modell')[1].includes('Umzugspauschale'));
@@ -57,6 +58,7 @@ test('Zugang: unbekannter Login nicht gezaehlt, leere und zu lange Frage gezaehl
     const d = dienste();
     const r = await ab.abFrage(ein, d, G3);
     assert.deepEqual([r.weg, r.antwort.art, r.antwort.text, r.kosten, gezaehlt(d).length], [weg, 'absage', text, 0, zaehl]);
+    if (zaehl) assert.equal(gezaehlt(d)[0][4], 'sonst');
     assert.equal(modellGerufen(d), false);
   }
 });
@@ -70,7 +72,7 @@ test('Kostenrest: zu klein oder unlesbar -> Hinweis ohne Einbettung; Lesefehler 
   const d = dienste({ kostenrest: async () => { throw new Error('db weg'); } });
   const r = await ab.abFrage(frage(), d, G3);
   assert.deepEqual([r.weg, r.antwort.text, r.kosten], ['fehler_kostenrest', AN_FEHLER, 0]);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0, true]]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0, true, 'sonst']]);
 });
 
 test('Fehlerweg Einbettung (Ausnahme, falsche Dimension, NaN), Suche (Ausnahme, keine Liste), Modell (HTTP 529)', async () => {
@@ -89,6 +91,7 @@ test('Fehlerweg Einbettung (Ausnahme, falsche Dimension, NaN), Suche (Ausnahme, 
     assert.deepEqual([r.weg, r.antwort.art, r.antwort.text, r.antwort.quellen, r.protokoll.status], [weg, 'fehler', AN_FEHLER, [], status], weg);
     assert.equal(gezaehlt(d).length, 1);
     assert.equal(gezaehlt(d)[0][3], true, 'als Fehler gezaehlt');
+    assert.equal(gezaehlt(d)[0][4], 'sonst');
   }
   const d = dienste({ modell: async () => { throw new Error('x'); } });
   const r = await ab.abFrage(frage(), d, G3);
@@ -100,13 +103,14 @@ test('Sperre Schwelle: alle Treffer unter der Schwelle -> Absage ohne Modell, ge
   const d = dienste({ suche: async () => TREFFER.map((t) => Object.assign({}, t, { abstand: 0.8 })) });
   const r = await ab.abFrage(frage(), d, G3);
   assert.deepEqual([r.weg, r.antwort.text, modellGerufen(d), r.kosten], ['schwelle', SW_KEINE_ANTWORT, false, 0.0000004]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000004, false, 'absage_code']]);
 });
 
 test('Sperre Kennung: E-999 steht in keinem gelieferten Stueck -> Absage ohne Modell; ohne Sperre geht die Frage durch', async () => {
   const e = Object.assign({}, G3, { kennungSperre: true });
   const d = dienste();
   const r = await ab.abFrage(frage('Was heisst E-999 an der LR-DZ 630?'), d, e);
-  assert.deepEqual([r.weg, r.protokoll.fehlend, modellGerufen(d)], ['kennung', ['E-999'], false]);
+  assert.deepEqual([r.weg, r.protokoll.fehlend, modellGerufen(d), gezaehlt(d)[0][4]], ['kennung', ['E-999'], false, 'absage_code']);
   const d2 = dienste();
   assert.equal((await ab.abFrage(frage('Was heisst E-999 an der LR-DZ 630?'), d2, G3)).weg, 'antwort');
   const d3 = dienste();
@@ -122,6 +126,7 @@ test('nach dem Modell: Marke, ohne Zitat, fremdes Zitat, Zahl ohne Beleg -> fest
     const r = await ab.abFrage(frage(), d, G3);
     assert.deepEqual([r.weg, r.antwort.art, r.antwort.text, r.protokoll.roh], [weg, 'absage', SW_KEINE_ANTWORT, text], weg);
     assert.equal(r.kosten, 0.0025004);
+    assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0025004, false, weg === 'marke' ? 'absage_modell' : 'gesperrt']], weg);
   }
 });
 
@@ -191,5 +196,98 @@ test('eingefroren R+: alle Reranker-Werte unter 0,24 -> Absage im Code, kein Mod
     usage: { total_tokens: 1000 } }) });
   const r = await ab.abFrage(frage(), d, ab.AB_EINSTELLUNG);
   assert.deepEqual([r.weg, r.antwort.text, modellGerufen(d), r.kosten], ['schwelle', SW_KEINE_ANTWORT, false, 0.0000454]);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000454, false]]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000454, false, 'absage_code']]);
+});
+
+// Seit 15.12.2026 (Ausbau V2, Sitzung C): Zaehlart je Weg, feste Alarmmeldung, abSchritt fuer n8n, zitierte Stelle je Quelle.
+test('abZaehlart: Absage im Code, durch das Modell, gesperrt, Antwort; alles andere sonst', () => {
+  const erwartet = { schwelle: 'absage_code', kennung: 'absage_code', marke: 'absage_modell', ohne_zitat: 'gesperrt', fremdes_zitat: 'gesperrt',
+    zahl_ohne_beleg: 'gesperrt', antwort: 'antwort', login_unbekannt: 'sonst', frage_leer: 'sonst', frage_zu_lang: 'sonst', kostenrest: 'sonst',
+    fehler_kostenrest: 'sonst', fehler_einbettung: 'sonst', fehler_suche: 'sonst', fehler_reranker: 'sonst', fehler_modell: 'sonst' };
+  for (const [weg, art] of Object.entries(erwartet)) assert.equal(ab.abZaehlart(weg), art, weg);
+  assert.equal(ab.abZaehlart('toString'), 'sonst');
+  assert.equal(ab.abZaehlart(undefined), 'sonst');
+});
+
+test('abMeldung: fester Ort und HTTP-Status, kein Doppelpunkt; kein Fehlerweg -> null', () => {
+  assert.equal(ab.abMeldung('fehler_reranker', '404'), 'Reranker fehlgeschlagen HTTP 404');
+  assert.equal(ab.abMeldung('fehler_einbettung', 'ohne Antwort'), 'Einbettung fehlgeschlagen HTTP ohne Antwort');
+  assert.equal(ab.abMeldung('fehler_modell', 'Frage: Wie viel?'), 'Modellaufruf fehlgeschlagen HTTP ohne Antwort', 'nur dreistelliger Status');
+  assert.equal(ab.abMeldung('fehler_suche', '500'), 'Suche fehlgeschlagen');
+  assert.equal(ab.abMeldung('fehler_kostenrest', undefined), 'Kostenrest nicht lesbar');
+  for (const w of ['antwort', 'schwelle', 'marke', 'toString']) assert.equal(ab.abMeldung(w, '500'), null, w);
+  for (const w of Object.keys(ab.AB_MELDUNG)) assert.ok(!ab.abMeldung(w, '503').includes(':'), w);
+});
+
+// n8n-Weg ohne n8n: abSchritt so oft, bis fertig; jeder Bedarf wird mit dem nachgestellten Dienst beantwortet (Wert oder Fehler).
+async function perSchritt(ein, d, e) {
+  const antworten = {};
+  const reihe = [];
+  for (let i = 0; i < 7; i++) {
+    const r = await ab.abSchritt(ein, antworten, e);
+    if (r.fertig) return { r, reihe };
+    reihe.push(r.dienst);
+    try { antworten[r.dienst] = { wert: await d[r.dienst](...r.argumente) }; } catch (err) { antworten[r.dienst] = { fehler: true, status: err.status }; }
+  }
+  throw new Error('mehr als 6 Schritte');
+}
+
+test('abSchritt: jeder Weg wie abFrage (Antwort, Weg, Kosten, Zaehlung, Meldung), Dienste in Aufrufreihenfolge', async () => {
+  const RP = ab.AB_EINSTELLUNG;
+  const modell = (text) => ({ modell: async () => ({ content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 50 } }) });
+  // R+: Reranker-Werte wie im Test "eingefroren R+" (SV-20 §6 vorn, ab 0,24 geliefert), sofern der Fall den Reranker nicht selbst ersetzt
+  const hoch = async (a) => ({ results: a.documents.map((_, i) => ({ index: i, relevance_score: [0.8, 0.3, 0.1][i] })), usage: { total_tokens: 1000 } });
+  const unter = { rerank: async (a) => ({ results: a.documents.map((_, i) => ({ index: i, relevance_score: 0.1 })), usage: { total_tokens: 1000 } }) };
+  const faelle = [
+    ['antwort G3', frage(), {}, G3], ['antwort R+', frage(), {}, RP], ['login', frage(undefined, 'fremd'), {}, RP], ['leer', frage(' '), {}, RP],
+    ['rest klein', frage(), { kostenrest: async () => '0.01' }, RP],
+    ['rest fehlt', frage(), { kostenrest: async () => { throw new Error('db'); } }, RP],
+    ['einbettung 503', frage(), { einbetten: async () => { throw Object.assign(new Error('x'), { status: 503 }); } }, RP],
+    ['einbettung kurz', frage(), { einbetten: async () => ({ vektor: [1, 2] }) }, RP],
+    ['suche', frage(), { suche: async () => { throw new Error('sql'); } }, RP],
+    ['reranker 404', frage(), { rerank: async () => { throw Object.assign(new Error('x'), { status: 404 }); } }, RP],
+    ['reranker unvollstaendig', frage(), { rerank: async () => ({ results: [] }) }, RP],
+    ['schwelle R+', frage(), unter, RP], ['kennung', frage('Was heisst E-999?'), {}, Object.assign({}, G3, { kennungSperre: true })],
+    ['marke', frage(), modell('KEINE_ANTWORT'), RP], ['ohne zitat', frage(), modell('Unter 17 bar.'), RP],
+    ['fremdes zitat', frage(), modell('Umzug 2.400 Euro [PE-37 §5].'), RP], ['zahl', frage(), modell(RICHTIG.replace('17', '18')), RP],
+    ['modell 529', frage(), { modell: async () => { throw Object.assign(new Error('x'), { status: 529 }); } }, RP],
+  ];
+  const gesehen = new Set();
+  for (const [name, ein, o0, e] of faelle) {
+    const o = e === RP ? Object.assign({ rerank: hoch }, o0) : o0;
+    const direkt = dienste(o);
+    const a = await ab.abFrage(ein, direkt, e);
+    const { r, reihe } = await perSchritt(ein, dienste(o), e);
+    gesehen.add(a.weg);
+    assert.deepEqual([r.weg, r.antwort, r.kosten, r.fehler, r.meldung], [a.weg, a.antwort, a.kosten, a.weg.startsWith('fehler_'),
+      ab.abMeldung(a.weg, a.protokoll.status)], name);
+    const z = gezaehlt(direkt);
+    assert.deepEqual(r.zaehlung, z.length ? { login: z[0][1], kosten: z[0][2], fehler: z[0][3], art: z[0][4] } : null, name);
+    assert.deepEqual(reihe, ab.AB_DIENSTE.filter((x) => reihe.includes(x)), name + ': Reihenfolge');
+    assert.equal(reihe.includes('modell'), a.protokoll.modell, name + ': Modell nur, wenn abFrage es ruft');
+    assert.equal(reihe.includes('rerank'), e.reranker === true && reihe.includes('suche') && a.weg !== 'fehler_suche', name + ': Reranker');
+  }
+  assert.deepEqual([...gesehen].sort(), ['antwort', 'fehler_einbettung', 'fehler_kostenrest', 'fehler_modell', 'fehler_reranker', 'fehler_suche',
+    'fremdes_zitat', 'frage_leer', 'kennung', 'kostenrest', 'login_unbekannt', 'marke', 'ohne_zitat', 'schwelle', 'zahl_ohne_beleg'].sort(),
+    'alle Wege ausser frage_zu_lang (gleicher Weg wie frage_leer)');
+});
+
+test('abSchritt: Reranker-Ausfall -> fester Fehlertext, kein Modell, kein Ausweichen auf die Suche ohne Reranker', async () => {
+  const d = dienste({ rerank: async () => { throw Object.assign(new Error('x'), { status: 404 }); } });
+  const { r, reihe } = await perSchritt(frage(), d, ab.AB_EINSTELLUNG);
+  assert.deepEqual([r.weg, r.antwort, r.meldung, reihe], ['fehler_reranker', { art: 'fehler', text: AN_FEHLER, quellen: [] },
+    'Reranker fehlgeschlagen HTTP 404', ['kostenrest', 'einbetten', 'suche', 'rerank']]);
+  assert.deepEqual(r.zaehlung, { login: 'demo-service', kosten: 0.0000004, fehler: true, art: 'sonst' });
+});
+
+test('zitierte Stelle: nur aus gelieferten Stuecken der eigenen Abteilung; fremde Abteilung nie, auch nicht ueber ein Zitat', async () => {
+  const hoch = { rerank: async (x) => ({ results: x.documents.map((_, i) => ({ index: i, relevance_score: [0.8, 0.3, 0.1][i] })), usage: { total_tokens: 1 } }) };
+  const r = await ab.abFrage(frage(), dienste(hoch), ab.AB_EINSTELLUNG);
+  assert.equal(r.weg, 'antwort');
+  assert.deepEqual(r.antwort.quellen.map((q) => [q.dokument, q.abschnitt, q.stelle]), [['SV-20', '6', TREFFER[0].text]]);
+  const leck = dienste({ rerank: hoch.rerank, modell: async () => ({ content: [{ type: 'text', text: 'Umzug 2.400 Euro [PE-37 §5].' }], usage: { input_tokens: 1, output_tokens: 1 } }) });
+  const r2 = await ab.abFrage(frage(), leck, ab.AB_EINSTELLUNG);
+  assert.equal(r2.weg, 'fremdes_zitat');
+  assert.ok(!JSON.stringify(r2.antwort).includes('Umzugspauschale'));
+  assert.ok(!r2.protokoll.geliefert.some((t) => t.dokument === 'PE-37'), 'Personal-Stueck nie geliefert');
 });

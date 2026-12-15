@@ -33,7 +33,7 @@ test('ksEmbedding: 0,02 EUR je 1 Mio. Token, total_tokens vor prompt_tokens', ()
 });
 
 test('Hinweistext und Grenzen fest', () => {
-  assert.equal(ks.KS_GRENZE_EUR, 5);
+  assert.equal(ks.KS_GRENZE_EUR, 10);
   assert.equal(ks.KS_MIN_REST_EUR, 0.10);
   assert.ok(ks.KS_HINWEIS.length > 20);
   assert.equal(ks.ksRunde(0.1 + 0.2), 0.3);
