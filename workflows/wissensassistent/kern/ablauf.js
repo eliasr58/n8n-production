@@ -38,10 +38,11 @@ if (typeof zuPruefe === 'undefined' && typeof require === 'function') {
 }
 
 var AB_DIMENSION = 1024;
-// Eingefroren 15.12.2026 (Ausbau V2, B5) nach der Auswahlregel B3: G3 - Variante C, nur Vektor, 5 Kandidaten, Schwelle 0,5,
-// ohne Reranker, ohne Kennung, ohne Streuung. Gemessen am Entwicklungssatz: 81 von 90 korrekt (gezeigt), 0 erfunden, 0 Leck;
-// Reranker (c, Schwelle 0,29) 83 - Abstand 2, also Gleichstand, und der einfachere Aufbau gewinnt. Die Bausteine bleiben schaltbar.
-var AB_EINSTELLUNG = { variante: 'C', kandidaten: 5, schwelle: 0.5, reranker: false, rerankSchwelle: null,
+// Eingefroren 15.12.2026 (Ausbau V2, Sitzung B2, R4) nach der Auswahlregel R3: R+ - Variante C, 20 Kandidaten aus wissen.suche,
+// Reranker ordnet, Absage im Code unter dem Reranker-Wert 0,24 (kalibriert am Entwicklungssatz), hoechstens 5 Stuecke, ohne Kennung
+// und Streuung, mit Zitat- und Zahlenpruefung und Systemtext Regel 5. Entwicklungssatz: 88 von 90 korrekt (gezeigt), 0 erfunden,
+// 19 von 20 nicht beantwortbaren Fragen im Code abgesagt, Median 1,5 s. `schwelle` gilt nur ohne Reranker (vorher G3, B5).
+var AB_EINSTELLUNG = { variante: 'C', kandidaten: 20, schwelle: 0.5, reranker: true, rerankSchwelle: 0.24,
   kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5 };
 
 // Einstellung pruefen und mit AB_EINSTELLUNG auffuellen; unlesbar -> Error

@@ -45,6 +45,7 @@ test('abFrage in einem Kontext ohne require: alle Module zusammen, Antwort mit Q
     + ' suche: async () => [{ stueck: "SV-02-C-1", dokument: "SV-02", titel: "Hydraulik", abteilung: "Service", abschnitte: ["4"],'
     + ' text: "Hydraulikoel HLP 46, Fuellmenge 25 Liter.", abstand: 0.3 }],'
     + ' modell: async () => ({ content: [{ type: "text", text: "HLP 46, 25 Liter [SV-02 §4]." }], usage: { input_tokens: 100, output_tokens: 10 } }),'
+    + ' rerank: async (a) => ({ results: a.documents.map((_, i) => ({ index: i, relevance_score: 0.9 })), usage: { total_tokens: 100 } }),'
     + ' zaehle: async () => {} };'
     + ' return abFrage({ login: "demo-service", frage: "Welches Oel?" }, dienste, AB_EINSTELLUNG); })()';
   const aus = await vm.runInNewContext(code, {});
