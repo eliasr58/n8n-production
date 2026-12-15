@@ -21,8 +21,13 @@
 //     ("45 l" ja, "45 lange" nein, "5 m" ja, "5 mal" nein, "3 A" ja, "3 Ab" nein, "4 W-310" nein).
 //   - Schreibweisen -> eine normierte Einheit (ZA_EINHEITEN); die laengste passende Schreibweise gewinnt.
 //     Arbeitstage, Werktage, Kalendertage, Betriebsstunden (Bh) und andere ...stunden sind eigene Einheiten.
-// Bereiche und Masse: "10–15 bar", "10 - 15 bar", "10 bis 15 bar", "zwischen 10 und 15 bar", "400 × 200 mm", "3x400 V":
-//   eine Zahl ohne eigene Einheit erbt die Einheit der folgenden Zahl; jede Zahl ist ein eigener Eintrag.
+// Bereiche, Masse und Aufzaehlungen: "10–15 bar", "10 - 15 bar", "10 bis 15 bar", "zwischen 10 und 15 bar", "400 × 200 mm",
+//   "3x400 V", "1, 10 oder 100 µm", "plus 61 bis plus 100 oder minus 16 bis minus 40 Stunden": eine Zahl ohne eigene Einheit erbt
+//   die Einheit der folgenden Zahl, wenn dazwischen nur ein Bindeglied steht (Strich, x, ×, bis, und, oder, sowie, bzw.), danach
+//   hoechstens ein Vorzeichenwort (plus, minus); ein Komma nur innerhalb einer solchen Kette, also wenn die folgende Zahl selbst
+//   geerbt hat ("1, 10 oder 100 µm" ja, "HLP 46, 25 Liter" nein); jede Zahl ist ein eigener Eintrag. Seit 15.12.2026 (Sitzung B2, Entscheidung
+//   Elias 19:05 Nr. 2: Einheit nur hinter dem letzten Glied, Fall K10); vorher nur Strich, bis und "zwischen ... und".
+//   Vorzeichenwoerter aendern den Wert nicht ("minus 40 Stunden" = 40 h, in Antwort und Stueck gleich gelesen).
 // Nicht gelesen: Zitate ([SV-02 §4], § 4), Kennungen (Zahl direkt nach einem Buchstaben oder Buchstabe+Bindestrich:
 //   E-704, W-601, ET-DZ-4410, PE-21, EP2; Zahl nach einer Kennung der Form LR-XX: LR-DZ 630), Datumsangaben (15.03.2026,
 //   1.2., 2026-02-09), Ordnungszahlen ("3. Tag"), Zahlen ohne Einheit.
@@ -31,7 +36,7 @@
 // Bewusste Grenzen (konservativ: lieber gesperrt als eine falsche Zahl gezeigt):
 //   - keine Umrechnung: 90 Minuten belegen nicht 1,5 h, 1.500.000 € nicht 1,5 Mio. €, 500 Betriebsstunden nicht 500 h.
 //   - Zahlwoerter ("drei Tage", "fuenfmal") werden nicht erfasst und damit auch nicht geprueft.
-//   - Aufzaehlungen: in "1, 10 oder 100 µm" traegt nur 100 die Einheit; 1 und 10 werden nicht geprueft.
+//   - Aufzaehlung nur mit Kommas ohne Schlusswort ("1, 10, 100 µm"): nur 100 traegt die Einheit; 1 und 10 nicht geprueft.
 //   - Zusammensetzungen mit Bindestrich ("21,5-Zoll-Bildschirm", "40-Stunden-Woche") werden nicht gelesen.
 //   - "Grad" zaehlt immer als °C; ein Winkel nur in der Form "60°". dB(A) zaehlt als dB.
 //   - Verhaeltnisse wie "1:20" lesen sich als Uhrzeit 01:20 (in Antwort und Stueck gleich, daher unschaedlich).
@@ -135,9 +140,8 @@ var ZA_TOKEN = /(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?)|(\d{1,2})
 var ZA_LEER = /[ \t   ]/;
 var ZA_BUCHSTABE = /[A-Za-zÄÖÜäöüß]/;
 var ZA_WORTZEICHEN = /[\p{L}\p{N}]/u;
-var ZA_BEREICH = /^[ \t   ]*(?:[-‐–—−x×]|bis)[ \t   ]*$/;
-var ZA_UND = /^[ \t   ]+und[ \t   ]+$/;
-var ZA_ZWISCHEN = /(?:^|[^\p{L}])[Zz]wischen[ \t   ]+$/u;
+var ZA_KETTE = /^[ \t   ]*(?:(?:[-‐–—−x×]|bis|und|oder|sowie|bzw\.)[ \t   ]*(?:(?:plus|minus)[ \t   ]+)?|(?:plus|minus)[ \t   ]+)$/;
+var ZA_KOMMA = /^[ \t   ]*,[ \t   ]*(?:(?:plus|minus)[ \t   ]+)?$/;
 
 // Ziffern (ohne Vorzeichen) -> Zahl nach den festen Regeln oben
 function zaZahl(ziffern) {
@@ -242,9 +246,9 @@ function zaLies(text) {
     const b = stellen[i + 1];
     if (a.einheit || !b.einheit) continue;
     const dazwischen = t.slice(a.bis, b.vorn);
-    if (ZA_BEREICH.test(dazwischen)
-      || (ZA_UND.test(dazwischen) && ZA_ZWISCHEN.test(t.slice(Math.max(0, a.vorn - 12), a.vorn)))) {
+    if (ZA_KETTE.test(dazwischen) || (ZA_KOMMA.test(dazwischen) && b.geerbt)) {
       a.einheit = b.einheit;
+      a.geerbt = true;
     }
   }
 

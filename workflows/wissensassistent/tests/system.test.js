@@ -1,5 +1,5 @@
 'use strict';
-// system.js: Systemtext und Anfrage an Claude, eine Quelle fuer Messreihe und Workflow. Der Text ist der von Lauf R3.
+// system.js: Systemtext und Anfrage an Claude, eine Quelle fuer Messreihe und Workflow. Der Text ist der von Lauf R3 plus Regel 5 (B2).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -17,10 +17,15 @@ const R3 = [
   '4. Antworte auf Deutsch, knapp, in höchstens drei Sätzen.',
 ].join('\n');
 
-test('SY_SYSTEM ist byte-gleich mit dem Systemtext von Lauf R3', () => {
+// Seit 15.12.2026 (Sitzung B2, Entscheidung Elias 19:05 Nr. 2): Regel 5 zu Zahlen, sonst unveraendert R3.
+const REGEL5 = '5. Nenne nur Zahlen, die wörtlich in den Auszügen stehen, mit der Einheit wie dort. Wiederhole keine Zahl aus der Frage, '
+  + 'auch nicht, um sie zu verneinen. Rechne nichts aus, auch keine Summen, Differenzen oder Aufschläge.';
+
+test('SY_SYSTEM = Systemtext von Lauf R3 (Regeln 1-4 byte-gleich) plus Regel 5 zu Zahlen', () => {
   const h = (s) => crypto.createHash('sha256').update(Buffer.from(s, 'utf8')).digest('hex');
-  assert.equal(sy.SY_SYSTEM, R3);
-  assert.equal(h(sy.SY_SYSTEM), h(R3));
+  assert.ok(sy.SY_SYSTEM.startsWith(R3 + '\n'));
+  assert.equal(sy.SY_SYSTEM, R3 + '\n' + REGEL5);
+  assert.equal(h(sy.SY_SYSTEM), h(R3 + '\n' + REGEL5));
 });
 
 test('SY_MARKE ist SW_MARKE: eine Absage des Modells wird zum festen Text', () => {

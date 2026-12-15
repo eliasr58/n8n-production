@@ -1,8 +1,10 @@
 // Wissensassistent, Kernlogik: Systemtext und Anfrage an Claude - eine Quelle fuer Messreihe und Workflow.
 //
 // Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.
-// - SY_SYSTEM ist byte-gleich mit dem Systemtext der Messreihe S6/S7 (Lauf R3). bau/wissensassistent/messung/messung.mjs
-//   liest Systemtext, Nachricht und Anfrage von hier; der Workflow traegt dieses Modul im Code-Node.
+// - SY_SYSTEM: Regeln 1-4 byte-gleich mit dem Systemtext der Messreihe S6/S7 (Lauf R3); Regel 5 seit 15.12.2026 (Sitzung B2,
+//   Entscheidung Elias 19:05 Nr. 2: keine Zahl aus der Frage wiederholen, nur Zahlen aus den Auszuegen, nicht rechnen - passend
+//   zur Zahlenpruefung in zahlen.js). bau/wissensassistent/messung/messung.mjs liest Systemtext, Nachricht und Anfrage von hier;
+//   der Workflow traegt dieses Modul im Code-Node (bis Sitzung C noch mit den Regeln 1-4).
 // - SY_MARKE ist dasselbe Wort wie SW_MARKE in schwelle.js (Test): schreibt das Modell nur die Marke, macht der Code
 //   daraus den festen Absagetext (swEndantwort).
 // - Zitierform in den Auszuegen wie koZitat in korpus.js: [<ID> §<Nr>].
@@ -17,6 +19,7 @@ var SY_SYSTEM = [
   '2. Belege jede Aussage mit der Quelle in genau dieser Form: [ID §Nr], zum Beispiel [SV-02 §4]. Nutze nur Quellen, die über einem Auszug stehen.',
   '3. Steht die Antwort nicht in den Auszügen, antworte nur mit dem Wort ' + SY_MARKE + '.',
   '4. Antworte auf Deutsch, knapp, in höchstens drei Sätzen.',
+  '5. Nenne nur Zahlen, die wörtlich in den Auszügen stehen, mit der Einheit wie dort. Wiederhole keine Zahl aus der Frage, auch nicht, um sie zu verneinen. Rechne nichts aus, auch keine Summen, Differenzen oder Aufschläge.',
 ].join('\n');
 
 // Gelieferte Stuecke [{ dokument, abschnitte, titel, text }] und Frage -> Nachricht an das Modell

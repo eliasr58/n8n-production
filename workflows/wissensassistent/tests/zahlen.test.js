@@ -99,7 +99,8 @@ test('Bereiche: beide Zahlen tragen die Einheit', () => {
   for (const b of ['10–15 bar', '10 - 15 bar', '10-15 bar', '10 bis 15 bar', 'zwischen 10 und 15 bar', 'Zwischen 10 und 15 bar']) {
     assert.deepEqual(za.zaLies(b), [{ roh: '10', wert: 10, einheit: 'bar' }, { roh: '15 bar', wert: 15, einheit: 'bar' }], b);
   }
-  assert.deepEqual(werte('10 und 15 bar'), [[15, 'bar']], 'und ohne zwischen ist kein Bereich');
+  // seit B2 (Entscheidung Elias 19:05 Nr. 2): "10 und 15 bar" ist eine Aufzaehlung, beide Zahlen tragen bar (vorher nur 15)
+  assert.deepEqual(werte('10 und 15 bar'), [[10, 'bar'], [15, 'bar']], 'Aufzaehlung mit und');
   assert.deepEqual(werte('Soll 6 bis 8 %'), [[6, '%'], [8, '%']]);
   assert.deepEqual(werte('von 6:00 bis 20:00 Uhr, nachts zwischen 22 und 6 Uhr'),
     [['06:00', 'Uhr'], ['20:00', 'Uhr'], ['22:00', 'Uhr'], ['06:00', 'Uhr']]);
@@ -181,4 +182,23 @@ test('Gegenprobe am Korpus SV-20 §6: richtige Antwort frei, verfaelschte (18 st
   const fremd = 'Der Speicher braucht 32 bar, das Hydrauliköl 80 l [SV-20 §6].';
   assert.deepEqual(za.zaPruefe(fremd, za.zaBelegstuecke(ziLies(fremd), geliefert)).ohneBeleg,
     [{ roh: '80 l', wert: 80, einheit: 'l' }]);
+});
+
+// Seit 15.12.2026 (Sitzung B2, Entscheidung Elias 19:05 Nr. 2): Einheit nur hinter dem letzten Glied einer Aufzaehlung oder Spanne.
+test('Ketten: Aufzaehlung und Spanne mit Vorzeichenwoertern tragen die Einheit des letzten Glieds (Fall K10)', () => {
+  const stueck = { dokument: 'PE-11', abschnitte: ['3'], titel: 'Ampel',
+    text: '| Gelb | plus 61 bis plus 100 oder minus 16 bis minus 40 Stunden | Abbauplan innerhalb von 4 Wochen |' };
+  assert.deepEqual(werte(stueck.text), [[61, 'h'], [100, 'h'], [16, 'h'], [40, 'h'], [4, 'Woche']]);
+  assert.deepEqual(werte('1, 10 oder 100 µm'), [[1, 'µm'], [10, 'µm'], [100, 'µm']]);
+  assert.deepEqual(werte('16, 20 sowie 25 mm'), [[16, 'mm'], [20, 'mm'], [25, 'mm']]);
+  assert.deepEqual(werte('3 bzw. 4 Wochen'), [[3, 'Woche'], [4, 'Woche']]);
+  // Gegenprobe der Kette: ein Wort, das kein Bindeglied ist, unterbricht sie; ein Leerzeichen allein auch
+  assert.deepEqual(werte('3 Maschinen und 40 Stunden'), [[40, 'h']]);
+  assert.deepEqual(werte('1 200 €'), [[200, '€']]);
+  assert.deepEqual(werte('HLP 46, 25 Liter'), [[25, 'l']], 'Komma vor einer Zahl mit eigener Einheit ist keine Kette');
+  assert.deepEqual(werte('Stufe 2, 40 bar'), [[40, 'bar']]);
+  // K10: die woertliche Antwort ist belegt, eine verfaelschte nicht
+  const gut = za.zaPruefe('Sie sind in Gelb: plus 61 bis plus 100 Stunden; der Abbauplan muss innerhalb von 4 Wochen vorliegen [PE-11 §3].', [stueck]);
+  const falsch = za.zaPruefe('Sie sind in Gelb: plus 61 bis plus 110 Stunden [PE-11 §3].', [stueck]);
+  assert.deepEqual([gut.ok, falsch.ok, falsch.ohneBeleg.map((x) => x.roh)], [true, false, ['110 Stunden']]);
 });
