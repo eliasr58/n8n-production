@@ -8,13 +8,14 @@ const te = require('../kern/teile.js');
 const sy = require('../kern/system.js');
 const { SW_KEINE_ANTWORT } = require('../kern/schwelle.js');
 
-const RP = ab.AB_EINSTELLUNG;
+const RP = Object.assign({}, ab.AB_EINSTELLUNG, { teile: null });
 const Z1 = Object.assign({}, RP, { teile: 'code' });
 const Z2 = Object.assign({}, RP, { teile: 'modell' });
 
-test('R+ unveraendert: AB_EINSTELLUNG teile null, Dienste in fester Reihenfolge, zerlegen nur fuer Z2', () => {
-  assert.equal(RP.teile, null);
-  assert.equal(RP.rerankSchwelle, 0.24);
+test('Eingefroren (R4-4): AB_EINSTELLUNG = Z2, sonst wie R+; Dienste in fester Reihenfolge, zerlegen nur fuer Z2', () => {
+  assert.deepEqual(ab.AB_EINSTELLUNG, Z2);
+  assert.deepEqual(ab.AB_EINSTELLUNG, { variante: 'C', kandidaten: 20, schwelle: 0.5, reranker: true, rerankSchwelle: 0.24,
+    kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5, teile: 'modell' });
   assert.deepEqual(ab.AB_DIENSTE, ['kostenrest', 'zerlegen', 'einbetten', 'suche', 'rerank', 'modell']);
   assert.throws(() => ab.abEinstellung({ teile: 'ja' }), /unlesbar/);
   assert.throws(() => ab.abEinstellung({ teile: 'code', reranker: false }), /unlesbar/);
@@ -220,6 +221,9 @@ test('Ablauf ohne n8n, neuer Weg: abSchritt-Schleife liefert fuer Z1 und Z2 dass
   const { s } = await schleife(EIN, Z2, dienste({ zerlegen: async () => { throw Object.assign(new Error('x'), { status: 529 }); } }));
   const r = await ab.abFrage(EIN, dienste(), RP);
   assert.deepEqual([s.weg, s.antwort], [r.weg, r.antwort]);
+  // eingefrorene Einstellung selbst (Z2) durch die Schleife
+  const ef = await schleife(EIN, ab.AB_EINSTELLUNG, dienste());
+  assert.deepEqual([ef.s.weg, ef.s.antwort], [(await ab.abFrage(EIN, dienste(), Z2)).weg, (await ab.abFrage(EIN, dienste(), Z2)).antwort]);
   // R+: Schluessel wie bisher, je Dienst einmal
   const rp = await schleife(EIN, RP, dienste());
   assert.deepEqual(rp.schluessel, ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell']);

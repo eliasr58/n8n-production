@@ -19,7 +19,7 @@ const TREFFER = [
 const RICHTIG = 'Unter 17 bar schaltet sie ab, der Speicher braucht 32 bar [SV-20 §6].';
 // Die meisten Tests pruefen den Weg ohne Reranker (Einstellung G3, eingefroren in B5); die eingefrorene Einstellung R+ (B2, R4)
 // pruefen die Tests am Ende.
-const G3 = Object.assign({}, ab.AB_EINSTELLUNG, { kandidaten: 5, reranker: false, rerankSchwelle: null, schwelle: 0.5 });
+const G3 = Object.assign({}, ab.AB_EINSTELLUNG, { kandidaten: 5, reranker: false, rerankSchwelle: null, schwelle: 0.5, teile: null });
 
 function dienste(o) {
   const log = [];

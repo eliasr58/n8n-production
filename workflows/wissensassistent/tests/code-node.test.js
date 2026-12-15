@@ -39,7 +39,7 @@ test('jedes Modul benutzt nur Namen mit seinem Kuerzel (keine Kollision im Code-
 // ablauf.js steht dabei vorn, damit die Reihenfolge der Module keine Rolle spielt.
 test('abFrage in einem Kontext ohne require: alle Module zusammen, Antwort mit Quelle', async () => {
   const code = ['ablauf.js', 'korpus.js', 'schwelle.js', 'zitate.js', 'system.js', 'zugang.js', 'kosten.js', 'antwort.js', 'zahlen.js',
-    'kennung.js', 'streuung.js', 'reranker.js'].map(lies).join('\n')
+    'kennung.js', 'streuung.js', 'reranker.js', 'teile.js'].map(lies).join('\n')
     + '\n;(async function () { const dienste = {'
     + ' kostenrest: async () => "9.5", einbetten: async () => ({ vektor: new Array(1024).fill(0.01), usage: { total_tokens: 10 } }),'
     + ' suche: async () => [{ stueck: "SV-02-C-1", dokument: "SV-02", titel: "Hydraulik", abteilung: "Service", abschnitte: ["4"],'

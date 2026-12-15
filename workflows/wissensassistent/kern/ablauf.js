@@ -58,8 +58,11 @@ var AB_DIMENSION = 1024;
 // und Streuung, mit Zitat- und Zahlenpruefung und Systemtext Regel 5. Entwicklungssatz: 88 von 90 korrekt (gezeigt), 0 erfunden,
 // 19 von 20 nicht beantwortbaren Fragen im Code abgesagt, Median 1,5 s. `schwelle` gilt nur ohne Reranker (vorher G3, B5).
 // `teile` (Runde 4): null = R+ (ohne Zerlegung), 'code' = Z1, 'modell' = Z2.
+// Eingefroren 15.12.2026 (Ausbau V2, Sitzung G, R4-4) nach der Auswahlregel R4-3: Z2 = R+ mit Teilfragen vom Modell fuer die Suche.
+// Entwicklungssatz 115: mehrteilige Fragen 20 von 24 (R+ 16), uebrige 87 von 91 (R+ 88), 0 erfunden, 18 von 20 nicht beantwortbaren
+// im Code abgesagt, Median 1,9 s, 95 % 5,2 s. Z1 (nur Code) 18 von 24 - verfehlt die geforderten 4 mehr.
 var AB_EINSTELLUNG = { variante: 'C', kandidaten: 20, schwelle: 0.5, reranker: true, rerankSchwelle: 0.24,
-  kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5, teile: null };
+  kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5, teile: 'modell' };
 
 // Einstellung pruefen und mit AB_EINSTELLUNG auffuellen; unlesbar -> Error
 function abEinstellung(e) {
