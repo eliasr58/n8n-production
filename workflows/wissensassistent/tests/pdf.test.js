@@ -142,3 +142,15 @@ test('pdLies: fehlende oder kaputte Datei -> Error mit festem Text', () => {
   fs.writeFileSync(kaputt, 'kein PDF');
   assert.throws(() => pdLies(kaputt), /PDF nicht lesbar: pdf_lesen: /);
 });
+
+// Seit 15.12.2026 (Sitzung D, Entscheidung 20:45 Nr. 4): ein fremdes PDF (Chrome, Skia/PDF) mit einer Tabelle nur aus waagrechten Linien.
+// Ohne senkrechte Linien erkennt pdfplumber keine Zellen; frueher kam die Tabelle als Fliesstext heraus (Zuordnung der Zellen verloren).
+// Jetzt lehnt der Leser das Dokument mit Fehlermeldung ab.
+test('fremdes PDF: Tabelle ohne erkennbare Zellgrenzen -> Fehler mit Seite und Grund, kein Fliesstext', () => {
+  const datei = path.join(__dirname, 'testdaten', 'VT-33_chrome_linien.pdf');
+  const r = python([path.join(WZ, 'pdf_lesen.py'), datei]);
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /Seite 1: Tabelle ohne erkennbare Zellgrenzen \(waagrechte Linien an \d+ Stellen, keine Zellen erkannt\)/);
+  assert.throws(() => pdLies(datei), /PDF nicht lesbar: .*Tabelle ohne erkennbare Zellgrenzen/);
+});

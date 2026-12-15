@@ -1,0 +1,601 @@
+{
+ "messung": "Zeit je Dienst ueber Caddy, 30 Fragen aus dem Entwicklungssatz (je Login 10, 6 Absagen im Code), Sitzung D 15.12.2026; Dienst = Dienst-Knoten einschliesslich Switch und n8n-Uebergang; Median = statistics.median",
+ "fragen_gesamt": 30,
+ "http": [
+  200
+ ],
+ "nicht_200": [],
+ "arten": {
+  "absage": 6,
+  "antwort": 24
+ },
+ "je_dienst": {
+  "kostenrest": {
+   "n": 30,
+   "median_ms": 36,
+   "max_ms": 151
+  },
+  "einbetten": {
+   "n": 30,
+   "median_ms": 169.5,
+   "max_ms": 312
+  },
+  "suche": {
+   "n": 30,
+   "median_ms": 46.5,
+   "max_ms": 110
+  },
+  "rerank": {
+   "n": 30,
+   "median_ms": 417.5,
+   "max_ms": 1616
+  },
+  "modell": {
+   "n": 24,
+   "median_ms": 1117.5,
+   "max_ms": 1804
+  },
+  "zaehler": {
+   "n": 30,
+   "median_ms": 14.5,
+   "max_ms": 45
+  },
+  "rest_im_workflow": {
+   "n": 30,
+   "median_ms": 16,
+   "max_ms": 31
+  },
+  "gesamt_im_workflow": {
+   "n": 30,
+   "median_ms": 1710.5,
+   "max_ms": 3076
+  },
+  "davor_oder_danach": {
+   "n": 30,
+   "median_ms": 214,
+   "max_ms": 362
+  },
+  "wandzeit_mac": {
+   "n": 30,
+   "median_ms": 2002,
+   "max_ms": 3354
+  }
+ },
+ "ausreisser_ueber_8s": [],
+ "fragen": [
+  {
+   "id": "F01",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2089,
+   "zeiten_ms": {
+    "kostenrest": 88,
+    "einbetten": 162,
+    "suche": 38,
+    "rerank": 472,
+    "modell": 1106,
+    "zaehler": 12,
+    "gesamt": 1893
+   },
+   "rest_workflow_ms": 15,
+   "rest_davor_danach_ms": 196
+  },
+  {
+   "id": "F17",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2362,
+   "zeiten_ms": {
+    "kostenrest": 30,
+    "einbetten": 118,
+    "suche": 100,
+    "rerank": 393,
+    "modell": 1512,
+    "zaehler": 13,
+    "gesamt": 2182
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 180
+  },
+  {
+   "id": "F28",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2149,
+   "zeiten_ms": {
+    "kostenrest": 33,
+    "einbetten": 173,
+    "suche": 47,
+    "rerank": 370,
+    "modell": 1254,
+    "zaehler": 45,
+    "gesamt": 1938
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 211
+  },
+  {
+   "id": "F02",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2164,
+   "zeiten_ms": {
+    "kostenrest": 34,
+    "einbetten": 187,
+    "suche": 47,
+    "rerank": 443,
+    "modell": 1235,
+    "zaehler": 22,
+    "gesamt": 1988
+   },
+   "rest_workflow_ms": 20,
+   "rest_davor_danach_ms": 176
+  },
+  {
+   "id": "F18",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1522,
+   "zeiten_ms": {
+    "kostenrest": 36,
+    "einbetten": 122,
+    "suche": 75,
+    "rerank": 304,
+    "modell": 759,
+    "zaehler": 14,
+    "gesamt": 1324
+   },
+   "rest_workflow_ms": 14,
+   "rest_davor_danach_ms": 198
+  },
+  {
+   "id": "F29",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1604,
+   "zeiten_ms": {
+    "kostenrest": 40,
+    "einbetten": 194,
+    "suche": 39,
+    "rerank": 360,
+    "modell": 748,
+    "zaehler": 15,
+    "gesamt": 1427
+   },
+   "rest_workflow_ms": 31,
+   "rest_davor_danach_ms": 177
+  },
+  {
+   "id": "F03",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2214,
+   "zeiten_ms": {
+    "kostenrest": 28,
+    "einbetten": 97,
+    "suche": 56,
+    "rerank": 484,
+    "modell": 1320,
+    "zaehler": 11,
+    "gesamt": 2013
+   },
+   "rest_workflow_ms": 17,
+   "rest_davor_danach_ms": 201
+  },
+  {
+   "id": "F19",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2314,
+   "zeiten_ms": {
+    "kostenrest": 36,
+    "einbetten": 181,
+    "suche": 84,
+    "rerank": 392,
+    "modell": 1281,
+    "zaehler": 12,
+    "gesamt": 2007
+   },
+   "rest_workflow_ms": 21,
+   "rest_davor_danach_ms": 307
+  },
+  {
+   "id": "F30",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2021,
+   "zeiten_ms": {
+    "kostenrest": 30,
+    "einbetten": 253,
+    "suche": 110,
+    "rerank": 427,
+    "modell": 980,
+    "zaehler": 12,
+    "gesamt": 1828
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 193
+  },
+  {
+   "id": "F04",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1999,
+   "zeiten_ms": {
+    "kostenrest": 30,
+    "einbetten": 252,
+    "suche": 57,
+    "rerank": 408,
+    "modell": 998,
+    "zaehler": 12,
+    "gesamt": 1782
+   },
+   "rest_workflow_ms": 25,
+   "rest_davor_danach_ms": 217
+  },
+  {
+   "id": "F20",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1890,
+   "zeiten_ms": {
+    "kostenrest": 39,
+    "einbetten": 136,
+    "suche": 93,
+    "rerank": 438,
+    "modell": 964,
+    "zaehler": 15,
+    "gesamt": 1707
+   },
+   "rest_workflow_ms": 22,
+   "rest_davor_danach_ms": 183
+  },
+  {
+   "id": "F31",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2149,
+   "zeiten_ms": {
+    "kostenrest": 30,
+    "einbetten": 104,
+    "suche": 72,
+    "rerank": 378,
+    "modell": 1352,
+    "zaehler": 17,
+    "gesamt": 1968
+   },
+   "rest_workflow_ms": 15,
+   "rest_davor_danach_ms": 181
+  },
+  {
+   "id": "F05",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2397,
+   "zeiten_ms": {
+    "kostenrest": 31,
+    "einbetten": 202,
+    "suche": 49,
+    "rerank": 628,
+    "modell": 1210,
+    "zaehler": 33,
+    "gesamt": 2169
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 228
+  },
+  {
+   "id": "F21",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1711,
+   "zeiten_ms": {
+    "kostenrest": 35,
+    "einbetten": 194,
+    "suche": 38,
+    "rerank": 358,
+    "modell": 858,
+    "zaehler": 13,
+    "gesamt": 1511
+   },
+   "rest_workflow_ms": 15,
+   "rest_davor_danach_ms": 200
+  },
+  {
+   "id": "F32",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1781,
+   "zeiten_ms": {
+    "kostenrest": 32,
+    "einbetten": 114,
+    "suche": 45,
+    "rerank": 433,
+    "modell": 896,
+    "zaehler": 16,
+    "gesamt": 1563
+   },
+   "rest_workflow_ms": 27,
+   "rest_davor_danach_ms": 218
+  },
+  {
+   "id": "F06",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 3354,
+   "zeiten_ms": {
+    "kostenrest": 45,
+    "einbetten": 93,
+    "suche": 42,
+    "rerank": 1616,
+    "modell": 1248,
+    "zaehler": 14,
+    "gesamt": 3076
+   },
+   "rest_workflow_ms": 18,
+   "rest_davor_danach_ms": 278
+  },
+  {
+   "id": "F22",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2005,
+   "zeiten_ms": {
+    "kostenrest": 38,
+    "einbetten": 312,
+    "suche": 42,
+    "rerank": 454,
+    "modell": 809,
+    "zaehler": 18,
+    "gesamt": 1693
+   },
+   "rest_workflow_ms": 20,
+   "rest_davor_danach_ms": 312
+  },
+  {
+   "id": "F33",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2010,
+   "zeiten_ms": {
+    "kostenrest": 87,
+    "einbetten": 144,
+    "suche": 38,
+    "rerank": 373,
+    "modell": 971,
+    "zaehler": 14,
+    "gesamt": 1648
+   },
+   "rest_workflow_ms": 21,
+   "rest_davor_danach_ms": 362
+  },
+  {
+   "id": "F07",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2114,
+   "zeiten_ms": {
+    "kostenrest": 81,
+    "einbetten": 266,
+    "suche": 43,
+    "rerank": 539,
+    "modell": 855,
+    "zaehler": 19,
+    "gesamt": 1827
+   },
+   "rest_workflow_ms": 24,
+   "rest_davor_danach_ms": 287
+  },
+  {
+   "id": "F23",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1918,
+   "zeiten_ms": {
+    "kostenrest": 40,
+    "einbetten": 166,
+    "suche": 41,
+    "rerank": 298,
+    "modell": 1129,
+    "zaehler": 14,
+    "gesamt": 1706
+   },
+   "rest_workflow_ms": 18,
+   "rest_davor_danach_ms": 212
+  },
+  {
+   "id": "F34",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1900,
+   "zeiten_ms": {
+    "kostenrest": 37,
+    "einbetten": 105,
+    "suche": 50,
+    "rerank": 352,
+    "modell": 1103,
+    "zaehler": 14,
+    "gesamt": 1685
+   },
+   "rest_workflow_ms": 24,
+   "rest_davor_danach_ms": 215
+  },
+  {
+   "id": "F08",
+   "login": "demo-service",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 1927,
+   "zeiten_ms": {
+    "kostenrest": 41,
+    "einbetten": 103,
+    "suche": 46,
+    "rerank": 342,
+    "modell": 1148,
+    "zaehler": 18,
+    "gesamt": 1714
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 213
+  },
+  {
+   "id": "F24",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2756,
+   "zeiten_ms": {
+    "kostenrest": 35,
+    "einbetten": 192,
+    "suche": 42,
+    "rerank": 380,
+    "modell": 1804,
+    "zaehler": 16,
+    "gesamt": 2484
+   },
+   "rest_workflow_ms": 15,
+   "rest_davor_danach_ms": 272
+  },
+  {
+   "id": "F35",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "antwort",
+   "wand_ms": 2626,
+   "zeiten_ms": {
+    "kostenrest": 65,
+    "einbetten": 94,
+    "suche": 38,
+    "rerank": 392,
+    "modell": 1801,
+    "zaehler": 10,
+    "gesamt": 2413
+   },
+   "rest_workflow_ms": 13,
+   "rest_davor_danach_ms": 213
+  },
+  {
+   "id": "F36",
+   "login": "demo-service",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 957,
+   "zeiten_ms": {
+    "kostenrest": 39,
+    "einbetten": 115,
+    "suche": 61,
+    "rerank": 478,
+    "zaehler": 11,
+    "gesamt": 714
+   },
+   "rest_workflow_ms": 10,
+   "rest_davor_danach_ms": 243
+  },
+  {
+   "id": "F40",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 1071,
+   "zeiten_ms": {
+    "kostenrest": 36,
+    "einbetten": 183,
+    "suche": 47,
+    "rerank": 488,
+    "zaehler": 28,
+    "gesamt": 799
+   },
+   "rest_workflow_ms": 17,
+   "rest_davor_danach_ms": 272
+  },
+  {
+   "id": "F43",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 942,
+   "zeiten_ms": {
+    "kostenrest": 36,
+    "einbetten": 199,
+    "suche": 47,
+    "rerank": 386,
+    "zaehler": 24,
+    "gesamt": 704
+   },
+   "rest_workflow_ms": 12,
+   "rest_davor_danach_ms": 238
+  },
+  {
+   "id": "F37",
+   "login": "demo-service",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 1216,
+   "zeiten_ms": {
+    "kostenrest": 151,
+    "einbetten": 166,
+    "suche": 41,
+    "rerank": 518,
+    "zaehler": 20,
+    "gesamt": 912
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 304
+  },
+  {
+   "id": "F41",
+   "login": "demo-vertrieb",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 982,
+   "zeiten_ms": {
+    "kostenrest": 35,
+    "einbetten": 220,
+    "suche": 45,
+    "rerank": 450,
+    "zaehler": 19,
+    "gesamt": 784
+   },
+   "rest_workflow_ms": 15,
+   "rest_davor_danach_ms": 198
+  },
+  {
+   "id": "F44",
+   "login": "demo-personal",
+   "http": 200,
+   "art": "absage",
+   "wand_ms": 971,
+   "zeiten_ms": {
+    "kostenrest": 34,
+    "einbetten": 175,
+    "suche": 41,
+    "rerank": 454,
+    "zaehler": 13,
+    "gesamt": 733
+   },
+   "rest_workflow_ms": 16,
+   "rest_davor_danach_ms": 238
+  }
+ ]
+}

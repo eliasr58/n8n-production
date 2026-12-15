@@ -17,6 +17,10 @@
 #     Seite beendet und auf der naechsten oben weitergeht (gleiche Spaltenzahl, gleiche Kopfzeile oder gleiche
 #     Spaltengrenzen), wird zusammengefuehrt, die wiederholte Kopfzeile faellt weg. Zeilenumbrueche in Zellen -> Leerzeichen.
 # Nicht erkennbares Dokument (keine Metazeile, kein Titel, keine Abschnitte) -> Fehler, nie geraten.
+#   - Tabelle ohne erkennbare Zellgrenzen (seit 15.12.2026, Sitzung D, Entscheidung 20:45 Nr. 4): Liegen auf einer Seite waagrechte
+#     Linien an mindestens LINIEN_MIN verschiedenen Hoehen ausserhalb jeder erkannten Tabelle (etwa Zeilenlinien ohne senkrechte
+#     Linien), wird das Dokument mit Fehler abgelehnt, statt die Tabelle als Fliesstext zu lesen (dabei ginge die Zuordnung der
+#     Zellen zu Zeilen verloren). Eine einzelne Trennlinie bleibt erlaubt. Tabellen ganz ohne Linien erkennt der Leser nicht.
 # Fehler -> Meldung auf stderr, Exit 1 (Aufruf falsch: Exit 2).
 
 import re
@@ -33,6 +37,8 @@ META_TRENNER = ' · '
 FETT = re.compile(r'bold|black|heavy|semibold|demibold|bd$', re.I)
 SATZENDE = re.compile(r'[.!?:…]["“”»)\]]*$')
 NR = re.compile(r'^(\d+)\s+(\S.*)$')
+LINIEN_MIN = 2      # verschiedene Hoehen freier waagrechter Linien je Seite, ab denen eine Tabelle ohne Zellgrenzen vorliegt
+LINIEN_ABSTAND = 2  # Linien naeher als 2 pt gelten als eine (Ober- und Unterkante einer duennen Linie)
 
 
 class Fehler(Exception):
@@ -57,6 +63,13 @@ def zeilen_und_tabellen(seite, nr):
     def in_tabelle(o):
         cx, cy = (o['x0'] + o['x1']) / 2, (o['top'] + o['bottom']) / 2
         return any(b[0] <= cx <= b[2] and b[1] <= cy <= b[3] for b in boxen)
+
+    frei = sorted(e['top'] for e in seite.edges if e['orientation'] == 'h' and hoehe * RAND_ANTEIL <= e['top'] <= hoehe * (1 - RAND_ANTEIL)
+                  and not any(b[0] - 1 <= e['x0'] and e['x1'] <= b[2] + 1 and b[1] - 1 <= e['top'] <= b[3] + 1 for b in boxen))
+    hoehen = [y for i, y in enumerate(frei) if i == 0 or y - frei[i - 1] >= LINIEN_ABSTAND]
+    if len(hoehen) >= LINIEN_MIN:
+        raise Fehler('Seite %d: Tabelle ohne erkennbare Zellgrenzen (waagrechte Linien an %d Stellen, keine Zellen erkannt); '
+                     'nicht gelesen, statt sie als Fliesstext zu uebernehmen' % (nr + 1, len(hoehen)))
 
     rest = seite.filter(lambda o: o.get('object_type') != 'char' or not in_tabelle(o))
     elemente = []

@@ -75,7 +75,9 @@ async function lauf(login, frage, d) {
     const j = JSON.parse(JSON.stringify(aus[0].json));
     (laeufe.Schritt = laeufe.Schritt || []).push({ main: [aus] });
     assert.ok(REIHE.includes(j.naechstes), String(j.naechstes));
-    if (j.naechstes === 'ende') return { j, reihe };
+    // "Was fehlt?" (Switch): das Item des Schritts auf dem Ausgang des naechsten Dienstes
+    (laeufe['Was fehlt?'] = laeufe['Was fehlt?'] || []).push({ main: REIHE.map((d) => (d === j.naechstes ? aus : [])) });
+    if (j.naechstes === 'ende') return { j, reihe, laeufe };
     reihe.push(j.naechstes);
     laeufe[DIENSTKNOTEN[j.naechstes]] = [{ main: d.n8n[j.naechstes](j.argumente) }];
   }
@@ -103,7 +105,7 @@ test('Export: Knoten und Kanten der Schleife, Switch-Reihenfolge = Kanten, jeder
   assert.deepEqual([k('Fehler?'), k('Zählen nötig?'), k('Zählen')], [[['Fehler zählen'], ['Zählen nötig?']], [['Zählen'], ['Antworten']],
     [['Antworten'], ['Antworten trotz Zählfehler']]]);
   for (const n of ['Antworten', 'Antworten trotz Zählfehler', 'Fehler antworten']) {
-    assert.equal(KNOTEN[n].parameters.responseBody, "={{ JSON.stringify($('Fehler?').first().json.antwort) }}", n);
+    assert.ok(KNOTEN[n].parameters.responseBody.startsWith("={{ JSON.stringify(Object.assign({}, $('Fehler?').first().json.antwort, { zeiten_ms:"), n);
   }
   assert.deepEqual([KNOTEN.Antworten.parameters.options.responseCode, KNOTEN['Fehler antworten'].parameters.options.responseCode], [200, 503]);
   for (const n of ['Zählen', 'Fehler zählen']) assert.equal(KNOTEN[n].parameters.query, 'SELECT wissen.zaehle($1, $2::numeric, $3::boolean, $4)', n);
@@ -126,6 +128,11 @@ test('Schritt im Export: jeder Weg wie abFrage (Antwort, Zaehlung, Fehler, Meldu
     const { j, reihe } = await lauf(login, 'Spanndruck an der LR-DZ 630?', dienste(o));
     wege.add(a.weg);
     assert.deepEqual(j.antwort, JSON.parse(JSON.stringify(a.antwort)), name);
+    // Zeiten (Sitzung D): genau die gelaufenen Dienste, je eine Dauer in ms; Start und Abgabe als Zahlen; kein Inhalt
+    assert.deepEqual(Object.keys(j.uhr.zeiten), reihe, name + ': Zeiten je gelaufenem Dienst');
+    assert.ok(Object.values(j.uhr.zeiten).every((x) => Number.isInteger(x) && x >= 0), name);
+    assert.ok(Number.isInteger(j.uhr.start) && Number.isInteger(j.uhr.ab) && j.uhr.ab >= j.uhr.start, name);
+    assert.deepEqual(Object.keys(j.uhr).sort(), ['ab', 'start', 'zeiten'], name);
     assert.deepEqual([j.fehler, j.meldung], [a.weg.startsWith('fehler_'), ab.abMeldung(a.weg, a.protokoll.status)], name);
     assert.equal(j.zaehlen, d.direkt.zaehlung !== null, name);
     if (j.zaehlen) assert.deepEqual(j.zaehlung, d.direkt.zaehlung, name);
@@ -154,4 +161,31 @@ test('Fehler melden: wirft die feste Meldung; ohne Fehlerweg "Zaehlen fehlgeschl
   const wirf = (s) => vm.runInNewContext('(async () => {\n' + code + '\n})()', { $: () => ({ first: () => ({ json: s }) }) });
   await assert.rejects(wirf({ fehler: true, meldung: 'Reranker fehlgeschlagen HTTP 404' }), { message: 'Reranker fehlgeschlagen HTTP 404' });
   await assert.rejects(wirf({ fehler: false, meldung: null }), { message: 'Zaehlen fehlgeschlagen' });
+});
+
+// Seit 15.12.2026 (Sitzung D): Antwortknoten haengen `zeiten_ms` an die Antwort (Zeiten je Dienst, Zaehler, Gesamtzeit), sonst nichts.
+test('Antwortknoten: Antwort unveraendert plus zeiten_ms (Dienste, zaehler, gesamt), keine weiteren Felder', async () => {
+  const { j } = await lauf('demo-service', 'Spanndruck an der LR-DZ 630?', dienste({}));
+  for (const n of ['Antworten', 'Antworten trotz Zählfehler', 'Fehler antworten']) {
+    const ausdruck = KNOTEN[n].parameters.responseBody;
+    const m = /^=\{\{ (.*) \}\}$/s.exec(ausdruck);
+    assert.ok(m, n);
+    const jetzt = j.uhr.ab + 7;
+    const body = JSON.parse(new Function('$', 'Date', 'return ' + m[1])(() => ({ first: () => ({ json: j }) }), { now: () => jetzt }));
+    assert.deepEqual(Object.keys(body).sort(), ['art', 'quellen', 'text', 'zeiten_ms'], n);
+    assert.deepEqual({ art: body.art, text: body.text, quellen: body.quellen }, j.antwort, n);
+    assert.deepEqual(Object.keys(body.zeiten_ms), ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell', 'zaehler', 'gesamt'], n);
+    assert.equal(body.zeiten_ms.zaehler, 7, n);
+    assert.equal(body.zeiten_ms.gesamt, jetzt - j.uhr.start, n);
+  }
+});
+
+test('Zeiten: Dauer eines Dienstes = Start des naechsten Schritts minus Abgabe des vorigen (am Ausgang von "Was fehlt?")', async () => {
+  const d = dienste({});
+  const warte = { einbetten: 30, rerank: 60 };
+  for (const n of Object.keys(warte)) { const f = d.n8n[n]; d.n8n[n] = (a) => { const bis = Date.now() + warte[n]; while (Date.now() < bis); return f(a); }; }
+  const { j } = await lauf('demo-service', 'Spanndruck an der LR-DZ 630?', d);
+  assert.ok(j.uhr.zeiten.einbetten >= 30 && j.uhr.zeiten.einbetten < 300, String(j.uhr.zeiten.einbetten));
+  assert.ok(j.uhr.zeiten.rerank >= 60 && j.uhr.zeiten.rerank < 300, String(j.uhr.zeiten.rerank));
+  assert.ok(j.uhr.zeiten.suche < 30, String(j.uhr.zeiten.suche));
 });
