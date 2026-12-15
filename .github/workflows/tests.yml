@@ -40,6 +40,10 @@ jobs:
         working-directory: workflows/belegabgleich
         run: node --test
 
+      - name: Kerntests Wissensassistent
+        working-directory: workflows/wissensassistent
+        run: node --test
+
       - name: Tests des Bereinigers
         run: python3 -m unittest discover -s tools/tests
 
