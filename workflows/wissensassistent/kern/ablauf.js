@@ -10,7 +10,7 @@
 // proDokument Stuecke je Dokument, 0 = ohne Grenze), dann hoechstens `anzahl` Stuecke an das Modell. Die Schwelle steht hier
 // und nicht in SW_SCHWELLE, weil schwelle.js bis Sitzung C byte-gleich mit dem laufenden Workflow bleibt.
 //
-// Reihenfolge der Auswahl (abAuswahl): Treffer der sichtbaren Abteilungen -> (Reranker ordnet) -> Schwelle -> (Kennungen nach
+// Reihenfolge der Auswahl (abAuswahl): Treffer der sichtbaren Abteilungen -> (Reranker ordnet) -> Schwelle (-> Nachruecker) -> (Kennungen nach
 // vorn) -> Streuung und Anzahl -> zu wenig Stuecke: Sperre "schwelle" -> (Kennung fehlt: Sperre "kennung").
 //
 // Wege (Feld `weg`), jeder mit festem Text aus antwort.js:
@@ -47,8 +47,10 @@ var AB_DIMENSION = 1024;
 // Reranker ordnet, Absage im Code unter dem Reranker-Wert 0,24 (kalibriert am Entwicklungssatz), hoechstens 5 Stuecke, ohne Kennung
 // und Streuung, mit Zitat- und Zahlenpruefung und Systemtext Regel 5. Entwicklungssatz: 88 von 90 korrekt (gezeigt), 0 erfunden,
 // 19 von 20 nicht beantwortbaren Fragen im Code abgesagt, Median 1,5 s. `schwelle` gilt nur ohne Reranker (vorher G3, B5).
+// Runde 3 (Sitzung E): `nachrueck` (M1) - erreicht der beste Reranker-Wert die Sperre, fuellen Stuecke mit Wert >= nachrueck die
+// freien Plaetze bis `anzahl` auf (null = aus); `faelle` (M2) - Systemtext mit Regel 6 (kern/system.js). Beide aus = R+.
 var AB_EINSTELLUNG = { variante: 'C', kandidaten: 20, schwelle: 0.5, reranker: true, rerankSchwelle: 0.24,
-  kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5 };
+  kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5, nachrueck: null, faelle: false };
 
 // Einstellung pruefen und mit AB_EINSTELLUNG auffuellen; unlesbar -> Error
 function abEinstellung(e) {
@@ -57,7 +59,9 @@ function abEinstellung(e) {
   if (!['A', 'B', 'C'].includes(x.variante) || !Number.isInteger(x.kandidaten) || x.kandidaten < 1 || x.kandidaten > 20
     || !Number.isInteger(x.anzahl) || x.anzahl < 1 || !Number.isInteger(x.proDokument) || x.proDokument < 0
     || typeof x.reranker !== 'boolean' || typeof x.kennungVorziehen !== 'boolean' || typeof x.kennungSperre !== 'boolean'
-    || (x.reranker ? !zahl(x.rerankSchwelle, 0, 1) : !zahl(x.schwelle, -1, 1))) {
+    || (x.reranker ? !zahl(x.rerankSchwelle, 0, 1) : !zahl(x.schwelle, -1, 1))
+    || typeof x.faelle !== 'boolean'
+    || (x.nachrueck !== null && !(x.reranker && zahl(x.nachrueck, 0, 1) && x.nachrueck <= x.rerankSchwelle))) {
     throw new Error('Einstellung unlesbar');
   }
   return x;
@@ -74,6 +78,8 @@ function abAuswahl(treffer, abteilung, frage, werte, einstellung) {
   if (e.reranker) {
     liste = rrOrdne(liste, werte);
     passend = liste.filter((t) => t.rerank >= e.rerankSchwelle);
+    // M1 Nachruecker: nur wenn die Sperre erreicht ist; die Liste ist absteigend geordnet, also erst alle >= Sperre, dann >= nachrueck
+    if (e.nachrueck !== null && passend.length > 0) passend = liste.filter((t) => t.rerank >= e.nachrueck);
   } else {
     passend = swPruefe(liste, { schwelle: e.schwelle, minTreffer: 1 }).geliefert;
   }
@@ -180,7 +186,7 @@ async function abFrage(eingabe, dienste, einstellung) {
   const geliefert = a.geliefert.map((t) => ({ dokument: t.dokument, abschnitte: t.abschnitte, titel: t.titel, text: t.text }));
   let body;
   p.modell = true;
-  try { body = await d.modell(syAnfrage(syNachricht(geliefert, z.frage))); } catch (err) { return fehler('modell', err); }
+  try { body = await d.modell(syAnfrage(syNachricht(geliefert, z.frage), { faelle: e.faelle })); } catch (err) { return fehler('modell', err); }
   if (!body || typeof body !== 'object') return fehler('modell', null);
   p.usage = body.usage || null;
   kosten += ksClaude(body.usage);
