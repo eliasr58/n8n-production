@@ -100,7 +100,7 @@ test('chZerlege: unbekannte Variante ist ein Fehler', () => {
 });
 
 // Tabellen (grosser Bestand, 15.12.2026)
-const ALT_STUECKE_SHA = 'be0ff72fe19d13a6'; // sha256, erste 16 Hex-Zeichen
+const ALT_STUECKE_SHA = '82f4fd0d43139a28'; // sha256, erste 16 Hex-Zeichen
 const zeilen = Array.from({ length: 30 }, (_, i) => '| E-' + (900 + i) + ' | Erfundene Stoerung ' + (i + 1) + '. Bitte pruefen. | ' + (10 + i) + ' bar |');
 const tabelle = h.dok({ abschnitte: [
   { nr: '1', titel: 'Codes', text: 'Die Tabelle nennt alle Codes.\n\n| Code | Bedeutung | Grenzwert |\n|---|---|---|\n' + zeilen.join('\n') + '\n\nDanach folgt Text.' },

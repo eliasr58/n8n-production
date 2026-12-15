@@ -2,8 +2,8 @@
 id: PE-02
 titel: Urlaub und Gleitzeit
 abteilung: Personal
-fassung: 3
-stand: 2026-11-02
+fassung: 4
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -19,7 +19,7 @@ Urlaub wird mindestens 2 Wochen vorher im Personalportal beantragt. Betriebsurla
 
 ## 3 Gleitzeit
 
-Die Kernzeit ist montags bis donnerstags von 9:00 bis 14:00 Uhr, freitags von 9:00 bis 12:00 Uhr. Das Gleitzeitkonto darf zwischen minus 20 und plus 40 Stunden liegen.
+Die Kernzeit ist montags bis donnerstags von 9:00 bis 14:00 Uhr, freitags von 9:00 bis 12:00 Uhr. Das Gleitzeitkonto ist ein eigenes Konto neben dem Arbeitszeitkonto nach PE-11 und darf zwischen minus 20 und plus 40 Stunden liegen.
 
 ## 4 Gleittage
 

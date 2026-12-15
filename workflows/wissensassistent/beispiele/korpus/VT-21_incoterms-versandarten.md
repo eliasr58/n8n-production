@@ -2,8 +2,8 @@
 id: VT-21
 titel: Incoterms und Versandarten für Maschinenlieferungen
 abteilung: Vertrieb
-fassung: 2
-stand: 2026-05-19
+fassung: 3
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -11,11 +11,11 @@ erfunden: ja (Beispieldaten, keine echte Firma)
 
 ## 1 Geltungsbereich
 
-Diese Richtlinie legt fest, welche Lieferklauseln nach Incoterms 2020 der Vertrieb verwenden darf und welche Versandart für welche Lieferung vorgesehen ist. Alle Maschinen und Ersatzteile werden ab dem Logistikzentrum Ebersfeld versandt, nicht ab den Werken Lindachried oder Haselbach. Benannter Ort bei Abholklauseln ist deshalb immer das Logistikzentrum Ebersfeld.
+Diese Richtlinie legt fest, welche Lieferklauseln nach Incoterms 2020 der Vertrieb verwenden darf und welche Versandart für welche Lieferung vorgesehen ist. Alle Maschinen und Ersatzteile werden ab dem Logistikzentrum Ebersfeld versandt. Benannter Ort bei FCA ist deshalb das Logistikzentrum Ebersfeld; bei EXW ist es nach den Allgemeinen Liefer- und Zahlungsbedingungen (AL-02) das Werk Lindachried.
 
 ## 2 Standardklauseln nach Zielgebiet
 
-Für Lieferungen im Inland und in die übrigen EU-Staaten gilt standardmäßig DAP mit dem Aufstellort des Kunden als benanntem Ort. Abladen und Einbringen in die Halle sind bei DAP nicht enthalten und werden bei Bedarf als eigene Position kalkuliert. Für Drittländer gilt standardmäßig FCA Logistikzentrum Ebersfeld; wünscht der Kunde die Lieferung bis in den Bestimmungshafen, wird CIP mit dem Bestimmungshafen als benanntem Ort verwendet.
+Standard ist nach den Allgemeinen Liefer- und Zahlungsbedingungen die Lieferung ab Werk (EXW Werk Lindachried), sofern nichts anderes vereinbart ist. Wird für Lieferungen im Inland und in die übrigen EU-Staaten die Lieferung bis zum Kunden vereinbart, gilt DAP mit dem Aufstellort des Kunden als benanntem Ort. Abladen und Einbringen in die Halle sind bei DAP nicht enthalten und werden bei Bedarf als eigene Position kalkuliert. Für Drittländer wird bei Abholung durch eine Spedition des Kunden FCA Logistikzentrum Ebersfeld vereinbart; wünscht der Kunde die Lieferung bis in den Bestimmungshafen, wird CIP mit dem Bestimmungshafen als benanntem Ort verwendet.
 
 ## 3 Zulässige Klauseln
 
@@ -23,11 +23,11 @@ Im Angebot steht immer die Klausel, der benannte Ort und der Zusatz „Incoterms
 
 | Klausel | Einsatz bei Lindachried | Transportversicherung durch |
 |---|---|---|
-| EXW | nur Ersatzteile an Selbstabholer | Käufer |
-| FCA | Standard Drittland, Abholung durch Spedition des Kunden | Käufer |
+| EXW | Standard, wenn nichts anderes vereinbart ist; benannter Ort Werk Lindachried | Käufer |
+| FCA | Drittland, Abholung durch Spedition des Kunden | Käufer |
 | CPT | Drittland auf dem Landweg, wenn der Kunde selbst versichert | Käufer |
 | CIP | Drittland mit Seefracht oder Luftfracht bis Bestimmungsort | Lindachried, 110 % des Rechnungswerts |
-| DAP | Standard Inland und EU | Lindachried |
+| DAP | Inland und EU, wenn Lieferung bis zum Aufstellort vereinbart ist | Lindachried |
 | DPU | Inland und EU, wenn Lindachried mit Kranfahrzeug ablädt | Lindachried |
 | DDP | nicht zugelassen | entfällt |
 | FOB, CFR, CIF | nicht verwendet, stattdessen FCA oder CIP | entfällt |

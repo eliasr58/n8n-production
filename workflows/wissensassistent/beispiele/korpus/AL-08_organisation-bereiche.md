@@ -2,8 +2,8 @@
 id: AL-08
 titel: Organisation und Bereiche (Organigramm in Worten)
 abteilung: Allgemein
-fassung: 4
-stand: 2026-09-01
+fassung: 5
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -11,7 +11,7 @@ erfunden: ja (Beispieldaten, keine echte Firma)
 
 ## 1 Zweck und Stand
 
-Dieses Dokument beschreibt den Aufbau der Lindachried Maschinenbau GmbH in Worten. Es ersetzt das grafische Organigramm für alle, die Informationen über die Suche im Wissensbestand abrufen, und gibt den Stand vom 1. September 2026 wieder. Änderungen der Organisation veröffentlicht die Personalabteilung innerhalb von fünf Arbeitstagen nach dem Beschluss der Geschäftsführung; das Dokument erhält dann eine neue Fassung.
+Dieses Dokument beschreibt den Aufbau der Lindachried Maschinenbau GmbH in Worten. Es ersetzt das grafische Organigramm für alle, die Informationen über die Suche im Wissensbestand abrufen, und gibt den Stand vom 15. Dezember 2026 wieder. Änderungen der Organisation veröffentlicht die Personalabteilung innerhalb von fünf Arbeitstagen nach dem Beschluss der Geschäftsführung; das Dokument erhält dann eine neue Fassung.
 
 ## 2 Gesellschaft und Vertretung
 
@@ -31,11 +31,11 @@ Der Bereich hat 42 Mitarbeitende im Werk Lindachried und gliedert sich in vier G
 
 ## 6 Produktion Werk Lindachried
 
-Die Montage im Werk Lindachried hat 78 Mitarbeitende und wird von der Werkleitung Lindachried geführt. Sie umfasst die Vormontage in Halle 1, die Endmontage in Halle 2 und die interne Inbetriebnahme mit Endabnahme in Halle 3. Gearbeitet wird überwiegend im Zweischichtbetrieb von Montag bis Freitag. Die Werkleitung Lindachried übt zugleich das Hausrecht auf dem Gelände aus (siehe AL-10).
+Die Montage im Werk Lindachried hat 78 Mitarbeitende und wird von der Werkleitung Lindachried geführt. Sie umfasst die Vormontage in Halle 1, die Endmontage in Halle 2 und die interne Inbetriebnahme mit Endabnahme in Halle 3. Montiert werden in Lindachried die Drehzentren LR-DZ und die Laserschneidanlagen LR-LS. Gearbeitet wird überwiegend im Zweischichtbetrieb von Montag bis Freitag. Die Werkleitung Lindachried übt zugleich das Hausrecht auf dem Gelände aus (siehe AL-10).
 
 ## 7 Produktion Werk Haselbach
 
-Die Teilefertigung im Werk Haselbach hat 104 Mitarbeitende und wird von der Werkleitung Haselbach geführt. Sie besteht aus der spanenden Fertigung in Halle H1, der Schleiferei in Halle H2 sowie Blechbearbeitung und Lackierung in Halle H3. Rund 70 Prozent der selbst gefertigten Teile für die Montage in Lindachried stammen aus Haselbach. Auch hier wird im Zweischichtbetrieb gearbeitet; das Hausrecht liegt bei der Werkleitung Haselbach (siehe AL-11).
+Die Teilefertigung im Werk Haselbach hat 104 Mitarbeitende und wird von der Werkleitung Haselbach geführt. Sie besteht aus der spanenden Fertigung in Halle H1, der Schleiferei in Halle H2 sowie Blechbearbeitung und Lackierung in Halle H3. Rund 70 Prozent der selbst gefertigten Teile für die Montage in Lindachried stammen aus Haselbach. Außerdem fertigt und montiert das Werk Haselbach die Flachschleifmaschinen der Baureihe LR-FS. Auch hier wird im Zweischichtbetrieb gearbeitet; das Hausrecht liegt bei der Werkleitung Haselbach (siehe AL-11).
 
 ## 8 Qualitätsmanagement
 

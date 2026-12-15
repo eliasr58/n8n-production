@@ -2,8 +2,8 @@
 id: PE-29
 titel: Betriebsrat und Mitbestimmung
 abteilung: Personal
-fassung: 4
-stand: 2026-07-08
+fassung: 5
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -32,8 +32,8 @@ Beschäftigte dürfen die Sprechstunden während der Arbeitszeit ohne Minderung 
 | Standort | Gremium | Sprechstunde | Ort |
 |---|---|---|---|
 | Werk Lindachried | Betriebsrat Lindachried | Dienstag und Donnerstag, 9 bis 11 Uhr | Gebäude A, Raum A 104 |
-| Werk Haselbach | Betriebsrat Haselbach | Mittwoch, 13 bis 15 Uhr | Verwaltung, Raum V 12 |
-| Logistikzentrum Ebersfeld | Betriebsrat Haselbach | erster Montag im Monat, 10 bis 12 Uhr | Besprechungsraum Lager |
+| Werk Haselbach | Betriebsrat Haselbach | Donnerstag, 13 bis 15 Uhr | Verwaltung, Raum V 12 |
+| Logistikzentrum Ebersfeld | Betriebsrat Haselbach | erster Mittwoch im Monat, 10 bis 12 Uhr | Besprechungsraum Lager |
 | Werk Lindachried | Jugend- und Auszubildendenvertretung | Freitag, 12 bis 13 Uhr | Lehrwerkstatt |
 
 ## 6 Betriebsversammlungen

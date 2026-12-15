@@ -2,8 +2,8 @@
 id: AL-09
 titel: Standorte Werk Lindachried, Werk Haselbach und Logistikzentrum Ebersfeld
 abteilung: Allgemein
-fassung: 3
-stand: 2026-06-15
+fassung: 4
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -11,7 +11,7 @@ erfunden: ja (Beispieldaten, keine echte Firma)
 
 ## 1 Überblick
 
-Die Lindachried Maschinenbau GmbH arbeitet an drei Standorten. Sitz der Gesellschaft ist das Werk Lindachried mit Verwaltung, Entwicklung, Montage und Technikum. Das Werk Haselbach liegt 14 km südöstlich davon und fertigt Einzelteile für die Montage. Das Logistikzentrum Ebersfeld liegt 22 km nördlich von Lindachried und übernimmt Lager, Ersatzteilversand und den Versand der fertigen Maschinen. Die Zahl der Mitarbeitenden je Standort steht in AL-08.
+Die Lindachried Maschinenbau GmbH arbeitet an drei Standorten. Sitz der Gesellschaft ist das Werk Lindachried mit Verwaltung, Entwicklung, Montage und Technikum. Das Werk Haselbach liegt 14 km südöstlich davon; es fertigt Einzelteile für die Montage in Lindachried sowie die Flachschleifmaschinen der Baureihe LR-FS einschließlich ihrer Montage. Das Logistikzentrum Ebersfeld liegt 22 km nördlich von Lindachried und übernimmt Lager, Ersatzteilversand und den Versand der fertigen Maschinen. Die Zahl der Mitarbeitenden je Standort steht in AL-08.
 
 ## 2 Werk Lindachried: Lage und Gebäude
 
@@ -31,7 +31,7 @@ Von Lindachried aus erreichen Sie das Werk Haselbach über die Staatsstraße Ric
 
 ## 6 Logistikzentrum Ebersfeld: Lage und Gebäude
 
-Das Logistikzentrum liegt im Gewerbepark Ebersfelder Ring 5 und wurde 2019 in Betrieb genommen. Halle E1 enthält das Hochregallager mit 8.400 Palettenplätzen, Halle E2 das Kleinteile- und Ersatzteillager sowie den Versand. Fertige Maschinen aus der Montage in Lindachried werden hier verpackt und verladen; dafür steht eine Verladehalle mit zwei Brückenkranen zur Verfügung.
+Das Logistikzentrum liegt im Gewerbepark Ebersfelder Ring 5 und wurde 2019 in Betrieb genommen. Halle E1 enthält das Hochregallager mit 8.400 Palettenplätzen, Halle E2 das Kleinteile- und Ersatzteillager sowie den Versand. Fertige Maschinen aus den Werken Lindachried und Haselbach werden hier verpackt und verladen; dafür steht eine Verladehalle mit zwei Brückenkranen zur Verfügung.
 
 ## 7 Logistikzentrum Ebersfeld: Anfahrt
 

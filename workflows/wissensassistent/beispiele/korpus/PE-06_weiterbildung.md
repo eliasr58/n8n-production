@@ -2,8 +2,8 @@
 id: PE-06
 titel: Weiterbildungsrichtlinie
 abteilung: Personal
-fassung: 2
-stand: 2026-11-02
+fassung: 3
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -11,7 +11,7 @@ erfunden: ja (Beispieldaten, keine echte Firma)
 
 ## 1 Budget
 
-Je Mitarbeitenden stehen 1.200 € im Jahr für Weiterbildung zur Verfügung, dazu eine Freistellung von bis zu 5 Tagen.
+Je Mitarbeitenden stehen 1.200 € im Jahr für Weiterbildung zur Verfügung.
 
 ## 2 Rückzahlung
 
