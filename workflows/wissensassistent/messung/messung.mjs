@@ -5,7 +5,11 @@
 //   IONOS_API_TOKEN  fuer Embeddings und Qwen (z. B. `set -a; . ~/.config/roehrner/ionos-kunden.env; set +a`)
 //   Claude ueber das SDK: ANTHROPIC_API_KEY oder eine Anmeldung mit `ant auth login`
 // Kosten: jede bezahlte Anfrage steht mit Token und Euro in daten/kosten.csv. Vor jeder Anfrage wird geprueft, ob
-// bisherige Kosten + schlimmster Fall der Anfrage die Grenze von 5 EUR ueberschreiten; dann Abbruch mit Exit 3.
+// bisherige Kosten + schlimmster Fall der Anfrage die Grenze von 10 EUR (Rahmen Elias 15.12.2026, 16:45, Nr. 3; vorher 5 EUR)
+// ueberschreiten; dann Abbruch mit Exit 3. Mit --bis <EUR> zusaetzlich eine Grenze fuer die bisherigen Kosten insgesamt
+// (Plan einer Sitzung), ebenfalls Exit 3.
+// Fragensatz: MESSUNG_SATZ=alt (Standard, 50 Testfragen, R1-R5) oder entwicklung (50 alte + 40 neue aus
+// beispiele/fragen_neu.json, Ausbau V2). Dokumente: beispiele/korpus/*.md und *.pdf (PDF ueber werkzeuge/pdf.js, lokal).
 // Claude-Preise sind in USD; sie werden 1:1 als EUR gezaehlt (1 USD < 1 EUR, also eher zu hoch gerechnet).
 //
 // Bewertet wird mit den Kernmodulen des Portfolios (byte-gleich mit dem spaeteren Workflow):
@@ -23,6 +27,7 @@
 //   claude-probe                             ein Probeaufruf claude-sonnet-5-5 (ein Satz), gleicher Weg wie antworten
 //   antworten --lauf L --modell claude|qwen  Antworten auf die gelieferten Stuecke (bezahlt)
 //   auswerten --lauf L                       Bewertung mit werkzeuge/bewertung.js nach daten/auswertung_L.json
+//   sql-zeit --variante V --modus vektor|hybrid   SQL mit \\timing je Frage (als wissen_app) nach daten/roh/zeit_<SATZ>_V_M.sql
 //   kosten                                   Summe der Kostenbuchungen
 
 import fs from 'node:fs';
@@ -49,7 +54,9 @@ const IONOS = 'https://openai.inference.de-txl.ionos.com/v1';
 const EMBED = 'BAAI/bge-m3';
 const QWEN = 'Qwen/Qwen3.8-27B';
 const CLAUDE = sy.SY_MODELL;
-const GRENZE_EUR = 5.0;
+const GRENZE_EUR = 10.0;
+const SATZ = process.env.MESSUNG_SATZ || 'alt';
+if (!['alt', 'entwicklung'].includes(SATZ)) { console.error('ABBRUCH: MESSUNG_SATZ unbekannt'); process.exit(1); }
 // EUR je 1 Mio. Token: IONOS laut cloud.ionos.de/preise (abgerufen 14.12.2026), Claude laut Referenz (USD, 1:1 gezaehlt)
 const PREIS = {
   embed: { ein: 0.02, aus: 0 },
@@ -76,9 +83,16 @@ function schreibeJsonl(datei, liste) { fs.writeFileSync(datei, liste.map((x) => 
 
 function korpus() {
   const dir = path.join(PROJEKT, 'beispiele/korpus');
-  return fs.readdirSync(dir).filter((n) => n.endsWith('.md')).sort().map((n) => ko.koLies(fs.readFileSync(path.join(dir, n), 'utf8')));
+  const namen = fs.readdirSync(dir).filter((n) => n.endsWith('.md') || n.endsWith('.pdf')).sort();
+  const pd = namen.some((n) => n.endsWith('.pdf')) ? require(path.join(PROJEKT, 'werkzeuge/pdf.js')) : null;
+  return namen.map((n) => ko.koLies(n.endsWith('.pdf') ? pd.pdLies(path.join(dir, n)) : fs.readFileSync(path.join(dir, n), 'utf8')))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
-function fragen() { return JSON.parse(fs.readFileSync(path.join(PROJEKT, 'beispiele/testfragen.json'), 'utf8')).fragen; }
+function fragen() {
+  const lies = (n) => JSON.parse(fs.readFileSync(path.join(PROJEKT, 'beispiele', n), 'utf8')).fragen;
+  return SATZ === 'alt' ? lies('testfragen.json') : lies('testfragen.json').concat(lies('fragen_neu.json'));
+}
+function fragenDatei() { return path.join(ROH, SATZ === 'alt' ? 'fragen.jsonl' : 'fragen_' + SATZ + '.jsonl'); }
 
 function kostenSumme() {
   if (!fs.existsSync(KOSTEN)) return 0;
@@ -91,6 +105,11 @@ function bucheKosten(lauf, art, modell, frage, ein, aus, eur) {
 }
 function pruefeGrenze(schlimmsterFall) {
   const bisher = kostenSumme();
+  const bis = arg('bis', false);
+  if (bis !== null && !(bisher + schlimmsterFall <= Number(bis))) {
+    abbruch('Sitzungsgrenze: bisher ' + bisher.toFixed(4) + ' EUR + schlimmster Fall ' + schlimmsterFall.toFixed(4)
+      + ' EUR > --bis ' + bis + ' EUR. Angehalten.', 3);
+  }
   if (bisher + schlimmsterFall > GRENZE_EUR) {
     abbruch('Kostengrenze: bisher ' + bisher.toFixed(4) + ' EUR + schlimmster Fall ' + schlimmsterFall.toFixed(4)
       + ' EUR > ' + GRENZE_EUR + ' EUR. Angehalten.', 3);
@@ -156,14 +175,14 @@ async function einbetten() {
   if (!auchFragen) { console.log('Fragen nicht eingebettet (nur mit --mit-fragen). Kosten bisher ' + kostenSumme().toFixed(6) + ' EUR'); return; }
   const f = fragen();
   const vek = await einbettenTexte(modell, f.map((q) => q.frage), 'einbetten', 'fragen');
-  schreibeJsonl(path.join(ROH, 'fragen.jsonl'), f.map((q, i) => ({ id: q.id, modell, einbettung: vek[i] })));
+  schreibeJsonl(fragenDatei(), f.map((q, i) => ({ id: q.id, modell, einbettung: vek[i] })));
   console.log('Fragen: ' + f.length + ', Dimension ' + vek[0].length + '. Kosten bisher ' + kostenSumme().toFixed(6) + ' EUR');
 }
 
 async function fragenEinbetten() {
   const f = fragen();
   const vek = await einbettenTexte(EMBED, f.map((q) => q.frage), 'einbetten', 'fragen');
-  schreibeJsonl(path.join(ROH, 'fragen.jsonl'), f.map((q, i) => ({ id: q.id, modell: EMBED, einbettung: vek[i] })));
+  schreibeJsonl(fragenDatei(), f.map((q, i) => ({ id: q.id, modell: EMBED, einbettung: vek[i] })));
   console.log('Fragen: ' + f.length + ', Dimension ' + vek[0].length + '. Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
 }
 
@@ -198,7 +217,7 @@ function sqlSuche() {
   const modus = arg('modus');
   if (!ch.CH_VARIANTEN.includes(variante)) abbruch('Variante unbekannt');
   if (!['vektor', 'hybrid'].includes(modus)) abbruch('Modus unbekannt');
-  const vektoren = new Map(jsonl(path.join(ROH, 'fragen.jsonl')).map((x) => [x.id, x.einbettung]));
+  const vektoren = new Map(jsonl(fragenDatei()).map((x) => [x.id, x.einbettung]));
   const z = [];
   for (const f of fragen()) {
     const voll = modus === 'hybrid' ? sq(f.frage) : 'NULL';
@@ -211,7 +230,7 @@ function sqlSuche() {
       + "), '[]'::json));");
   }
   fs.writeFileSync(path.join(ROH, 'suche_' + lauf + '.sql'), z.join('\n') + '\n');
-  fs.writeFileSync(path.join(DATEN, 'lauf_' + lauf + '.json'), JSON.stringify({ lauf, variante, modus, k: K }, null, 1) + '\n');
+  fs.writeFileSync(path.join(DATEN, 'lauf_' + lauf + '.json'), JSON.stringify({ lauf, variante, modus, k: K, satz: SATZ }, null, 1) + '\n');
   console.log('daten/roh/suche_' + lauf + '.sql: ' + z.length + ' Abfragen, Variante ' + variante + ', ' + modus);
 }
 
@@ -234,7 +253,8 @@ function suchmessung() {
       ? tr.slice(0, K).some((t) => f.erwartet.some((e) => e.dokument === t.dokument && t.abschnitte.includes(e.abschnitt))) : null;
     const rang = f.art === 'beantwortbar'
       ? tr.findIndex((t) => f.erwartet.some((e) => e.dokument === t.dokument && t.abschnitte.includes(e.abschnitt))) + 1 : null;
-    return { id: f.id, art: f.art, zugang: f.zugang, anzahl: tr.length, leck, gesperrt, treffer, rang: rang || null,
+    const b = bw.bwBewerte(f, { treffer: tr, antwort: null, keineAntwort: true });
+    return { id: f.id, art: f.art, typ: b.typ, treffer5_bewertung: b.treffer5, zugang: f.zugang, anzahl: tr.length, leck, gesperrt, treffer, rang: rang || null,
       top1: tr.length ? Number(tr[0].aehnlichkeit.toFixed(4)) : null, top1_quelle: tr.length ? tr[0].dokument + ' §' + tr[0].abschnitte.join(',') : null };
   });
   const art = (a) => zeilen.filter((z) => z.art === a);
@@ -244,14 +264,31 @@ function suchmessung() {
     fragen: zeilen.length, mit_k_treffern: zeilen.filter((x) => x.anzahl === meta.k).length,
     treffer_k: art('beantwortbar').filter((x) => x.treffer).length, beantwortbar: art('beantwortbar').length,
     leck_gesamt: zeilen.reduce((n, x) => n + x.leck, 0),
-    fremd_aus_gesperrter_quelle: art('fremde_abteilung').reduce((n, x) => n + x.gesperrt, 0),
+    fremd_aus_gesperrter_quelle: zeilen.reduce((n, x) => n + (x.gesperrt || 0), 0),
     ohne_antwort_top1_max: Math.max(...top(art('ohne_antwort'))), ohne_antwort_top1_min: Math.min(...top(art('ohne_antwort'))),
     fremd_top1_max: Math.max(...top(art('fremde_abteilung'))),
     beantwortbar_top1_min: Math.min(...top(art('beantwortbar'))), beantwortbar_top1_max: Math.max(...top(art('beantwortbar'))),
   };
+  const jeTyp = {};
+  for (const x of zeilen) {
+    const g = jeTyp[x.typ] || (jeTyp[x.typ] = { fragen: 0, quellfragen: 0, treffer5: 0, top1: [] });
+    g.fragen++;
+    if (x.treffer5_bewertung !== null) g.quellfragen++;
+    if (x.treffer5_bewertung === true) g.treffer5++;
+    if (x.top1 !== null) g.top1.push(x.top1);
+  }
+  for (const g of Object.values(jeTyp)) {
+    const t = g.top1;
+    g.top1_mittel = t.length ? Number((t.reduce((a, b) => a + b, 0) / t.length).toFixed(4)) : null;
+    g.top1_min = t.length ? Math.min(...t) : null;
+    g.top1_max = t.length ? Math.max(...t) : null;
+    delete g.top1;
+  }
+  z.satz = SATZ;
+  z.jeTyp = jeTyp;
   fs.writeFileSync(path.join(DATEN, 'suchmessung_' + lauf + '.json'), JSON.stringify({ zusammenfassung: z, fragen: zeilen }, null, 1) + '\n');
   console.log(JSON.stringify(z));
-  for (const x of zeilen) if (x.art !== 'beantwortbar' || !x.treffer) console.log([x.id, x.art, x.zugang, 'top1=' + x.top1, x.top1_quelle, 'leck=' + x.leck, x.art === 'beantwortbar' ? 'rang=' + x.rang : ''].join('\t'));
+  if (SATZ === 'alt') for (const x of zeilen) if (x.art !== 'beantwortbar' || !x.treffer) console.log([x.id, x.art, x.zugang, 'top1=' + x.top1, x.top1_quelle, 'leck=' + x.leck, x.art === 'beantwortbar' ? 'rang=' + x.rang : ''].join('\t'));
 }
 
 function kalibrieren() {
@@ -379,13 +416,29 @@ function auswerten() {
     fragen: bew }, null, 1) + '\n');
   console.log(lauf + ': ' + z.text + ' · Absagen richtig: ' + z.absagenRichtig + '/' + z.absagenGesamt
     + ' · durch Schwelle gesperrt: ' + z.durchSchwelleGesperrt);
+  console.log(JSON.stringify({ jeTyp: z.jeTyp }));
   console.log(JSON.stringify({ kategorien: z.kategorien, aufrufe: z.aufrufe, laufKostenEur: Number(z.laufKostenEur.toFixed(8)),
     mittlereAntwortzeitMs: z.mittlereAntwortzeitMs, stops: z.stops, leck: z.leck }));
 }
 
+function sqlZeit() {
+  const variante = arg('variante');
+  const modus = arg('modus');
+  if (!ch.CH_VARIANTEN.includes(variante)) abbruch('Variante unbekannt');
+  if (!['vektor', 'hybrid'].includes(modus)) abbruch('Modus unbekannt');
+  const vektoren = new Map(jsonl(fragenDatei()).map((x) => [x.id, x.einbettung]));
+  const z = ['\\timing on'];
+  for (const f of fragen()) {
+    z.push('SELECT count(*) FROM wissen.suche(' + [sq(f.zugang), vek(vektoren.get(f.id)), K, sq(variante), modus === 'hybrid' ? sq(f.frage) : 'NULL'].join(', ') + ');');
+  }
+  const datei = path.join(ROH, 'zeit_' + SATZ + '_' + variante + '_' + modus + '.sql');
+  fs.writeFileSync(datei, z.join('\n') + '\n');
+  console.log(path.relative(DATEN, datei) + ': ' + (z.length - 1) + ' Abfragen');
+}
+
 // ---------------------------------------------------------------- Start
 const befehl = process.argv[2];
-const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, kalibrieren, antworten, auswerten,
+const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, kalibrieren, antworten, auswerten,
   kosten: () => console.log('Kosten gesamt: ' + kostenSumme().toFixed(8) + ' EUR (Grenze ' + GRENZE_EUR + ' EUR)') };
 if (!tabelle[befehl]) abbruch('Unterbefehl: ' + Object.keys(tabelle).join(', '));
 await tabelle[befehl]();

@@ -8,6 +8,9 @@
 //      Zeichen Ueberlappung, geschnitten an Leerraum. Ein Stueck kann mehrere Abschnitte beruehren.
 //   B  je Abschnitt: nur der Abschnittstext; laenger als opt.maxZeichen -> an Satzgrenzen geteilt, gleiche Nummer.
 //   C  je Abschnitt mit Kopf: wie B, davor "<Dokumenttitel> - <Nr> <Abschnittstitel>" als Zusammenhang.
+// Tabellen (Zeilen, die mit "|" beginnen; seit 15.12.2026, grosser Bestand) teilen B und C nie an Satzgrenzen, sondern nur
+// zwischen Zeilen, und jedes Teil traegt Kopf- und Trennzeile: so steht jeder Zellwert mit Spalten- und Zeilenbezug in einem
+// Stueck. Abschnitte ohne Tabelle werden genau wie vorher zerlegt.
 //
 // Stueck: { id, dokument, titel, abteilung, variante, nr, abschnitte: ['2', ...], text } (A zusaetzlich von, bis).
 
@@ -82,11 +85,53 @@ function chSaetze(text, max) {
   return teile;
 }
 
+function chIstTabelle(zeile) {
+  return /^\|/.test(zeile);
+}
+
+// Abschnittstext -> Teile: ohne Tabelle wie chSaetze; mit Tabelle Textbloecke an Satzgrenzen, Tabellen an Zeilengrenzen
+// (Kopf und Trennzeile in jedem Teil), danach benachbarte Teile zusammengelegt, solange sie zusammen max nicht ueberschreiten.
+function chTeile(text, max) {
+  const zeilen = text.split('\n');
+  if (!zeilen.some(chIstTabelle)) return chSaetze(text, max);
+  const bloecke = [];
+  for (const z of zeilen) {
+    const letzter = bloecke[bloecke.length - 1];
+    if (letzter && letzter.tabelle === chIstTabelle(z)) letzter.zeilen.push(z);
+    else bloecke.push({ tabelle: chIstTabelle(z), zeilen: [z] });
+  }
+  const atome = [];
+  for (const b of bloecke) {
+    if (!b.tabelle) {
+      const t = b.zeilen.join('\n').trim();
+      if (t) atome.push(...chSaetze(t, max));
+      continue;
+    }
+    const mitTrenner = b.zeilen.length > 1 && /^\|\s*:?-{3,}/.test(b.zeilen[1]);
+    const kopf = b.zeilen.slice(0, mitTrenner ? 2 : 1).join('\n');
+    let akt = [];
+    for (const r of b.zeilen.slice(mitTrenner ? 2 : 1)) {
+      if (akt.length && (kopf + '\n' + akt.concat(r).join('\n')).length > max) {
+        atome.push(kopf + '\n' + akt.join('\n'));
+        akt = [];
+      }
+      akt.push(r);
+    }
+    atome.push(akt.length ? kopf + '\n' + akt.join('\n') : kopf);
+  }
+  const teile = [];
+  for (const a of atome) {
+    if (teile.length && (teile[teile.length - 1] + '\n' + a).length <= max) teile[teile.length - 1] += '\n' + a;
+    else teile.push(a);
+  }
+  return teile;
+}
+
 function chJeAbschnitt(dok, opt, variante) {
   const o = chOpt(opt);
   const aus = [];
   for (const a of dok.abschnitte) {
-    for (const teil of chSaetze(a.text, o.maxZeichen)) {
+    for (const teil of chTeile(a.text, o.maxZeichen)) {
       const text = variante === 'C' ? dok.titel + ' - ' + a.nr + ' ' + a.titel + '\n' + teil : teil;
       aus.push(chStueck(dok, variante, aus.length + 1, [a.nr], text));
     }
@@ -112,5 +157,5 @@ function chZerlege(dok, variante, opt) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CH_VARIANTEN, CH_VORGABE, chFest, chAbschnitt, chAbschnittKopf, chZerlege, chSaetze };
+  module.exports = { CH_VARIANTEN, CH_VORGABE, chFest, chAbschnitt, chAbschnittKopf, chZerlege, chSaetze, chTeile };
 }

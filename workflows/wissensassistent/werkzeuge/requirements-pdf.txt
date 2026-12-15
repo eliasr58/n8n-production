@@ -1,0 +1,14 @@
+# PDF-Werkzeuge (pdf_erzeugen.py, pdf_lesen.py) - exakt gepinnt, Stand 15.12.2026 (pip freeze der venv).
+# Python 3.9.6 (System-Python macOS). reportlab 5.x verlangt Python 3.10+, daher 4.5.1.
+#   python3 -m venv .venv
+#   .venv/bin/python3 -m pip install -r werkzeuge/requirements-pdf.txt
+cffi==2.0.0
+charset-normalizer==3.5.3
+cryptography==51.0.1
+pdfminer.six==20251107
+pdfplumber==0.11.8
+pillow==11.3.0
+pycparser==2.23
+pypdfium2==5.15.2
+reportlab==4.5.1
+typing_extensions==4.16.0

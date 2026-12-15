@@ -85,12 +85,53 @@ test('Korpus: alle Varianten, jedes Stueck mit Dokument, Abteilung und Abschnitt
       assert.ok(s.text.length > 0, s.id);
     }
   }
+  // grosser Bestand (15.12.2026): lange Abschnitte und Tabellen ergeben mehrere Stuecke; im kleinen Bestand genau eins je Abschnitt
   const abschnitte = doks.reduce((n, d) => n + d.abschnitte.length, 0);
-  assert.equal(zahl.B, abschnitte, 'B: ein Stueck je Abschnitt (keiner ist laenger als 1200 Zeichen)');
-  assert.equal(zahl.C, abschnitte);
+  assert.ok(zahl.B >= abschnitte, 'B: mindestens ein Stueck je Abschnitt');
+  assert.equal(zahl.C, zahl.B);
+  const klein = doks.filter((d) => /^(AL-0[1-6]|PE-0[1-7]|SV-(0\d|1[0-2])|VT-0[1-7])$/.test(d.id));
+  assert.equal(klein.flatMap((d) => ch.chZerlege(d, 'B')).length, klein.reduce((n, d) => n + d.abschnitte.length, 0),
+    'kleiner Bestand: ein Stueck je Abschnitt (keiner laenger als 1200 Zeichen)');
   assert.ok(zahl.A < zahl.B, JSON.stringify(zahl));
 });
 
 test('chZerlege: unbekannte Variante ist ein Fehler', () => {
   assert.throws(() => ch.chZerlege(h.dok(), 'D'), /Variante unbekannt/);
+});
+
+// Tabellen (grosser Bestand, 15.12.2026)
+const ALT_STUECKE_SHA = 'be0ff72fe19d13a6302414218abdaaec6386f2c6fc3a4e59d13b94c9ce880ec1';
+const zeilen = Array.from({ length: 30 }, (_, i) => '| E-' + (900 + i) + ' | Erfundene Stoerung ' + (i + 1) + '. Bitte pruefen. | ' + (10 + i) + ' bar |');
+const tabelle = h.dok({ abschnitte: [
+  { nr: '1', titel: 'Codes', text: 'Die Tabelle nennt alle Codes.\n\n| Code | Bedeutung | Grenzwert |\n|---|---|---|\n' + zeilen.join('\n') + '\n\nDanach folgt Text.' },
+  { nr: '2', titel: 'Kurz', text: '| Teil | Menge |\n|---|---|\n| Filter | 2 |' },
+] });
+
+test('B/C: alte 32 Dokumente werden byte-gleich zerlegt wie vor der Tabellenregel (sha256 aller Stuecke A, B, C)', () => {
+  const alt = doks.filter((x) => /^(AL-0[1-6]|PE-0[1-7]|SV-(0\d|1[0-2])|VT-0[1-7])$/.test(x.id));
+  assert.equal(alt.length, 32);
+  const s = alt.flatMap((x) => ch.CH_VARIANTEN.flatMap((v) => ch.chZerlege(x, v)));
+  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(s)).digest('hex'), ALT_STUECKE_SHA);
+});
+
+test('B/C: lange Tabelle nur zwischen Zeilen geteilt, jedes Teil mit Kopf und Trennzeile, keine Zeile verloren oder doppelt', () => {
+  for (const v of ['B', 'C']) {
+    const s = ch.chZerlege(tabelle, v, { maxZeichen: 600 }).filter((x) => x.abschnitte[0] === '1');
+    const mitTabelle = s.filter((x) => x.text.includes('| E-'));
+    assert.ok(mitTabelle.length >= 3, v + ': ' + mitTabelle.length);
+    for (const x of mitTabelle) {
+      assert.match(x.text, /\| Code \| Bedeutung \| Grenzwert \|\n\|---\|---\|---\|/, x.id);
+      assert.ok(x.text.length <= 600 + (v === 'C' ? 80 : 0), x.id + ' ' + x.text.length);
+      for (const z of x.text.split('\n').filter((l) => l.startsWith('| E-'))) assert.ok(zeilen.includes(z), 'Zeile zerschnitten: ' + z);
+    }
+    const alle = mitTabelle.flatMap((x) => x.text.split('\n').filter((l) => l.startsWith('| E-')));
+    assert.deepEqual(alle, zeilen);
+    assert.ok(s.some((x) => x.text.includes('Danach folgt Text.')), v);
+  }
+});
+
+test('B/C: kurze Tabelle bleibt mit dem Text davor in einem Stueck', () => {
+  const s = ch.chZerlege(tabelle, 'C').filter((x) => x.abschnitte[0] === '2');
+  assert.equal(s.length, 1);
+  assert.match(s[0].text, /\| Teil \| Menge \|\n\|---\|---\|\n\| Filter \| 2 \|$/);
 });

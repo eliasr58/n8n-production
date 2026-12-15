@@ -42,7 +42,10 @@ jobs:
 
       - name: Kerntests Wissensassistent
         working-directory: workflows/wissensassistent
-        run: node --test
+        # PDF-Dokumente des Bestands liest pdfplumber (lokal, Versionen fest in werkzeuge/requirements-pdf.txt)
+        run: |
+          python3 -m pip install --quiet -r werkzeuge/requirements-pdf.txt
+          node --test
 
       - name: Tests des Bereinigers
         run: python3 -m unittest discover -s tools/tests

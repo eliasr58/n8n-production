@@ -7,8 +7,8 @@ const h = require('./hilfen.js');
 
 const doks = h.korpus();
 
-test('Korpus: 30 bis 50 Dokumente, alle lesbar, IDs eindeutig und gleich dem Dateinamen', () => {
-  assert.ok(doks.length >= 30 && doks.length <= 50, String(doks.length));
+test('Korpus: 180 bis 240 Dokumente (grosser Bestand seit 15.12.2026, vorher 32), alle lesbar, IDs eindeutig und gleich dem Dateinamen', () => {
+  assert.ok(doks.length >= 180 && doks.length <= 240, String(doks.length));
   const ids = doks.map((d) => d.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const f of h.korpusDateien()) assert.ok(f.name.startsWith(ko.koLies(f.text).id + '_'), f.name);
