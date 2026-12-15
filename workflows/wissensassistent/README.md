@@ -1,6 +1,6 @@
 # Wissensassistent
 
-[![Wissensassistent: links eine echte Antwort mit Quellen für den Vertrieb, rechts die Absage, wenn der Vertrieb nach einer Personalregel fragt. Erfundene Unterlagen.](bild/ergebnis.png)](bild/ergebnis.png)
+[![Wissensassistent in drei Karten: eine echte Antwort mit Quellen für den Vertrieb; die Absage, wenn der Vertrieb nach einer Personalregel fragt, mit den Suchtreffern je Abteilung; die Messung an 50 Testfragen. Erfundene Unterlagen.](bild/ergebnis.png)](bild/ergebnis.png)
 
 **Problem:** In einem Betrieb stecken die Antworten in Handbüchern, Wartungsanleitungen und Richtlinien, und wer etwas
 wissen will, sucht lange oder fragt Kollegen. **Lösung:** Der Wissensassistent beantwortet Fragen nur aus diesen
@@ -59,8 +59,11 @@ Ergebnis für die 35 beantwortbaren Fragen, gemessen am 15.12.2026, Schwelle 0,5
   Fragen aus fremder Abteilung abgesagt, kein einziger Suchtreffer aus einer gesperrten Abteilung.
 - **Kein Reranker nötig:** Ein Reranker, ein zweites Modell, das die Suchtreffer neu ordnet, hätte nur geholfen, wenn
   die richtige Quelle zu oft fehlt. In R3 stand sie bei allen 35 Fragen unter den ersten fünf.
-- Die Kosten je Frage sind die Modellkosten im Lauf (Summe der 50 Fragen geteilt durch 50); das Embedding der Frage
-  kostet weniger als 0,0001 €.
+- **Kosten je Frage** sind API-Kosten, gerechnet wie in den Auswertungsdateien: Modellkosten des Laufs plus das
+  Embedding der 50 Fragen, geteilt durch 50. Gesperrte Fragen (unter der Schwelle, ohne Modellaufruf) zählen mit 0 €
+  Modellkosten mit; das waren je Lauf 4 bis 7 Fragen. Je Modellaufruf kostete Claude 0,0020 bis 0,0029 €, Qwen 0,0006 €.
+- Die Auswertung jeder Frage je Lauf steht in [`messung/daten/`](messung/daten/), der Messläufer in
+  [`messung/messung.mjs`](messung/messung.mjs).
 
 ## Grenzen
 
@@ -75,6 +78,10 @@ Ergebnis für die 35 beantwortbaren Fragen, gemessen am 15.12.2026, Schwelle 0,5
 
 ## Rechtetrennung, geprüft mit echter Anmeldung
 
+Die Rechte stehen in [`datenbank/rollen.sql`](datenbank/rollen.sql) und [`datenbank/schema.sql`](datenbank/schema.sql): Die
+Rolle des Workflows darf nur die drei Funktionen `wissen.suche`, `wissen.zaehle` und `wissen.kostenrest` ausführen und keine
+Tabelle lesen; `wissen.suche` gibt nur Unterlagen der angemeldeten Abteilung und „Allgemein“ zurück.
+
 Am 15.12.2026 über die Demo, angemeldet als Vertrieb: Frage F46 „Wie hoch ist die Pauschale für Rufbereitschaft am
 Wochenende?“ (steht nur in der Personalregel PE-05) → feste Absage „Dazu finde ich in den Unterlagen, die für Ihren
 Zugang freigegeben sind, nichts Ausreichendes.“ Die Suche lieferte für den Vertrieb fünf Treffer, davon 0 aus Personal.
@@ -86,17 +93,19 @@ tatsächlich angemeldete ersetzt.
 ## Betrieb und Datenschutz
 
 Direkt über dem Eingabefeld steht der KI-Hinweis nach Art. 50 der KI-Verordnung: Die Frage geht an IONOS (Embedding,
-Deutschland) und Anthropic (Antwort, USA), und es sind nur erfundene Unterlagen. Fragetexte liegen höchstens 30 Minuten in
-der n8n-Datenbank (der Workflow speichert keine Ausführungsdaten; n8n und ein eigener Timer löschen sie, zuletzt gemessen
-nach 11 und nach 14 Minuten) und gelangen nie in eine Sicherung: Vor jeder nächtlichen Sicherung pausiert die Demo, alle Läufe
-werden gelöscht, und scheitert das Löschen, kommt eine Warnmail. Bei einem technischen Fehler meldet der Fehler-Alarm
-nur Ort und feste Meldung, nie die Frage.
+Deutschland) und Anthropic (Antwort, USA), und es sind nur erfundene Unterlagen. n8n ist so eingestellt, dass es keine
+Ausführungen dieses Workflows aufbewahrt; technisch liegt jede Frage trotzdem kurz in der n8n-Datenbank, höchstens 30
+Minuten (n8n und ein eigener Timer löschen sie; gemessen nach 11 und nach 14 Minuten gelöscht). Vor der nächtlichen
+Sicherung pausiert die Demo, und alle Läufe werden gelöscht. Scheitert das Löschen, läuft die Sicherung trotzdem, und eine
+Warnmail meldet es. Bei einem technischen Fehler meldet der Fehler-Alarm nur Ort und feste Meldung, nie die Frage.
 
 ## Kosten
 
-Entwicklung und alle Messungen zusammen kosteten unter 0,50 € (fünf Läufe mit je 50 Fragen, alle Embeddings, die Tests
-der Demo). Eine Frage kostet im Betrieb etwa 0,002 € (Messreihe R3: 0,0019 €; einzelne Fragen
-über die Demo am 15.12.2026: 0,0027 bis 0,0031 €). Das Budget ist fest begrenzt (siehe Zähler und Kostendeckel oben).
+Die API-Kosten für Entwicklung und alle Messungen zusammen (Claude und IONOS: fünf Läufe mit je 50 Fragen, alle
+Embeddings, die Tests der Demo) lagen unter 0,50 €. Je beantworteter Frage sind es etwa 0,002 bis 0,003 € (Messreihe:
+0,0020 bis 0,0029 € je Modellaufruf mit Claude; einzelne Fragen über die Demo am 15.12.2026: 0,0027 bis 0,0031 €). Eine
+Absage ohne Modellaufruf kostet nur das Embedding der Frage, weniger als 0,0001 €. Das Budget ist fest begrenzt (siehe
+Zähler und Kostendeckel oben).
 
 ## Demo
 
@@ -106,7 +115,8 @@ Zugang auf Anfrage über [roehrner.eu](https://roehrner.eu): je Abteilung (Vertr
 
 | Pfad | Inhalt |
 |---|---|
-| `workflows/wissensassistent.json` | Export des Workflows (bereinigt: Webhook-Pfad, Credential-IDs und Laufzeitfelder entfernt) |
+| `workflows/wissensassistent.json` | Export des Workflows, bereinigt. Entfernt: Webhook-Pfad (jetzt `REDACTED`), Webhook-ID, Credential-IDs (Namen bleiben), die Felder `versionId`, `activeVersionId`, `versionCounter`, `activeVersion`, `meta`, `shared`, `pinData`, `staticData`, `isArchived`, `triggerCount`, `createdAt`, `updatedAt`. Geblieben: Workflow-ID und `settings.errorWorkflow` |
+| `datenbank/rollen.sql`, `datenbank/schema.sql` | Rollen, Tabellen, Funktionen `wissen.suche`, `wissen.zaehle`, `wissen.kostenrest` und Rechte, ohne Passwörter und Daten; aus der laufenden Datenbank erzeugt und in einer leeren Datenbank geprüft |
 | `betrieb/Caddyfile.beispiel` | Ausschnitt der Caddy-Konfiguration: Anmeldung, Drosseln, Kopfzeilen, Sperre am n8n-Weg; Werte nur als `{env.…}` |
 | `bild/ergebnis.png` | Bild oben, gerendert aus echten Ausgaben der Demo vom 15.12.2026 |
 | `beispiele/korpus/` | 32 Dokumente: 6 „Allgemein“ (für alle sichtbar), 12 Service, 7 Vertrieb, 7 Personal |
@@ -120,6 +130,8 @@ Zugang auf Anfrage über [roehrner.eu](https://roehrner.eu): je Abteilung (Vertr
 | `kern/antwort.js` | Antwortform mit festen Texten für Absage, Hinweis, Fehler |
 | `werkzeuge/chunking.js` | Zerlegung A, B, C; nur beim Einlesen |
 | `werkzeuge/bewertung.js` | Bewertung einer Testfrage und der Messreihe, fester Code, kein Modell als Richter; nur in der Messung |
+| `messung/messung.mjs` | Messläufer: Einlesen, Suche, Antworten, Auswertung; Schlüssel nur aus der Umgebung |
+| `messung/daten/auswertung_R1.json` … `auswertung_R5.json` | Auswertung je Lauf: Kategorie, Quelle unter den ersten 5, Leck und Kosten je Frage. Kosten auf 8 Nachkommastellen gerundet, wie im Zähler. |
 
 Die Module in `kern/` stehen byte-gleich in den Code-Knoten des Exports; `tools/pruefe-kern.py` prüft das in CI.
 Einrichtung in n8n: Credentials „Wissensassistent Proxy“ (Header Auth `X-WA-Schluessel`), „IONOS AI Model Hub“
