@@ -100,7 +100,7 @@ test('chZerlege: unbekannte Variante ist ein Fehler', () => {
 });
 
 // Tabellen (grosser Bestand, 15.12.2026)
-const ALT_STUECKE_SHA = 'be0ff72fe19d13a6302414218abdaaec6386f2c6fc3a4e59d13b94c9ce880ec1';
+const ALT_STUECKE_SHA = 'be0ff72fe19d13a6'; // sha256, erste 16 Hex-Zeichen
 const zeilen = Array.from({ length: 30 }, (_, i) => '| E-' + (900 + i) + ' | Erfundene Stoerung ' + (i + 1) + '. Bitte pruefen. | ' + (10 + i) + ' bar |');
 const tabelle = h.dok({ abschnitte: [
   { nr: '1', titel: 'Codes', text: 'Die Tabelle nennt alle Codes.\n\n| Code | Bedeutung | Grenzwert |\n|---|---|---|\n' + zeilen.join('\n') + '\n\nDanach folgt Text.' },
@@ -111,7 +111,7 @@ test('B/C: alte 32 Dokumente werden byte-gleich zerlegt wie vor der Tabellenrege
   const alt = doks.filter((x) => /^(AL-0[1-6]|PE-0[1-7]|SV-(0\d|1[0-2])|VT-0[1-7])$/.test(x.id));
   assert.equal(alt.length, 32);
   const s = alt.flatMap((x) => ch.CH_VARIANTEN.flatMap((v) => ch.chZerlege(x, v)));
-  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(s)).digest('hex'), ALT_STUECKE_SHA);
+  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(s)).digest('hex').slice(0, 16), ALT_STUECKE_SHA);
 });
 
 test('B/C: lange Tabelle nur zwischen Zeilen geteilt, jedes Teil mit Kopf und Trennzeile, keine Zeile verloren oder doppelt', () => {
