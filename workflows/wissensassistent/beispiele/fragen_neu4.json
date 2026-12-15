@@ -1,0 +1,221 @@
+{
+  "hinweis": "Mehrteilige Testfragen N51 bis N65 für den Wissensassistenten der erfundenen Lindachried Maschinenbau GmbH; Betrieb, Dokumente und Werte sind erfunden.",
+  "fragen": [
+    {
+      "id": "N51",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Meine Nichte will sich bei uns auf einen Ausbildungsplatz bewerben. Wenn ich sie vorher empfehle, gibt es dafür eine Prämie? Und wann wird die ausgezahlt?",
+      "erwartet": [
+        { "dokument": "PE-20", "abschnitt": "3" },
+        { "dokument": "PE-20", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["300 €"], ["6 Monate"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N52",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Ich spiele mit dem Gedanken an ein halbes Jahr Auszeit im Ansparmodell. Wie lange müsste ich dafür vorher ansparen? Ich bin erst seit zwei Jahren in der Firma – ginge das überhaupt schon, und wann wäre danach frühestens wieder eins drin?",
+      "erwartet": [
+        { "dokument": "PE-35", "abschnitt": "2" },
+        { "dokument": "PE-35", "abschnitt": "1" },
+        { "dokument": "PE-35", "abschnitt": "6" }
+      ],
+      "pflichtfakten": [["30 Monate"], ["3 Jahren"], ["5 Jahre"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N53",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "bin seit diesem monat abteilungsleiterin und krieg eine firmenkreditkarte. was ist da mein monatslimit und was muss ich machen, falls ich sie mal verliere?",
+      "erwartet": [
+        { "dokument": "PE-38", "abschnitt": "3" },
+        { "dokument": "PE-38", "abschnitt": "8" }
+      ],
+      "pflichtfakten": [["5.000 €"], ["24 Stunden"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N54",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "In welchem Zeitraum kann man Genussrechte über die Mitarbeiterbeteiligung zeichnen und wie lange liegt das Geld danach fest?",
+      "erwartet": [
+        { "dokument": "PE-36", "abschnitt": "3" },
+        { "dokument": "PE-36", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["Oktober"], ["6 Jahre"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N55",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Wie viel gibt die Firma pro Arbeitstag zum Kantinenessen dazu? Was kostet bei uns das vegetarische Menü, und bis wann muss ich das in Haselbach bestellen?",
+      "erwartet": [
+        { "dokument": "PE-07", "abschnitt": "3" },
+        { "dokument": "AL-22", "abschnitt": "4" },
+        { "dokument": "AL-22", "abschnitt": "5" }
+      ],
+      "pflichtfakten": [["3,10 €"], ["4,20 €"], ["9:00 Uhr"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N56",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Bis wie viel Uhr muss ich ein Lagerteil im Serviceportal bestellen, damit es noch am selben Tag verschickt wird? Wie lange hab ich bei einer Spindel aus dem Austauschverfahren Zeit, die alte zurückzuschicken, und was wird fällig, wenn eine Bestellung unter 50 € netto bleibt?",
+      "erwartet": [
+        { "dokument": "SV-09", "abschnitt": "2" },
+        { "dokument": "SV-09", "abschnitt": "3" },
+        { "dokument": "SV-09", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["14:00 Uhr"], ["30 Tagen"], ["15 €"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N57",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Ich fliege im Frühjahr für einen Einsatz zu einem Kunden nach Mexiko. Wie lange muss mein Reisepass dann noch gültig sein, und wie früh vor der Abreise muss ich den Vorsorgetermin beim Betriebsarzt ausmachen?",
+      "erwartet": [
+        { "dokument": "SV-68", "abschnitt": "5" },
+        { "dokument": "SV-68", "abschnitt": "8" }
+      ],
+      "pflichtfakten": [["6 Monate"], ["6 Wochen"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N58",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Ein Kollege löst mich übermorgen beim Kunden ab, die Maschine ist noch halb zerlegt. Bis wann muss mein Bericht für die Übergabe im Servicesystem stehen, und wie lange müssen wir beide gleichzeitig an der Maschine sein?",
+      "erwartet": [
+        { "dokument": "SV-67", "abschnitt": "3" },
+        { "dokument": "SV-67", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["18:00 Uhr"], ["2 Stunden"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N59",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Für eine Serie Drehzentren ist eine sicherheitsrelevante Nachrüstung beschlossen worden. Bis wann muss die beim Kunden umgesetzt sein? Falls ein Kunde sie verweigert: Wie lange wird seine unterschriebene Erklärung aufbewahrt?",
+      "erwartet": [
+        { "dokument": "SV-61", "abschnitt": "3" },
+        { "dokument": "SV-61", "abschnitt": "7" }
+      ],
+      "pflichtfakten": [["8 Wochen"], ["10 Jahre"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N60",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Muss morgen beim Kunden an einem Drehzentrum schweißen, den Schein dafür stellt der Kunde aus. Wie lange gilt so eine Schweißerlaubnis höchstens? Und wie lang muss nach dem Schweißen noch Brandwache gehalten werden?",
+      "erwartet": [
+        { "dokument": "SV-45", "abschnitt": "2" },
+        { "dokument": "SV-45", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["10 Stunden"], ["30 Minuten"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N61",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Ein neuer Kunde aus Bayern ist in Bonitätsklasse B eingestuft worden. Wie hoch ist sein Kreditlimit? Was gilt, wenn derselbe Kunde in Italien sitzen würde und keine Exportkreditversicherung da ist – und wie lange dauert die Kreditprüfung dann?",
+      "erwartet": [
+        { "dokument": "VT-38", "abschnitt": "4" },
+        { "dokument": "VT-38", "abschnitt": "5" },
+        { "dokument": "VT-38", "abschnitt": "2" }
+      ],
+      "pflichtfakten": [["200.000 €"], ["Hälfte"], ["7 Arbeitstage"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N62",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Ein Kunde will an seiner Flachschleifmaschine eine Sonderlösung, für die Baugruppen umkonstruiert werden müssen. Wie lange dauert die Prüfung, ob das machbar ist, was kostet die den Kunden, und wie lange ist das Ergebnis danach gültig?",
+      "erwartet": [
+        { "dokument": "VT-40", "abschnitt": "3" },
+        { "dokument": "VT-40", "abschnitt": "4" },
+        { "dokument": "VT-40", "abschnitt": "5" }
+      ],
+      "pflichtfakten": [["15 Arbeitstage"], ["1.800 €"], ["3 Monate"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N63",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Wir verschiffen ein LR-DZ 400 im Container nach Brasilien, versichert durch uns. Mit wie viel Vorlauf plant Ebersfeld den Versand? Welchen Versicherungssatz setze ich im Angebot an, und wie lange hat der Kunde Zeit, einen verdeckten Schaden zu melden?",
+      "erwartet": [
+        { "dokument": "VT-21", "abschnitt": "4" },
+        { "dokument": "VT-22", "abschnitt": "3" },
+        { "dokument": "VT-22", "abschnitt": "6" }
+      ],
+      "pflichtfakten": [["20 Arbeitstage"], ["0,42 %"], ["7 Kalendertagen"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N64",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Was kostet eine japanische Übersetzung der Betriebsanleitung? Und wie viel kommt drauf, wenn der Kunde sie erst nach der Auslieferung bestellt?",
+      "erwartet": [
+        { "dokument": "VT-41", "abschnitt": "4" },
+        { "dokument": "VT-41", "abschnitt": "5" }
+      ],
+      "pflichtfakten": [["2.450 €"], ["20 %"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N65",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Kurze Frage zum Fernservice: was kostet die Standard-Stufe pro Maschine im Monat, und wie lange ist der Kunde mindestens gebunden?",
+      "erwartet": [
+        { "dokument": "VT-44", "abschnitt": "2" },
+        { "dokument": "VT-44", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["189 €"], ["12 Monate"]],
+      "alle_quellen": true
+    }
+  ]
+}

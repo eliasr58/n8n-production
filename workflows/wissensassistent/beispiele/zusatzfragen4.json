@@ -1,0 +1,319 @@
+{
+  "hinweis": "Versiegelter Zusatzsatz 4 mit mehrteiligen Fragen an den Wissensassistenten der erfundenen Lindachried Maschinenbau GmbH; alle Inhalte sind erfunden.",
+  "fragen": [
+    {
+      "id": "Y01",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Für seine LR-LS 6025 will ein Kunde das Absaugpaket mit dem zusätzlichen Filtermodul – welchen Preis nennt die Paketliste, kommt bei dieser Baugröße noch ein Aufschlag drauf, und ist die Montage enthalten, wenn er es erst nach der Lieferung nachbestellt?",
+      "erwartet": [
+        {
+          "dokument": "VT-42",
+          "abschnitt": "2"
+        },
+        {
+          "dokument": "VT-42",
+          "abschnitt": "3"
+        },
+        {
+          "dokument": "VT-42",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "8.750 €"
+        ],
+        [
+          "15 %"
+        ],
+        [
+          "nicht im Paketpreis enthalten",
+          "Servicestunden"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y02",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Ein Kunde hat eine Sichtscheibe für die Arbeitsraumtür seiner LR-DZ 400 falsch bestellt und will sie zurückgeben, geliefert wurde vor drei Wochen. Wie lange gilt die Rücksendenummer, die er dafür braucht? Wie viel Prozent vom Warenwert behalten wir als Gebühr ein? Und wie schnell wird das Teil nach dem Eingang in Ebersfeld geprüft?",
+      "erwartet": [
+        {
+          "dokument": "VT-39",
+          "abschnitt": "2"
+        },
+        {
+          "dokument": "VT-39",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "VT-39",
+          "abschnitt": "6"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "14 Tage"
+        ],
+        [
+          "20 %"
+        ],
+        [
+          "10 Arbeitstagen",
+          "10 Arbeitstage"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y03",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Ein Kunde in China möchte die Betriebs- und Wartungsanleitung zusätzlich auf Chinesisch haben – was kostet die Übersetzung, und um wie viel wird sie teurer, falls er sie erst nach der Auslieferung bestellt?",
+      "erwartet": [
+        {
+          "dokument": "VT-41",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "VT-41",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "2.450 €"
+        ],
+        [
+          "20 %"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y04",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Wie viele Leute vom Kunden darf ich höchstens zu einer Vorführung ins Laser-Technikum nach Haselbach mitbringen? Und welchen Abstand müssen die dort zur Kabine halten, solange geschnitten wird?",
+      "erwartet": [
+        {
+          "dokument": "VT-26",
+          "abschnitt": "3"
+        },
+        {
+          "dokument": "AL-30",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "4 Besucher"
+        ],
+        [
+          "zwei Meter"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y05",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Im Lager liegt noch eine kunstharzgebundene Scheibe vom Mai 2023. Wie lange nach dem Herstelldatum darf man so eine überhaupt aufspannen? Beim Kunden ist gestern an der LR-FS 1000 eine Scheibe gebrochen: Welchen Flanschsatz nehme ich dort für die neue, und wie lange muss sie danach mindestens im Probelauf laufen?",
+      "erwartet": [
+        {
+          "dokument": "SV-49",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "SV-49",
+          "abschnitt": "7"
+        },
+        {
+          "dokument": "SV-49",
+          "abschnitt": "13"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "3 Jahre"
+        ],
+        [
+          "ET-FS-2275"
+        ],
+        [
+          "10 Minuten"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y06",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Beim Kunden steht an einer LR-DZ ein kompletter Kühlschmierstoffwechsel an. Wie früh muss ich den Termin mit ihm abstimmen? Darf ich von der alten Emulsion etwas im Servicewagen mitnehmen? Und bis wann sollte er die vollen Behälter abholen lassen?",
+      "erwartet": [
+        {
+          "dokument": "SV-57",
+          "abschnitt": "3"
+        },
+        {
+          "dokument": "SV-57",
+          "abschnitt": "5"
+        },
+        {
+          "dokument": "SV-57",
+          "abschnitt": "6"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "10 Werktage"
+        ],
+        [
+          "1 Liter"
+        ],
+        [
+          "4 Wochen"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y07",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Ich muss bei einem Kunden direkt neben der Absauganlage einer LR-LS schweißen: Wie lange gilt der Erlaubnisschein höchstens, und wie lange muss die Brandwache dort nach dem Ende der Arbeit noch bleiben?",
+      "erwartet": [
+        {
+          "dokument": "SV-45",
+          "abschnitt": "2"
+        },
+        {
+          "dokument": "SV-45",
+          "abschnitt": "4"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "10 Stunden"
+        ],
+        [
+          "60 Minuten"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y08",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 3,
+      "frage": "Ab wie vielen Jahren im Betrieb kann ich ein Sabbatical beantragen? Wenn ich die Variante mit sechs Monaten Auszeit nehme, wie lange arbeite ich dafür voll und mit wie viel Prozent Entgelt? Ich bin im Werk Haselbach – wie viele aus meiner Kostenstelle dürfen gleichzeitig weg sein?",
+      "erwartet": [
+        {
+          "dokument": "PE-35",
+          "abschnitt": "1"
+        },
+        {
+          "dokument": "PE-35",
+          "abschnitt": "2"
+        },
+        {
+          "dokument": "PE-35",
+          "abschnitt": "6"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "3 Jahren",
+          "3 Jahre"
+        ],
+        [
+          "30 Monate"
+        ],
+        [
+          "83,3 %"
+        ],
+        [
+          "1 Person"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y09",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Meine Mutter ist plötzlich pflegebedürftig. Wie viele Tage darf ich kurzfristig fehlen, um das zu organisieren, und wie viele davon zahlt die Firma weiter? Gibt es dafür außerdem ein Darlehen von der Firma?",
+      "erwartet": [
+        {
+          "dokument": "PE-33",
+          "abschnitt": "1"
+        },
+        {
+          "dokument": "PE-33",
+          "abschnitt": "4"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "10 Arbeitstage"
+        ],
+        [
+          "2 Arbeitstage"
+        ],
+        [
+          "3.000 €"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Y10",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "teile": 2,
+      "frage": "Der Betriebsarzt hat mir bescheinigt, dass ich eine Bildschirmbrille brauche. Wie viel gibt die Firma dazu? Und wann kann ich mich bei ihm gegen Grippe impfen lassen?",
+      "erwartet": [
+        {
+          "dokument": "PE-31",
+          "abschnitt": "6"
+        },
+        {
+          "dokument": "PE-31",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "160 €"
+        ],
+        [
+          "Oktober"
+        ]
+      ],
+      "alle_quellen": true
+    }
+  ]
+}
