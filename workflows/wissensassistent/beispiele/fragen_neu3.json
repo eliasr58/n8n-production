@@ -1,0 +1,137 @@
+{
+  "hinweis": "Erfundene Entwicklungsfragen N41–N50 (Ausbau V2, Runde 3, 15.12.2026): je 5 mehrdeutige Fragen und 5 Fragen mit zwei nötigen Stellen zum erfundenen Bestand der Lindachried Maschinenbau GmbH.",
+  "fragen": [
+    {
+      "id": "N41",
+      "zugang": "Personal",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Wie kurzfristig darf die Schichtleitung einen Schichtplan noch ändern, ohne dass die betroffene Person zustimmen muss?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        { "quelle": { "dokument": "PE-08", "abschnitt": "4" }, "fakten": [["4 Kalendertagen", "4 Kalendertage"]] },
+        { "quelle": { "dokument": "PE-09", "abschnitt": "4" }, "fakten": [["7 Kalendertagen", "7 Kalendertage"]] }
+      ]
+    },
+    {
+      "id": "N42",
+      "zugang": "Vertrieb",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Ein Kunde mit einer LR-FS 600 fragt, was Premium bei uns kostet. Was sag ich ihm?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        { "quelle": { "dokument": "VT-17", "abschnitt": "12" }, "fakten": [["4.720 €"]] },
+        { "quelle": { "dokument": "VT-44", "abschnitt": "2" }, "fakten": [["349 €"]] }
+      ]
+    },
+    {
+      "id": "N43",
+      "zugang": "Service",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Bis wie viel bar darf ich den Spanndruck am Drehzentrum höchstens einstellen?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        { "quelle": { "dokument": "SV-13", "abschnitt": "10" }, "fakten": [["32 bar"]] },
+        { "quelle": { "dokument": "SV-16", "abschnitt": "10" }, "fakten": [["38 bar"]] },
+        { "quelle": { "dokument": "SV-19", "abschnitt": "10" }, "fakten": [["44 bar"]] }
+      ]
+    },
+    {
+      "id": "N44",
+      "zugang": "Personal",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Eine Kollegin wechselt vom Werk Haselbach nach Lindachried und zieht deshalb um. Bis zu welchem Betrag übernehmen wir die Kosten für die Umzugsfirma?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        { "quelle": { "dokument": "PE-37", "abschnitt": "5" }, "fakten": [["4.500 €"]] },
+        { "quelle": { "dokument": "PE-37", "abschnitt": "13" }, "fakten": [["2.000 €"]] }
+      ]
+    },
+    {
+      "id": "N45",
+      "zugang": "Vertrieb",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Mein Kunde reist mit dem Zug an und will vom Bahnhof aus mit dem Bus zu uns rausfahren. Welche Linie soll ich ihm nennen?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        { "quelle": { "dokument": "AL-09", "abschnitt": "3" }, "fakten": [["Buslinie 7", "Linie 7"]] },
+        { "quelle": { "dokument": "AL-09", "abschnitt": "5" }, "fakten": [["Buslinie 21", "Linie 21"]] },
+        { "quelle": { "dokument": "AL-09", "abschnitt": "7" }, "fakten": [["Linie 33"]] }
+      ]
+    },
+    {
+      "id": "N46",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ein Interessent will Probeteile auf einer LR-DZ 630 bearbeiten lassen. Mit welchem Satz pro Maschinenstunde muss ich da rechnen?",
+      "erwartet": [
+        { "dokument": "VT-27", "abschnitt": "3" },
+        { "dokument": "VT-27", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["25 %"], ["165 €"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N47",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ein Servicetechniker hatte am Dienstag Rufbereitschaft und musste nachts um zwei zu einem Kunden raus. Was steht ihm dafür zu?",
+      "erwartet": [
+        { "dokument": "PE-05", "abschnitt": "2" },
+        { "dokument": "PE-05", "abschnitt": "3" }
+      ],
+      "pflichtfakten": [["35 €"], ["50 %"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N48",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ich hab in drei Wochen einen Einsatz bei einem Kunden in der Schweiz. Bis wann muss da was gemeldet sein, und muss ich mich um die A1-Bescheinigung selbst kümmern?",
+      "erwartet": [
+        { "dokument": "SV-68", "abschnitt": "3" },
+        { "dokument": "SV-68", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["8 Tage"], ["Personalabteilung"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N49",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ein Kunde in Deutschland will unsere Vorführ-LR-DZ 400 kaufen, die vor 18 Monaten in Betrieb gegangen ist. Mit wie viel Prozent vom Neupreis bieten wir die an, und was kostet Lieferung mit Inbetriebnahme?",
+      "erwartet": [
+        { "dokument": "VT-19", "abschnitt": "3" },
+        { "dokument": "VT-19", "abschnitt": "6" }
+      ],
+      "pflichtfakten": [["65 %"], ["1.350 €"]],
+      "alle_quellen": true
+    },
+    {
+      "id": "N50",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Kunde bestellt um Viertel nach drei übers Serviceportal einen Dichtring für 30 € netto. Geht der heute noch raus, und kommt da noch was obendrauf?",
+      "erwartet": [
+        { "dokument": "SV-09", "abschnitt": "2" },
+        { "dokument": "SV-09", "abschnitt": "4" }
+      ],
+      "pflichtfakten": [["14:00"], ["15 €"]],
+      "alle_quellen": true
+    }
+  ]
+}

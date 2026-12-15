@@ -1,0 +1,322 @@
+{
+  "hinweis": "Zusatzblock Runde 3, erfunden: 10 Testfragen (5 mehrdeutig, 5 mit zwei nötigen Stellen) zum erfundenen Dokumentenbestand der Lindachried Maschinenbau GmbH (15.12.2026).",
+  "fragen": [
+    {
+      "id": "Z01",
+      "zugang": "Vertrieb",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Wie viele Stunden Ferndiagnose sind bei unseren Wartungsverträgen eigentlich drin? Ein Kunde will wissen, wie viel er davon nutzen kann.",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        {
+          "quelle": {
+            "dokument": "VT-17",
+            "abschnitt": "4"
+          },
+          "fakten": [
+            [
+              "6 Stunden"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "VT-17",
+            "abschnitt": "5"
+          },
+          "fakten": [
+            [
+              "ohne Stundenbegrenzung"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Z02",
+      "zugang": "Service",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Der Kunde legt sein Drehzentrum für eine Weile still. Ab wie vielen Wochen Stillstand muss der Kühlschmierstoff raus und der Tank gereinigt werden?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        {
+          "quelle": {
+            "dokument": "SV-13",
+            "abschnitt": "12"
+          },
+          "fakten": [
+            [
+              "8 Wochen"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "SV-16",
+            "abschnitt": "12"
+          },
+          "fakten": [
+            [
+              "6 Wochen"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "SV-19",
+            "abschnitt": "12"
+          },
+          "fakten": [
+            [
+              "4 Wochen"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Z03",
+      "zugang": "Personal",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Ich bin außertariflich angestellt und soll demnächst ein paar Nachtschichten übernehmen. Bekomme ich dafür eine Zulage?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        {
+          "quelle": {
+            "dokument": "PE-08",
+            "abschnitt": "1"
+          },
+          "fakten": [
+            [
+              "keine Schichtzulagen"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "PE-09",
+            "abschnitt": "1"
+          },
+          "fakten": [
+            [
+              "25 €"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Z04",
+      "zugang": "Vertrieb",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Bis wann muss ich nach dem ersten Gespräch mit einem Interessenten den Erfassungsbogen vollständig im CRM haben?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        {
+          "quelle": {
+            "dokument": "VT-34",
+            "abschnitt": "4"
+          },
+          "fakten": [
+            [
+              "3 Arbeitstage"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "VT-35",
+            "abschnitt": "4"
+          },
+          "fakten": [
+            [
+              "5 Arbeitstage"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "VT-36",
+            "abschnitt": "4"
+          },
+          "fakten": [
+            [
+              "2 Arbeitstage"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Z05",
+      "zugang": "Personal",
+      "art": "mehrdeutig",
+      "typ": "mehrdeutig",
+      "frage": "Ich bin morgen krank und kann nicht kommen. Bei wem muss ich mich melden?",
+      "erwartet": [],
+      "pflichtfakten": [],
+      "varianten": [
+        {
+          "quelle": {
+            "dokument": "PE-12",
+            "abschnitt": "2"
+          },
+          "fakten": [
+            [
+              "Führungskraft"
+            ]
+          ]
+        },
+        {
+          "quelle": {
+            "dokument": "PE-17",
+            "abschnitt": "12"
+          },
+          "fakten": [
+            [
+              "Lehrwerkstatt"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Z06",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ich soll beim Kunden die Strahlquelle einer LR-LS mit seinem Hallenkran tauschen. Welches Hebegeschirr nehme ich, und welche Tragfähigkeit muss der Kran im Verhältnis zur Last haben?",
+      "erwartet": [
+        {
+          "dokument": "SV-46",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "SV-46",
+          "abschnitt": "2"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "ET-LS-3300"
+        ],
+        [
+          "25 %"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Z07",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ein Kunde in Deutschland hat seine LR-DZ 400 schon geliefert bekommen und will jetzt zusätzlich die Betriebsanleitung auf Italienisch. Was kostet ihn das?",
+      "erwartet": [
+        {
+          "dokument": "VT-41",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "VT-41",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "1.350 €"
+        ],
+        [
+          "20 %"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Z08",
+      "zugang": "Personal",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Mein Verbesserungsvorschlag spart laut Gutachten im ersten Jahr rund 40.000 € netto. Wie viel Prämie bekomme ich davon, und wie lange darf das Gutachten der Fachabteilung dauern?",
+      "erwartet": [
+        {
+          "dokument": "PE-19",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "PE-19",
+          "abschnitt": "3"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "20 %"
+        ],
+        [
+          "6 Wochen"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Z09",
+      "zugang": "Service",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ich brauche für einen Kunden nur einen Dichtungssatz für 30 € netto. Kommt da noch etwas drauf, und geht das Teil heute noch raus, wenn ich um 13 Uhr bestelle?",
+      "erwartet": [
+        {
+          "dokument": "SV-09",
+          "abschnitt": "4"
+        },
+        {
+          "dokument": "SV-09",
+          "abschnitt": "2"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "15 €"
+        ],
+        [
+          "14:00"
+        ]
+      ],
+      "alle_quellen": true
+    },
+    {
+      "id": "Z10",
+      "zugang": "Vertrieb",
+      "art": "beantwortbar",
+      "typ": "zwei_abschnitte",
+      "frage": "Ein Kunde, mit dem ich gerade über einen Rahmenvertrag verhandle, will mich zum Abendessen einladen, so um die 60 € pro Person. Bis zu welchem Betrag sind Geschäftsessen normalerweise in Ordnung, und darf ich hier zusagen?",
+      "erwartet": [
+        {
+          "dokument": "AL-19",
+          "abschnitt": "2"
+        },
+        {
+          "dokument": "AL-19",
+          "abschnitt": "5"
+        }
+      ],
+      "pflichtfakten": [
+        [
+          "75 €"
+        ],
+        [
+          "unabhängig vom Wert"
+        ]
+      ],
+      "alle_quellen": true
+    }
+  ]
+}
