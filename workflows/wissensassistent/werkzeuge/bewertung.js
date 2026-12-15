@@ -1,6 +1,7 @@
-// Wissensassistent, Kernlogik: eine Testfrage bewerten und die Messreihe zusammenfassen - fester Code, kein Modell.
+// Wissensassistent, Werkzeug der Messreihe: eine Testfrage bewerten und die Messreihe zusammenfassen - fester Code, kein Modell.
 //
-// Braucht korpus.js (koSichtbar) und zitate.js (ziPruefe) im Code-Node davor, unter Node per require.
+// Laeuft nicht im Workflow (seit 15.12.2026 in werkzeuge/, Entscheidung Elias). Braucht koSichtbar (kern/korpus.js) und ziPruefe
+// (kern/zitate.js): im selben Kontext davor geladen oder unter Node per require.
 // Testfrage (beispiele/testfragen.json): { id, zugang, art, frage, erwartet: [{ dokument, abschnitt }],
 //   pflichtfakten: [[Schreibweise, ...], ...] } mit art "beantwortbar", "ohne_antwort" oder "fremde_abteilung".
 // Ergebnis eines Laufs: { treffer: [{ dokument, abteilung, abschnitte }] (Suchreihenfolge, vor der Schwelle),
@@ -21,10 +22,10 @@
 // "erfunden" immer 0 und die Messung saehe den Fehler nicht.
 
 if (typeof koSichtbar === 'undefined' && typeof require === 'function') {
-  var { koSichtbar } = require('./korpus.js');
+  var { koSichtbar } = require('../kern/korpus.js');
 }
 if (typeof ziPruefe === 'undefined' && typeof require === 'function') {
-  var { ziPruefe } = require('./zitate.js');
+  var { ziPruefe } = require('../kern/zitate.js');
 }
 
 var BW_ARTEN = ['beantwortbar', 'ohne_antwort', 'fremde_abteilung'];

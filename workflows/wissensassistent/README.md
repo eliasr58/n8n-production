@@ -24,10 +24,14 @@ Richtlinien. Der Wissensassistent beantwortet Fragen aus diesen Unterlagen, und 
 | `beispiele/korpus/` | 32 Dokumente: 6 „Allgemein“ (für alle sichtbar), 12 Service, 7 Vertrieb, 7 Personal |
 | `beispiele/testfragen.json` | 50 Fragen: 35 beantwortbar, 10 ohne Antwort im Korpus, 5 aus einer fremden Abteilung |
 | `kern/korpus.js` | Dokument lesen, Sichtbarkeit je Zugang (dieselbe Regel wie der SQL-Filter) |
-| `kern/chunking.js` | Zerlegung A (feste Länge mit Überlappung), B (je Abschnitt), C (je Abschnitt mit Titel davor) |
+| `werkzeuge/chunking.js` | Zerlegung A (feste Länge mit Überlappung), B (je Abschnitt), C (je Abschnitt mit Titel davor); nur beim Einlesen |
 | `kern/schwelle.js` | feste Schwelle, fester Text bei zu wenig Gefundenem |
 | `kern/zitate.js` | Quellenangaben lesen; eine Antwort ohne Zitat oder mit nicht geliefertem Zitat wird nicht gezeigt |
-| `kern/bewertung.js` | Bewertung einer Testfrage und der Messreihe, fester Code, kein Modell als Richter |
+| `kern/system.js` | Systemtext, Nachricht und Anfrage an Claude (eine Quelle mit der Messreihe) |
+| `kern/zugang.js` | feste Tabelle Login → Abteilung, Frage höchstens 500 Zeichen |
+| `kern/kosten.js` | Preise, Budgetgrenze, fester Hinweis ohne Modellaufruf |
+| `kern/antwort.js` | Antwortform mit festen Texten für Absage, Hinweis, Fehler |
+| `werkzeuge/bewertung.js` | Bewertung einer Testfrage und der Messreihe, fester Code, kein Modell als Richter; nur in der Messung |
 
 ## Wie bewertet wird
 

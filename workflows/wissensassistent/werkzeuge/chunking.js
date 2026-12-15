@@ -1,6 +1,6 @@
 // Wissensassistent, Kernlogik: Dokumente in Suchstuecke zerlegen - drei Varianten fuer die Messreihe.
 //
-// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Eingabe ist ein Dokument aus koLies (korpus.js).
+// Werkzeug zum Einlesen (seit 15.12.2026 in werkzeuge/, laeuft nicht im Workflow). Ohne Abhaengigkeit. Eingabe ist ein Dokument aus koLies (korpus.js).
 // Jedes Stueck traegt Dokument, Abteilung und die Abschnitte, die es beruehrt; daraus entsteht die Quellenangabe.
 // Ein Stueck gehoert immer zu genau einem Dokument und damit zu genau einer Abteilung (der SQL-Filter haengt daran).
 //

@@ -2,7 +2,7 @@
 // bewertung.js: Treffer unter den ersten 5, korrekt, erfunden, Leck, Kosten - fester Code nach der Entscheidung vom 14.12.2026.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bw = require('../kern/bewertung.js');
+const bw = require('../werkzeuge/bewertung.js');
 const h = require('./hilfen.js');
 
 const fragen = h.testfragen();

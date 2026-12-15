@@ -2,7 +2,7 @@
 // chunking.js: drei Varianten, jede Variante deckt den ganzen Text ab und jedes Stueck kennt Dokument, Abteilung, Abschnitte.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const ch = require('../kern/chunking.js');
+const ch = require('../werkzeuge/chunking.js');
 const h = require('./hilfen.js');
 
 const doks = h.korpus();

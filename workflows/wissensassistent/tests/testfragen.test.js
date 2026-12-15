@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ko = require('../kern/korpus.js');
-const bw = require('../kern/bewertung.js');
+const bw = require('../werkzeuge/bewertung.js');
 const h = require('./hilfen.js');
 
 const doks = h.korpus();
