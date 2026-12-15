@@ -2,8 +2,8 @@
 id: AL-11
 titel: Hausordnung Werk Haselbach
 abteilung: Allgemein
-fassung: 4
-stand: 2026-04-20
+fassung: 5
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -19,7 +19,7 @@ Personen und Fahrzeuge kommen ausschließlich über Tor 1; Tor 2 am Mühlweg ist
 
 ## 3 Öffnungszeiten der Hallen
 
-Die Hallen H1 bis H3 sind montags bis freitags von 5:45 bis 22:15 Uhr geöffnet, der Verwaltungstrakt von 6:00 bis 18:00 Uhr. Arbeiten am Wochenende sind bis Mittwoch, 15:00 Uhr, bei der Werkleitung Haselbach anzumelden, weil der Wachdienst am Donnerstag eingeteilt wird. Am Wochenende ist die Pforte nicht besetzt; angemeldete Personen öffnet der Wachdienst.
+Die Hallen H1 bis H3 sind montags bis freitags von 5:15 bis 22:15 Uhr geöffnet, der Verwaltungstrakt von 6:00 bis 18:00 Uhr. Hallen mit Schichtbetrieb sind darüber hinaus während der Schichten geöffnet. Arbeiten am Wochenende sind bis Mittwoch, 15:00 Uhr, bei der Werkleitung Haselbach anzumelden, weil der Wachdienst am Donnerstag eingeteilt wird. Am Wochenende ist die Pforte nicht besetzt; angemeldete Personen öffnet der Wachdienst.
 
 ## 4 Rauchen und Zündquellen
 
@@ -45,7 +45,7 @@ In der Lackierkabine in Halle H3 und im Gefahrstofflager sind Mobiltelefone, Feu
 
 | Regel | Werk Haselbach |
 |---|---|
-| Hallen geöffnet | Mo–Fr 5:45 bis 22:15 Uhr |
+| Hallen geöffnet | Mo–Fr 5:15 bis 22:15 Uhr, bei Schichtbetrieb während der Schichten |
 | Verwaltungstrakt geöffnet | Mo–Fr 6:00 bis 18:00 Uhr |
 | Anmeldung Wochenendarbeit | bis Mittwoch 15:00 Uhr |
 | Unterweisung Fremdfirmen | 30 Minuten |

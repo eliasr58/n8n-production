@@ -2,8 +2,8 @@
 id: SV-63
 titel: Inspektionscheckliste Flachschleifmaschine LR-FS
 abteilung: Service
-fassung: 3
-stand: 2026-11-18
+fassung: 4
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -108,7 +108,7 @@ Isolationswiderstand und Schutzleiter werden mit dem Prüfgerät gemessen, wenn 
 - Schaltschrank-Klimagerät auf Funktion prüfen
 - Kabel und Energieketten auf Scheuerstellen prüfen
 - Einbaudatum der Pufferbatterie der Steuerung prüfen, nach 3 Jahren tauschen
-- Datensicherung der Steuerung nach SV-66 erstellen
+- Datensicherung der Steuerung nach SV-52 erstellen
 - Meldungsprotokoll der Steuerung seit der letzten Inspektion auswerten
 
 ## 11 Schutzeinrichtungen

@@ -28,6 +28,9 @@
 //   antworten --lauf L --modell claude|qwen  Antworten auf die gelieferten Stuecke (bezahlt)
 //   auswerten --lauf L                       Bewertung mit werkzeuge/bewertung.js nach daten/auswertung_L.json
 //   sql-zeit --variante V --modus vektor|hybrid   SQL mit \\timing je Frage (als wissen_app) nach daten/roh/zeit_<SATZ>_V_M.sql
+//   sql-ersetzen --datei D                   ein Dokument (md oder pdf) zerlegen (A, B, C), einbetten und SQL fuer das Ersetzen in
+//                                            EINER Transaktion (alte Stuecke und Kopf weg, neue rein; als wissen_import) nach daten/roh/ersetzen_<ID>.sql
+//   sql-frage --zugang Z --frage F [--variante C] [--name N]  eine Frage einbetten, SQL der Suche (als wissen_app) nach daten/roh/frage_<N>.sql
 //   kosten                                   Summe der Kostenbuchungen
 
 import fs from 'node:fs';
@@ -120,12 +123,22 @@ function ionosToken() {
   if (!t) abbruch('IONOS_API_TOKEN ist nicht gesetzt');
   return t;
 }
+// HTTP 429 (Drossel von IONOS, gemessen 15.12.2026 nach rund 70 Anfragen in Folge): warten und wiederholen, hoechstens 8-mal
+// (Wartezeit aus Retry-After, sonst 5, 10, 20 ... hoechstens 60 s). Fehlertexte ohne lange Ziffernfolgen (Vertragsnummer).
 async function ionos(pfad, body) {
-  const r = await fetch(IONOS + pfad, { method: 'POST',
-    headers: { Authorization: 'Bearer ' + ionosToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const text = await r.text();
-  if (!r.ok) abbruch('IONOS ' + pfad + ' HTTP ' + r.status + ': ' + text.slice(0, 300));
-  return JSON.parse(text);
+  for (let versuch = 0; ; versuch++) {
+    const r = await fetch(IONOS + pfad, { method: 'POST',
+      headers: { Authorization: 'Bearer ' + ionosToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const text = await r.text();
+    if (r.status === 429 && versuch < 8) {
+      const warte = Math.min(60, Number(r.headers.get('retry-after')) || 5 * 2 ** versuch);
+      console.error('IONOS 429, warte ' + warte + ' s (Versuch ' + (versuch + 1) + ')');
+      await new Promise((ok) => setTimeout(ok, warte * 1000));
+      continue;
+    }
+    if (!r.ok) abbruch('IONOS ' + pfad + ' HTTP ' + r.status + ': ' + text.slice(0, 300).replace(/\d{5,}/g, '<ZAHL>'));
+    return JSON.parse(text);
+  }
 }
 
 // ---------------------------------------------------------------- Embeddings
@@ -421,6 +434,50 @@ function auswerten() {
     mittlereAntwortzeitMs: z.mittlereAntwortzeitMs, stops: z.stops, leck: z.leck }));
 }
 
+function dokumentSql(d, stuecke) {
+  const z = ['INSERT INTO wissen.dokumente (id, titel, abteilung, fassung, stand) VALUES ('
+    + [sq(d.id), sq(d.titel), sq(d.abteilung), sq(d.fassung), d.stand ? sq(d.stand) + '::date' : 'NULL'].join(', ') + ');'];
+  for (const s of stuecke) {
+    z.push('INSERT INTO wissen.stuecke (id, dokument, variante, nr, abschnitte, text, einbettung, modell) VALUES ('
+      + [sq(s.id), sq(s.dokument), sq(s.variante), s.nr, 'ARRAY[' + s.abschnitte.map(sq).join(',') + ']::text[]',
+        sq(s.text), vek(s.einbettung), sq(s.modell)].join(', ') + ');');
+  }
+  return z;
+}
+
+async function sqlErsetzen() {
+  const datei = arg('datei');
+  const roh = datei.endsWith('.pdf') ? require(path.join(PROJEKT, 'werkzeuge/pdf.js')).pdLies(datei) : fs.readFileSync(datei, 'utf8');
+  const d = ko.koLies(roh);
+  const stuecke = ch.CH_VARIANTEN.flatMap((v) => ch.chZerlege(d, v));
+  const vek = await einbettenTexte(EMBED, stuecke.map((s) => s.text), 'ersetzen', d.id);
+  stuecke.forEach((s, i) => Object.assign(s, { modell: EMBED, einbettung: vek[i] }));
+  const z = ['BEGIN;',
+    'DELETE FROM wissen.stuecke WHERE dokument = ' + sq(d.id) + ';',
+    'DELETE FROM wissen.dokumente WHERE id = ' + sq(d.id) + ';',
+    ...dokumentSql(d, stuecke),
+    "SELECT 'ersetzt', d.id, d.fassung, (SELECT count(*) FROM wissen.stuecke s WHERE s.dokument = d.id) FROM wissen.dokumente d WHERE d.id = "
+      + sq(d.id) + ';',
+    'COMMIT;'];
+  const aus = path.join(ROH, 'ersetzen_' + d.id + '.sql');
+  fs.writeFileSync(aus, z.join('\n') + '\n');
+  console.log(path.relative(DATEN, aus) + ': ' + d.id + ' Fassung ' + d.fassung + ', ' + stuecke.length + ' Stuecke ('
+    + ch.CH_VARIANTEN.map((v) => v + ' ' + stuecke.filter((s) => s.variante === v).length).join(', ') + ')');
+}
+
+async function sqlFrage() {
+  const zugang = arg('zugang');
+  const frage = arg('frage');
+  const variante = arg('variante', false) || 'C';
+  const name = arg('name', false) || 'probe';
+  const [v] = await einbettenTexte(EMBED, [frage], 'frage', name);
+  const sql = 'SELECT row_number() OVER () AS rang, dokument, abschnitte, round((1 - abstand)::numeric, 4) AS aehnlichkeit, left(replace(text, chr(10), \' \'), 160) AS text FROM wissen.suche('
+    + [sq(zugang), vek(v), K, sq(variante), 'NULL'].join(', ') + ');';
+  const aus = path.join(ROH, 'frage_' + name + '.sql');
+  fs.writeFileSync(aus, sql + '\n');
+  console.log(path.relative(DATEN, aus) + ': ' + zugang + ', Variante ' + variante);
+}
+
 function sqlZeit() {
   const variante = arg('variante');
   const modus = arg('modus');
@@ -438,7 +495,7 @@ function sqlZeit() {
 
 // ---------------------------------------------------------------- Start
 const befehl = process.argv[2];
-const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, kalibrieren, antworten, auswerten,
+const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, 'sql-ersetzen': sqlErsetzen, 'sql-frage': sqlFrage, kalibrieren, antworten, auswerten,
   kosten: () => console.log('Kosten gesamt: ' + kostenSumme().toFixed(8) + ' EUR (Grenze ' + GRENZE_EUR + ' EUR)') };
 if (!tabelle[befehl]) abbruch('Unterbefehl: ' + Object.keys(tabelle).join(', '));
 await tabelle[befehl]();

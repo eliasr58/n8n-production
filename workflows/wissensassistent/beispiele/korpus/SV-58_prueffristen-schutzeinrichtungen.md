@@ -2,8 +2,8 @@
 id: SV-58
 titel: Prüffristen für Schutzeinrichtungen und Schutztüren
 abteilung: Service
-fassung: 2
-stand: 2026-07-08
+fassung: 3
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -23,12 +23,12 @@ Prüfungen durch den Service führt nur eine befähigte Person durch. Das ist ei
 |---|---|---|
 | Schutztür mit Zuhaltung LR-DZ | 12 Monate | befähigte Person Service |
 | Schutztür mit Zuhaltung LR-FS | 12 Monate | befähigte Person Service |
-| Kabinentür mit Zuhaltung LR-LS | 6 Monate | befähigte Person Service |
-| Laserschutzfenster der Kabine LR-LS | 6 Monate | befähigte Person Service |
-| Sichtscheibe in der Schutztür LR-DZ | 12 Monate, Austausch nach 8 Jahren | befähigte Person Service |
+| Kabinentür mit Zuhaltung LR-LS | 12 Monate | befähigte Person Service |
+| Laserschutzfenster der Kabine LR-LS | 12 Monate | befähigte Person Service |
+| Sichtscheibe in der Schutztür LR-DZ | 12 Monate, Austausch nach 3 Jahren | befähigte Person Service |
 | Schutzhaube der Schleifscheibe LR-FS | 12 Monate | befähigte Person Service |
 | Schutzhaube der Schleifscheibe LR-FS | bei jedem Scheibenwechsel | Bedienpersonal des Kunden |
-| Trittmatte am Wechseltisch LR-LS | 6 Monate | befähigte Person Service |
+| Trittmatte am Wechseltisch LR-LS | 12 Monate | befähigte Person Service |
 | Not-Halt-Taster aller Baureihen | 12 Monate | befähigte Person Service |
 | Zustimmtaster am Handbediengerät | 12 Monate | befähigte Person Service |
 | Funktion der Schutztür im Alltag | arbeitstäglich | Bedienpersonal des Kunden |

@@ -2,8 +2,8 @@
 id: SV-41
 titel: Servicefahrzeug: Ausstattung und Mindestbestand
 abteilung: Service
-fassung: 3
-stand: 2026-04-08
+fassung: 4
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -39,7 +39,7 @@ Für den Bestand ist der Techniker verantwortlich, dem das Fahrzeug zugeteilt is
 | Teil | Menge |
 |---|---|
 | Spannkraftmessgerät für Backenfutter | 1 Stück |
-| Backenschrauben-Satz LR-DZ ET-DZ-1180 | 2 Satz |
+| Backenschrauben-Satz LR-DZ ET-DZ-1185 | 2 Satz |
 | Abstreifer Werkzeugrevolver LR-DZ ET-DZ-1195 | 4 Stück |
 | Abrichtdiamant LR-FS ET-FS-2214 | 2 Stück |
 | Flanschabzieher LR-FS ET-FS-2230 | 1 Stück |

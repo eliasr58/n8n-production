@@ -2,8 +2,8 @@
 id: SV-49
 titel: Schleifscheiben bei LR-FS: Lagerung, Aufspannen und Probelauf
 abteilung: Service
-fassung: 3
-stand: 2026-08-12
+fassung: 4
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -19,7 +19,7 @@ Aufgespannt werden nur Scheiben mit lesbarer Kennzeichnung: Abmessungen, Spezifi
 
 ## 3 Lagerung
 
-Das zentrale Scheibenlager der Servicetechnik befindet sich im Werk Haselbach, Halle 3. Gelagert wird trocken und frostfrei zwischen 5 und 30 °C bei einer relativen Luftfeuchte unter 65 %. Scheiben ab 400 mm Durchmesser stehen senkrecht in Regalfächern mit Auflage und können nicht rollen. Dünne Scheiben unter 20 mm Breite liegen waagerecht auf ebener Unterlage, höchstens 10 Stück übereinander mit Zwischenlage. Es gilt: zuerst eingelagert, zuerst entnommen.
+Das zentrale Scheibenlager der Servicetechnik befindet sich im Werk Haselbach, Halle H2. Gelagert wird trocken und frostfrei zwischen 5 und 30 °C bei einer relativen Luftfeuchte unter 65 %. Scheiben ab 400 mm Durchmesser stehen senkrecht in Regalfächern mit Auflage und können nicht rollen. Dünne Scheiben unter 20 mm Breite liegen waagerecht auf ebener Unterlage, höchstens 10 Stück übereinander mit Zwischenlage. Es gilt: zuerst eingelagert, zuerst entnommen.
 
 ## 4 Lagerdauer nach Bindungsart
 
@@ -39,7 +39,7 @@ Die Scheibe wird nur mit den Originalflanschen der Baureihe aufgespannt: Flansch
 
 ## 8 Auswuchten
 
-Bei LR-FS 400 und LR-FS 600 wird jede Scheibe ab 300 mm Durchmesser vor dem Einbau auf dem Auswuchtbock vorgewuchtet. Bei LR-FS 1000 wird jede Scheibe vorgewuchtet, unabhängig vom Durchmesser. Nach dem Einbau folgt das Feinwuchten mit dem Wuchtsystem der Maschine. Die zulässige Restunwucht steht im Maschinendokument der Baureihe.
+Bei LR-FS 400 und LR-FS 600 wird jede neue Scheibe vor dem Einbau auf dem Auswuchtbock vorgewuchtet. Bei LR-FS 1000 wird jede Scheibe vorgewuchtet, unabhängig vom Durchmesser. Nach dem Einbau folgt das Feinwuchten mit dem Wuchtsystem der Maschine. Die zulässige Restunwucht steht im Maschinendokument der Baureihe.
 
 ## 9 Probelauf
 
@@ -51,7 +51,7 @@ Nach dem Probelauf wird die Scheibe abgerichtet. Der Einkorndiamant wird regelm�
 
 ## 11 Schutzhaube
 
-Die Schutzhaube wird nur zum Scheibenwechsel geöffnet und nie entfernt, solange eine Scheibe aufgespannt ist. Die Haubenverstellung wird nachgeführt, sobald der Spalt zwischen Haube und Scheibenumfang mehr als 10 mm beträgt. Eine verformte oder angerissene Schutzhaube führt zur sofortigen Sperrung der Maschine.
+Die Schutzhaube wird nur zum Scheibenwechsel geöffnet und nie entfernt, solange eine Scheibe aufgespannt ist. Die Haubenverstellung wird nach dem Abrichten so nachgeführt, dass der Spalt zwischen Haube und Scheibenumfang höchstens 5 mm beträgt. Eine verformte oder angerissene Schutzhaube führt zur sofortigen Sperrung der Maschine.
 
 ## 12 Aussondern und Scheibenbruch
 
@@ -63,7 +63,7 @@ Die Werte für LR-FS 1000 sind bewusst höher; sie nicht auf die kleineren Baure
 
 | Anlass | LR-FS 400 und LR-FS 600 | LR-FS 1000 |
 |---|---|---|
-| Neue Scheibe, Probelauf | mindestens 3 Minuten | mindestens 5 Minuten |
+| Neue Scheibe, Probelauf | LR-FS 400: mindestens 2 Minuten; LR-FS 600: mindestens 3 Minuten | mindestens 5 Minuten |
 | Wieder aufgespannte Scheibe, Probelauf | mindestens 1 Minute | mindestens 2 Minuten |
 | Erste Scheibe nach einem Scheibenbruch, Probelauf | mindestens 5 Minuten | mindestens 10 Minuten |
-| Vorwuchten auf dem Auswuchtbock | ab 300 mm Durchmesser | immer |
+| Vorwuchten auf dem Auswuchtbock | jede neue Scheibe | immer |

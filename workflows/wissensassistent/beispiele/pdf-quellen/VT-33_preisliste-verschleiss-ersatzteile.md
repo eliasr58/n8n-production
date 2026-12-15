@@ -2,8 +2,8 @@
 id: VT-33
 titel: Preisliste Verschleiß- und Ersatzteile 2027
 abteilung: Vertrieb
-fassung: 1
-stand: 2026-12-01
+fassung: 2
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -24,7 +24,7 @@ Die Preise gelten für Bestellungen mit Eingang vom 1. Januar 2027 bis zum 31. D
 | ET-DZ-1104 | Spannbacken weich, Satz mit 3 Stück | LR-DZ 250 und LR-DZ 400 | 186,00 € |
 | ET-DZ-1180 | Spannbacken weich, Satz mit 3 Stück | LR-DZ 630 | 264,00 € |
 | ET-DZ-2310 | Abstreifer Führungsbahn Z-Achse | alle LR-DZ | 42,50 € |
-| ET-DZ-4021 | Sichtscheibe Arbeitsraumtür | LR-DZ 400 | 395,00 € |
+| ET-DZ-4031 | Sichtscheibe Arbeitsraumtür | LR-DZ 400 | 395,00 € |
 | ET-FS-1012 | Schleifscheibe Edelkorund, Standardkörnung | LR-FS 400 und LR-FS 600 | 118,00 € |
 | ET-FS-1015 | Schleifscheibe Edelkorund, Standardkörnung | LR-FS 1000 | 172,00 € |
 | ET-FS-2040 | Abrichtdiamant Einkorn | alle LR-FS | 89,00 € |

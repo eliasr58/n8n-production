@@ -2,8 +2,8 @@
 id: SV-48
 titel: Laserschutz bei Servicearbeiten an LR-LS-Anlagen
 abteilung: Service
-fassung: 4
-stand: 2026-10-27
+fassung: 5
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -51,7 +51,7 @@ Jede Brille wird vor dem Einsatz auf Kratzer, Risse und Verfärbung geprüft. Ei
 
 ## 9 Sicherheitskreis und Kabine
 
-Türschalter und Sicherheitskreis dürfen nie überbrückt werden; Servicebetrieb ist nur über den Schlüsselschalter zulässig. Nach jedem Eingriff in den Sicherheitskreis wird jede Kabinentür einzeln geprüft. Die Prüffristen der Kabine unterscheiden sich je Baureihe: Bei LR-LS 3015 und LR-LS 4020 wird der Sicherheitskreis bei jedem Wartungseinsatz, mindestens jährlich, geprüft. Bei LR-LS 6025 mit zwei Kabinentüren und Wechseltischdurchreiche gilt eine Frist von 6 Monaten. Laserschutzfenster mit Kratzern oder Brandspuren führen zur sofortigen Sperrung der Anlage, bis das Fenster gegen ein Originalteil getauscht ist.
+Türschalter und Sicherheitskreis dürfen nie überbrückt werden; Servicebetrieb ist nur über den Schlüsselschalter zulässig. Nach jedem Eingriff in den Sicherheitskreis wird jede Kabinentür einzeln geprüft. Bei LR-LS 3015, LR-LS 4020 und LR-LS 6025 wird der Sicherheitskreis bei jedem Wartungseinsatz, mindestens jährlich, geprüft. Laserschutzfenster mit Kratzern oder Brandspuren führen zur sofortigen Sperrung der Anlage, bis das Fenster gegen ein Originalteil getauscht ist.
 
 ## 10 Vorgehen bei möglicher Augenexposition
 

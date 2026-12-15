@@ -2,8 +2,8 @@
 id: VT-31
 titel: Referenzkunden und Referenzbesuche
 abteilung: Vertrieb
-fassung: 1
-stand: 2025-11-17
+fassung: 2
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -11,11 +11,11 @@ erfunden: ja (Beispieldaten, keine echte Firma)
 
 ## 1 Referenzkunde
 
-Referenzkunde kann werden, wer eine Maschine von Lindachried seit mindestens 6 Monaten in der Produktion einsetzt. Grundlage ist eine schriftliche Referenzvereinbarung mit einer Laufzeit von 2 Jahren, die der Gebietsverkauf mit dem Kunden schließt. Die Vereinbarung regelt, ob der Kunde Besuche empfängt, ob er namentlich genannt werden darf und ob er gegenüber Vergabestellen als Referenz dienen will.
+Referenzkunde kann werden, wer eine Maschine von Lindachried seit mindestens 6 Monaten in der Produktion einsetzt. Grundlage ist die schriftliche Einverständniserklärung des Kunden (Referenzvereinbarung), mit der ihn das Marketing in den Referenzkundenpool aufnimmt (VT-45); der Kunde kann sie jederzeit ohne Angabe von Gründen widerrufen. Die Vereinbarung regelt, ob der Kunde Besuche empfängt, ob er namentlich genannt werden darf und ob er gegenüber Vergabestellen als Referenz dienen will.
 
 ## 2 Referenzliste
 
-Der Vertriebsinnendienst führt die Referenzliste im CRM und aktualisiert sie zweimal im Jahr, im Januar und im Juli. Ziel ist, je Baureihe LR-DZ, LR-FS und LR-LS mindestens 3 Referenzkunden in Deutschland zu haben, darunter je Baureihe mindestens einen mit der größten Baugröße.
+Das Marketing führt die Referenzliste im CRM als Referenzkundenpool (VT-45) und überprüft sie jährlich zum 30. Juni. Ziel ist, je Baureihe LR-DZ, LR-FS und LR-LS mindestens 3 Referenzkunden in Deutschland zu haben, darunter je Baureihe mindestens einen mit der größten Baugröße.
 
 ## 3 Referenzbesuche
 

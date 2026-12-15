@@ -2,8 +2,8 @@
 id: SV-46
 titel: Kranarbeiten und Anschlagmittel
 abteilung: Service
-fassung: 4
-stand: 2026-07-14
+fassung: 5
+stand: 2026-12-15
 erfunden: ja (Beispieldaten, keine echte Firma)
 ---
 
@@ -33,7 +33,7 @@ Die Prüffristen unterscheiden sich je Anschlagmittel; die Sonderanschlagmittel 
 | über 5 t | Kettengehänge vierstrangig oder Traverse | jährlich, Traverse mit Prüfbuch |
 | Bauteile mit Gewindeanschlagpunkt | Anschlagwirbel | Gewinde vor jedem Einsatz, jährlich |
 | Schleifscheiben LR-FS über 20 kg | Scheibenhebevorrichtung ET-FS-2250 | halbjährlich |
-| Futter LR-DZ über 25 kg | Futterhebevorrichtung ET-DZ-1310 | jährlich |
+| Futter LR-DZ über 20 kg | Futterhebevorrichtung ET-DZ-1310 | jährlich |
 | Strahlquelle LR-LS | Hebegeschirr ET-LS-3300 | jährlich und nach jeder Überlast |
 
 ## 5 Ablegereife
