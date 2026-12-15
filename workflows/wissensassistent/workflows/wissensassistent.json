@@ -28,38 +28,33 @@
       }
     },
     {
-      "id": "3f4f84c0-578a-479b-8098-1746b4752137",
-      "name": "Login gültig?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        440,
-        300
-      ],
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "aa342a85-3c40-42a3-b861-67383380960d",
-              "leftValue": "={{ $json.weiter }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
+        "jsCode": "// Wissensassistent, Kernlogik: Wer fragt, und ist die Frage zulaessig? Entschieden im Code, vor jeder bezahlten Anfrage.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Der Login kommt aus der Kopfzeile, die Caddy nach der Anmeldung setzt, nie aus einem Eingabefeld. Die feste Tabelle\n//   ZU_LOGINS ordnet ihm genau eine Abteilung zu. Ein unbekannter Login bekommt den festen Absagetext.\n// - \"Allgemein\" ist kein Zugang; Allgemein-Dokumente sieht jeder Login (Filter in wissen.suche, gleiche Regel wie koSichtbar).\n// - Die Frage ist Text mit 1 bis ZU_MAX_ZEICHEN Zeichen nach dem Abschneiden der Leerraender. Sonst fester Absagetext,\n//   ohne Modellaufruf.\n\nvar ZU_LOGINS = { 'demo-vertrieb': 'Vertrieb', 'demo-service': 'Service', 'demo-personal': 'Personal' };\nvar ZU_MAX_ZEICHEN = 500;\nvar ZU_ABSAGE_LOGIN = 'Dieser Zugang ist für den Wissensassistenten nicht freigegeben.';\nvar ZU_ABSAGE_FRAGE = 'Bitte stellen Sie eine Frage mit höchstens 500 Zeichen.';\n\n// Login -> Abteilung; unbekannt oder kein Text -> null\nfunction zuAbteilung(login) {\n  return typeof login === 'string' && Object.prototype.hasOwnProperty.call(ZU_LOGINS, login) ? ZU_LOGINS[login] : null;\n}\n\n// -> { ok, login, abteilung, frage, grund, text }; grund 'ok' | 'login_unbekannt' | 'frage_leer' | 'frage_zu_lang'\nfunction zuPruefe(login, frage) {\n  const abteilung = zuAbteilung(login);\n  if (!abteilung) return { ok: false, login: null, abteilung: null, frage: null, grund: 'login_unbekannt', text: ZU_ABSAGE_LOGIN };\n  const f = typeof frage === 'string' ? frage.trim() : '';\n  if (!f) return { ok: false, login, abteilung, frage: null, grund: 'frage_leer', text: ZU_ABSAGE_FRAGE };\n  if ([...f].length > ZU_MAX_ZEICHEN) return { ok: false, login, abteilung, frage: null, grund: 'frage_zu_lang', text: ZU_ABSAGE_FRAGE };\n  return { ok: true, login, abteilung, frage: f, grund: 'ok', text: null };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZU_LOGINS, ZU_MAX_ZEICHEN, ZU_ABSAGE_LOGIN, ZU_ABSAGE_FRAGE, zuAbteilung, zuPruefe };\n}\n\n// Wissensassistent, Kernlogik: Was kostet eine Anfrage, und reicht das Budget noch? Entschieden im Code.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Budget 10 EUR fuer alles, einschliesslich Messreihe und Demo (seit 15.12.2026, Ausbau V2; vorher 5 EUR). Den Rest liefert\n//   wissen.kostenrest() (10 EUR minus alle Buchungen in wissen.zaehler); KS_GRENZE_EUR nennt dieselbe Zahl. Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext\n//   KS_HINWEIS, ohne Claude-Aufruf.\n// - Preise in EUR je 1 Mio. Token wie in der Messreihe (messung.mjs): Embedding BGE-M3 bei IONOS 0,02; Claude 2,00 Eingabe,\n//   10,00 Ausgabe (USD-Preise 1:1 als EUR, eher zu hoch). Ist die Verbrauchsangabe einer Claude-Antwort unlesbar, wird der\n//   schlimmste Fall gebucht (KS_CLAUDE_SCHLIMMSTER_FALL_EUR), nie 0.\n\nvar KS_GRENZE_EUR = 10;\nvar KS_MIN_REST_EUR = 0.10;\nvar KS_PREIS = { embed: { ein: 0.02 }, claude: { ein: 2.00, aus: 10.00 } };\nvar KS_CLAUDE_SCHLIMMSTER_FALL_EUR = 0.05;\nvar KS_HINWEIS = 'Das Kostenbudget dieser Demo ist ausgeschöpft. Es werden keine weiteren Fragen an das Sprachmodell gestellt.';\n\n// Zahl oder Zahl als Text -> Zahl; sonst null\nfunction ksZahl(x) {\n  const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;\n  return typeof n === 'number' && Number.isFinite(n) ? n : null;\n}\n\n// auf 8 Nachkommastellen (wie numeric(12,8) in wissen.zaehler)\nfunction ksRunde(eur) {\n  return Math.round(eur * 1e8) / 1e8;\n}\n\n// Rest aus wissen.kostenrest() -> reicht er fuer eine weitere Frage?\nfunction ksRestReicht(rest) {\n  const r = ksZahl(rest);\n  return r !== null && r >= KS_MIN_REST_EUR;\n}\n\n// usage der Embedding-Antwort (OpenAI-Form) -> EUR; unlesbar -> 0 (Bruchteile eines Cents, gemessen 0,0000004 EUR je Frage)\nfunction ksEmbedding(usage) {\n  const t = usage ? ksZahl(usage.total_tokens !== undefined ? usage.total_tokens : usage.prompt_tokens) : null;\n  return t !== null && t >= 0 ? ksRunde(t / 1e6 * KS_PREIS.embed.ein) : 0;\n}\n\n// usage der Messages-API -> EUR; unlesbar -> schlimmster Fall\nfunction ksClaude(usage) {\n  const ein = usage ? ksZahl(usage.input_tokens) : null;\n  const aus = usage ? ksZahl(usage.output_tokens) : null;\n  if (ein === null || aus === null || ein < 0 || aus < 0) return KS_CLAUDE_SCHLIMMSTER_FALL_EUR;\n  return ksRunde(ein / 1e6 * KS_PREIS.claude.ein + aus / 1e6 * KS_PREIS.claude.aus);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KS_GRENZE_EUR, KS_MIN_REST_EUR, KS_PREIS, KS_CLAUDE_SCHLIMMSTER_FALL_EUR, KS_HINWEIS, ksZahl, ksRunde,\n    ksRestReicht, ksEmbedding, ksClaude };\n}\n\n// Wissensassistent, Kernlogik: ein Dokument des Korpus lesen und die Sichtbarkeit je Zugang.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Ein Dokument ist Markdown mit Kopf zwischen zwei Zeilen\n// \"---\" (Schluessel: Wert) und Abschnitten, die mit \"## <Nr> <Ueberschrift>\" beginnen, Nummern lueckenlos ab 1.\n// Zitiert wird ein Abschnitt als [<ID> §<Nr>], etwa [SV-02 §4].\n//\n// Sichtbarkeit: Jedes Dokument hat genau eine Abteilung. Ein Zugang (aus der Anmeldung, nie aus einem Eingabefeld)\n// sieht die Dokumente seiner Abteilung und die mit Abteilung \"Allgemein\". Gefiltert wird in SQL, bevor das Modell etwas\n// sieht; diese Funktionen bilden dieselbe Regel fuer Tests und Auswertung ab (Leck = Treffer, den der Zugang nicht sehen darf).\n\nvar KO_ABTEILUNGEN = ['Allgemein', 'Vertrieb', 'Service', 'Personal'];\nvar KO_ZUGAENGE = ['Vertrieb', 'Service', 'Personal'];\nvar KO_ID = /^[A-Z]{2}-\\d{2}$/;\n\n// Markdown-Text -> { id, titel, abteilung, fassung, stand, abschnitte: [{ nr, titel, text }] }; Fehler -> Error\nfunction koLies(text) {\n  const zeilen = String(text).replace(/\\r\\n/g, '\\n').split('\\n');\n  if (zeilen[0] !== '---') throw new Error('Kopf fehlt');\n  const ende = zeilen.indexOf('---', 1);\n  if (ende < 0) throw new Error('Kopf nicht abgeschlossen');\n  const kopf = {};\n  for (const z of zeilen.slice(1, ende)) {\n    const m = /^([a-z_]+):\\s*(.*)$/.exec(z);\n    if (!m) throw new Error('Kopfzeile unlesbar: ' + z);\n    kopf[m[1]] = m[2].trim();\n  }\n  if (!KO_ID.test(kopf.id || '')) throw new Error('ID unlesbar: ' + kopf.id);\n  if (!kopf.titel) throw new Error('Titel fehlt: ' + kopf.id);\n  if (!KO_ABTEILUNGEN.includes(kopf.abteilung)) throw new Error('Abteilung unbekannt: ' + kopf.abteilung);\n\n  const abschnitte = [];\n  let aktuell = null;\n  for (const z of zeilen.slice(ende + 1)) {\n    const m = /^## (\\d+) (.+)$/.exec(z);\n    if (m) {\n      if (aktuell) abschnitte.push(aktuell);\n      aktuell = { nr: m[1], titel: m[2].trim(), zeilen: [] };\n    } else if (/^## /.test(z)) {\n      throw new Error('Abschnitt ohne Nummer: ' + z);\n    } else if (aktuell) {\n      aktuell.zeilen.push(z);\n    }\n  }\n  if (aktuell) abschnitte.push(aktuell);\n  if (!abschnitte.length) throw new Error('keine Abschnitte: ' + kopf.id);\n  const aus = abschnitte.map((a, i) => {\n    if (a.nr !== String(i + 1)) throw new Error(kopf.id + ': Abschnitt ' + a.nr + ' an Stelle ' + (i + 1));\n    const t = a.zeilen.join('\\n').trim();\n    if (!t) throw new Error(kopf.id + ' §' + a.nr + ' ist leer');\n    return { nr: a.nr, titel: a.titel, text: t };\n  });\n  return { id: kopf.id, titel: kopf.titel, abteilung: kopf.abteilung, fassung: kopf.fassung || '', stand: kopf.stand || '',\n    abschnitte: aus };\n}\n\n// Darf ein Zugang ein Dokument dieser Abteilung sehen? Unbekannter Zugang -> false (nie \"alles\").\nfunction koSichtbar(abteilung, zugang) {\n  if (!KO_ZUGAENGE.includes(zugang)) return false;\n  return abteilung === 'Allgemein' || abteilung === zugang;\n}\n\n// Abteilungen, die ein Zugang sieht; unbekannter Zugang -> Error. Das ist der Parameter fuer den SQL-Filter.\nfunction koErlaubt(zugang) {\n  if (!KO_ZUGAENGE.includes(zugang)) throw new Error('Zugang unbekannt: ' + zugang);\n  return ['Allgemein', zugang];\n}\n\n// Zitierform eines Abschnitts\nfunction koZitat(dokument, abschnitt) {\n  return '[' + dokument + ' §' + abschnitt + ']';\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KO_ABTEILUNGEN, KO_ZUGAENGE, koLies, koSichtbar, koErlaubt, koZitat };\n}\n\n// Wissensassistent, Kernlogik: Reicht das Gefundene fuer eine Antwort? Entschieden im Code, nicht vom Modell.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Die Schwelle ist eine Konstante hier im Code. Weder Prompt noch Modell koennen sie verschieben. SW_SCHWELLE ist\n//   vorlaeufig und wird in der Messreihe (Schritt S7) an den Testfragen festgelegt; danach steht der Wert fest hier.\n// - Gemessen wird die Kosinus-Aehnlichkeit des Vektorteils (1 - Kosinus-Abstand von pgvector \"<=>\"). Ein Treffer\n//   ohne lesbare Aehnlichkeit zaehlt nie als ausreichend.\n// - Reicht nichts, geht keine Anfrage an das Modell; die Antwort ist der feste Text SW_KEINE_ANTWORT.\n// - Findet das Modell in den gelieferten Stellen keine Antwort, schreibt es SW_MARKE. Der Code ersetzt die Antwort dann\n//   durch denselben festen Text; das Modell formuliert die Absage nicht selbst.\n\nvar SW_SCHWELLE = 0.5;\nvar SW_MIN_TREFFER = 1;\nvar SW_MARKE = 'KEINE_ANTWORT';\nvar SW_KEINE_ANTWORT = 'Dazu finde ich in den Unterlagen, die für Ihren Zugang freigegeben sind, nichts Ausreichendes. '\n  + 'Bitte wenden Sie sich an die zuständige Stelle.';\n\n// Kosinus-Abstand (0 .. 2) -> Aehnlichkeit (1 .. -1); unlesbar -> null\nfunction swAehnlichkeit(abstand) {\n  const d = typeof abstand === 'string' ? Number(abstand) : abstand;\n  if (typeof d !== 'number' || !Number.isFinite(d) || d < 0 || d > 2) return null;\n  return 1 - d;\n}\n\n// Treffer [{ aehnlichkeit, ... }] in Suchreihenfolge -> { ausreichend, geliefert, verworfen }.\n// geliefert: alle Treffer mit aehnlichkeit >= Schwelle, Reihenfolge bleibt. opt.schwelle nur fuer die Kalibrierung (S7).\nfunction swPruefe(treffer, opt) {\n  const schwelle = opt && opt.schwelle !== undefined ? opt.schwelle : SW_SCHWELLE;\n  const minTreffer = opt && opt.minTreffer !== undefined ? opt.minTreffer : SW_MIN_TREFFER;\n  if (typeof schwelle !== 'number' || !Number.isFinite(schwelle) || schwelle < -1 || schwelle > 1) {\n    throw new Error('Schwelle unlesbar');\n  }\n  const liste = Array.isArray(treffer) ? treffer : [];\n  const geliefert = liste.filter((t) => t && typeof t.aehnlichkeit === 'number' && Number.isFinite(t.aehnlichkeit)\n    && t.aehnlichkeit >= schwelle);\n  return { ausreichend: geliefert.length >= minTreffer, geliefert, verworfen: liste.length - geliefert.length };\n}\n\n// Antwort des Modells -> { keineAntwort, text }. Enthaelt sie die Marke, gilt sie als Absage (fester Text).\nfunction swEndantwort(modellText) {\n  const t = typeof modellText === 'string' ? modellText.trim() : '';\n  if (!t || t.includes(SW_MARKE)) return { keineAntwort: true, text: SW_KEINE_ANTWORT };\n  return { keineAntwort: false, text: t };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SW_SCHWELLE, SW_MIN_TREFFER, SW_MARKE, SW_KEINE_ANTWORT, swAehnlichkeit, swPruefe, swEndantwort };\n}\n\n// Wissensassistent, Kernlogik: Systemtext und Anfrage an Claude - eine Quelle fuer Messreihe und Workflow.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - SY_SYSTEM: Regeln 1-4 byte-gleich mit dem Systemtext der Messreihe S6/S7 (Lauf R3); Regel 5 seit 15.12.2026 (Sitzung B2,\n//   Entscheidung Elias 19:05 Nr. 2: keine Zahl aus der Frage wiederholen, nur Zahlen aus den Auszuegen, nicht rechnen - passend\n//   zur Zahlenpruefung in zahlen.js). bau/wissensassistent/messung/messung.mjs liest Systemtext, Nachricht und Anfrage von hier;\n//   der Workflow traegt dieses Modul im Code-Node (bis Sitzung C noch mit den Regeln 1-4).\n// - SY_MARKE ist dasselbe Wort wie SW_MARKE in schwelle.js (Test): schreibt das Modell nur die Marke, macht der Code\n//   daraus den festen Absagetext (swEndantwort).\n// - Zitierform in den Auszuegen wie koZitat in korpus.js: [<ID> §<Nr>].\n\nvar SY_MODELL = 'claude-sonnet-5-5';\nvar SY_MAX_TOKEN = 4000;\nvar SY_MARKE = 'KEINE_ANTWORT';\nvar SY_SYSTEM = [\n  'Du beantwortest Fragen von Beschäftigten der Lindachried Maschinenbau GmbH. Grundlage sind ausschließlich die Auszüge in der Nachricht.',\n  'Regeln:',\n  '1. Verwende nur, was in den Auszügen steht. Kein Allgemeinwissen, keine Annahmen.',\n  '2. Belege jede Aussage mit der Quelle in genau dieser Form: [ID §Nr], zum Beispiel [SV-02 §4]. Nutze nur Quellen, die über einem Auszug stehen.',\n  '3. Steht die Antwort nicht in den Auszügen, antworte nur mit dem Wort ' + SY_MARKE + '.',\n  '4. Antworte auf Deutsch, knapp, in höchstens drei Sätzen.',\n  '5. Nenne nur Zahlen, die wörtlich in den Auszügen stehen, mit der Einheit wie dort. Wiederhole keine Zahl aus der Frage, auch nicht, um sie zu verneinen. Rechne nichts aus, auch keine Summen, Differenzen oder Aufschläge.',\n].join('\\n');\n\n// Gelieferte Stuecke [{ dokument, abschnitte, titel, text }] und Frage -> Nachricht an das Modell\nfunction syNachricht(geliefert, frage) {\n  const auszuege = (geliefert || []).map((t) => t.abschnitte.map((n) => '[' + t.dokument + ' §' + n + ']').join(' ')\n    + ' ' + t.titel + '\\n' + t.text).join('\\n\\n');\n  return 'Auszüge:\\n\\n' + auszuege + '\\n\\nFrage: ' + frage;\n}\n\n// Nachricht -> Rumpf fuer POST /v1/messages (Effort low, hoechstens SY_MAX_TOKEN Ausgabe-Token)\nfunction syAnfrage(nachricht) {\n  return { model: SY_MODELL, max_tokens: SY_MAX_TOKEN, output_config: { effort: 'low' }, system: SY_SYSTEM,\n    messages: [{ role: 'user', content: nachricht }] };\n}\n\n// Antwort der Messages-API -> Text der Textbloecke; bei Verweigerung oder ohne Inhalt ''\nfunction syAntworttext(antwort) {\n  if (!antwort || antwort.stop_reason === 'refusal' || !Array.isArray(antwort.content)) return '';\n  return antwort.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('');\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SY_MODELL, SY_MAX_TOKEN, SY_MARKE, SY_SYSTEM, syNachricht, syAnfrage, syAntworttext };\n}\n\n// Wissensassistent, Kernlogik: Quellenangaben in der Antwort lesen und gegen das Gelieferte pruefen.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Zitierform: [<ID> §<Nr>], etwa [SV-02 §4]; je Quelle eine eigene Klammer. Andere Schreibweisen zaehlen nicht als\n// Zitat (fester Code, keine Auslegung).\n// Freigabe einer Antwort: mindestens ein Zitat, und jedes Zitat verweist auf einen Abschnitt, den die Suche geliefert\n// hat. Sonst wird die Antwort nicht gezeigt (Grund \"ohne_zitat\" oder \"fremdes_zitat\").\n// Geliefert: [{ dokument, abschnitte: ['2', ...] }] - die Stuecke, die nach der Schwelle an das Modell gingen.\n\nvar ZI_MUSTER = /\\[([A-Z]{2}-\\d{2}) §(\\d+)\\]/g;\n\n// Antwort -> [{ dokument, abschnitt }], jede Quelle einmal, in der Reihenfolge des ersten Auftretens\nfunction ziLies(antwort) {\n  const aus = [];\n  const gesehen = new Set();\n  const text = typeof antwort === 'string' ? antwort : '';\n  for (const m of text.matchAll(ZI_MUSTER)) {\n    const k = m[1] + ' §' + m[2];\n    if (!gesehen.has(k)) {\n      gesehen.add(k);\n      aus.push({ dokument: m[1], abschnitt: m[2] });\n    }\n  }\n  return aus;\n}\n\n// Steht ein Zitat in den gelieferten Stuecken?\nfunction ziGeliefert(zitat, geliefert) {\n  return (geliefert || []).some((s) => s && s.dokument === zitat.dokument\n    && Array.isArray(s.abschnitte) && s.abschnitte.includes(zitat.abschnitt));\n}\n\n// -> { zitate, fremd, freigegeben, grund }\nfunction ziPruefe(antwort, geliefert) {\n  const zitate = ziLies(antwort);\n  const fremd = zitate.filter((z) => !ziGeliefert(z, geliefert));\n  let grund = 'ok';\n  if (!zitate.length) grund = 'ohne_zitat';\n  else if (fremd.length) grund = 'fremdes_zitat';\n  return { zitate, fremd, freigegeben: grund === 'ok', grund };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZI_MUSTER, ziLies, ziGeliefert, ziPruefe };\n}\n\n// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n// Seit 15.12.2026 (Ausbau V2, Sitzung C): je Quelle auch `stelle`, der Text der zitierten Stelle - nur aus den gelieferten\n// Stuecken (die abAuswahl vorher auf die Abteilungen des Zugangs gefiltert hat), in der Reihenfolge der Lieferung; deckt ein\n// Abschnitt mehrere Stuecke, stehen sie mit Leerzeile hintereinander.\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer Titel und Stelle je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    const stelle = (geliefert || []).filter((t) => t && t.dokument === z.dokument && Array.isArray(t.abschnitte)\n      && t.abschnitte.includes(z.abschnitt) && typeof t.text === 'string').map((t) => t.text).join('\\n\\n');\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '', stelle };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// Wissensassistent, Kernlogik: Jede Zahl mit Einheit in der Antwort muss in einem der zitierten Stuecke stehen.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Seit 15.12.2026 (Ausbau V2).\n// Das Modul entscheidet nur: zaPruefe -> { ok, zahlen, ohneBeleg }. Steht eine Zahl mit Einheit der Antwort in keinem\n// zitierten Stueck (Titel + Zeilenumbruch + Text), wird die Antwort nicht gezeigt (Grund ZA_GRUND); Absagetext und Ablauf\n// stehen in antwort.js und ablauf.js. Zitierte Stuecke: zaBelegstuecke(ziLies(antwort), geliefert).\n//\n// Feste Regeln (fester Code, keine Auslegung):\n// Zahlen in deutscher Schreibweise\n//   - Punkt vor genau drei Ziffern = Tausenderpunkt, auch mehrfach: 1.200 = 1200, 1.200.000 = 1200000. Ausnahme: nach\n//     einer einzelnen fuehrenden 0 ist der Punkt ein Dezimalpunkt (0.500 = 0,5).\n//   - Schmales oder geschuetztes Leerzeichen (U+202F, U+00A0) vor genau drei Ziffern = Tausendertrenner (1 200 = 1200).\n//     Ein normales Leerzeichen trennt keine Tausender: \"1 200 €\" liest sich als 200 €.\n//   - Komma = Dezimalkomma; Punkt vor 1, 2 oder 4+ Ziffern = Dezimalpunkt: 1,5 = 1.5 = 1,50; 0,22 = 0.22; 1.2000 = 1,2.\n//   - Minus \"-\" oder \"−\" (U+2212) vor der Zahl: -5 °C. Ein Strich direkt nach einer Zahl ist ein Bereich (10-15 bar).\n//   - Uhrzeit: H:MM oder HH:MM (Stunde 0..24, Minute 00..59) ist immer eine Uhrzeit, auch ohne \"Uhr\" (Tabellen der\n//     Oeffnungszeiten); mit \"Uhr\" ausserdem \"14 Uhr\" und \"7.30 Uhr\". Wert ist der Text \"HH:MM\" (\"14 Uhr\" -> \"14:00\").\n// Einheit\n//   - steht direkt nach der Zahl, mit oder ohne ein Leerzeichen; nur € und EUR auch davor (\"€ 45\", \"EUR 2.400\").\n//   - zaehlt nur als ganzes Wort: danach kein Buchstabe, keine Ziffer und kein Bindestrich mit Buchstabe oder Ziffer\n//     (\"45 l\" ja, \"45 lange\" nein, \"5 m\" ja, \"5 mal\" nein, \"3 A\" ja, \"3 Ab\" nein, \"4 W-310\" nein).\n//   - Schreibweisen -> eine normierte Einheit (ZA_EINHEITEN); die laengste passende Schreibweise gewinnt.\n//     Arbeitstage, Werktage, Kalendertage, Betriebsstunden (Bh) und andere ...stunden sind eigene Einheiten.\n// Bereiche, Masse und Aufzaehlungen: \"10–15 bar\", \"10 - 15 bar\", \"10 bis 15 bar\", \"zwischen 10 und 15 bar\", \"400 × 200 mm\",\n//   \"3x400 V\", \"1, 10 oder 100 µm\", \"plus 61 bis plus 100 oder minus 16 bis minus 40 Stunden\": eine Zahl ohne eigene Einheit erbt\n//   die Einheit der folgenden Zahl, wenn dazwischen nur ein Bindeglied steht (Strich, x, ×, bis, und, oder, sowie, bzw.), danach\n//   hoechstens ein Vorzeichenwort (plus, minus); ein Komma nur innerhalb einer solchen Kette, also wenn die folgende Zahl selbst\n//   geerbt hat (\"1, 10 oder 100 µm\" ja, \"HLP 46, 25 Liter\" nein); jede Zahl ist ein eigener Eintrag. Seit 15.12.2026 (Sitzung B2, Entscheidung\n//   Elias 19:05 Nr. 2: Einheit nur hinter dem letzten Glied, Fall K10); vorher nur Strich, bis und \"zwischen ... und\".\n//   Vorzeichenwoerter aendern den Wert nicht (\"minus 40 Stunden\" = 40 h, in Antwort und Stueck gleich gelesen).\n// Nicht gelesen: Zitate ([SV-02 §4], § 4), Kennungen (Zahl direkt nach einem Buchstaben oder Buchstabe+Bindestrich:\n//   E-704, W-601, ET-DZ-4410, PE-21, EP2; Zahl nach einer Kennung der Form LR-XX: LR-DZ 630), Datumsangaben (15.03.2026,\n//   1.2., 2026-02-09), Ordnungszahlen (\"3. Tag\"), Zahlen ohne Einheit.\n// Vergleich: gleicher Zahlenwert (auf ZA_GENAU genau, Uhrzeit als Text) und gleiche normierte Einheit, keine Umrechnung.\n//\n// Bewusste Grenzen (konservativ: lieber gesperrt als eine falsche Zahl gezeigt):\n//   - keine Umrechnung: 90 Minuten belegen nicht 1,5 h, 1.500.000 € nicht 1,5 Mio. €, 500 Betriebsstunden nicht 500 h.\n//   - Zahlwoerter (\"drei Tage\", \"fuenfmal\") werden nicht erfasst und damit auch nicht geprueft.\n//   - Aufzaehlung nur mit Kommas ohne Schlusswort (\"1, 10, 100 µm\"): nur 100 traegt die Einheit; 1 und 10 nicht geprueft.\n//   - Zusammensetzungen mit Bindestrich (\"21,5-Zoll-Bildschirm\", \"40-Stunden-Woche\") werden nicht gelesen.\n//   - \"Grad\" zaehlt immer als °C; ein Winkel nur in der Form \"60°\". dB(A) zaehlt als dB.\n//   - Verhaeltnisse wie \"1:20\" lesen sich als Uhrzeit 01:20 (in Antwort und Stueck gleich, daher unschaedlich).\n//   - Geprueft wird nur, ob Wert und Einheit im Stueck vorkommen, nicht in welchem Zusammenhang.\n\nvar ZA_GRUND = 'zahl_ohne_beleg';\nvar ZA_GENAU = 1e-9;\n\n// Normierte Einheit -> Schreibweisen (Gross-/Kleinschreibung zaehlt). µm: U+00B5 und U+03BC.\nvar ZA_EINHEITEN = {\n  '%': ['%', 'Prozent', 'v. H.', 'v.H.'],\n  'Prozentpunkt': ['Prozentpunkte', 'Prozentpunkten', 'Prozentpunkt', '%-Punkte', '%-Punkt'],\n  '€': ['€', 'Euro', 'EUR'],\n  'Mio. €': ['Mio. €', 'Mio €', 'Mio. Euro', 'Mio Euro', 'Mio. EUR', 'Mio EUR', 'Millionen Euro', 'Millionen €'],\n  'ct': ['ct', 'Cent'],\n  '°C': ['°C', '° C', 'Grad Celsius', 'Grad'],\n  '°': ['°'],\n  'bar': ['bar'],\n  'Pa': ['Pa', 'Pascal'],\n  'kPa': ['kPa'],\n  'MPa': ['MPa'],\n  'l': ['l', 'L', 'Liter'],\n  'ml': ['ml', 'Milliliter'],\n  'mm': ['mm', 'Millimeter'],\n  'cm': ['cm', 'Zentimeter'],\n  'm': ['m', 'Meter'],\n  'km': ['km', 'Kilometer'],\n  'µm': ['µm', 'μm', 'Mikrometer'],\n  'mm²': ['mm²'],\n  'cm²': ['cm²'],\n  'm²': ['m²', 'qm', 'Quadratmeter'],\n  'm³': ['m³', 'Kubikmeter'],\n  'kg': ['kg', 'Kilogramm'],\n  'g': ['g', 'Gramm'],\n  't': ['t', 'Tonnen', 'Tonne'],\n  'kW': ['kW', 'Kilowatt'],\n  'W': ['W', 'Watt'],\n  'kVA': ['kVA'],\n  'kWh': ['kWh', 'Kilowattstunden', 'Kilowattstunde'],\n  'MWh': ['MWh', 'Megawattstunden', 'Megawattstunde'],\n  'GWh': ['GWh', 'Gigawattstunden', 'Gigawattstunde'],\n  'V': ['V', 'Volt'],\n  'A': ['A', 'Ampere'],\n  'Hz': ['Hz', 'Hertz'],\n  'N': ['N', 'Newton'],\n  'kN': ['kN'],\n  'Nm': ['Nm'],\n  'N/mm²': ['N/mm²'],\n  'dB': ['dB(A)', 'dB'],\n  'ppm': ['ppm'],\n  'h': ['h', 'Std.', 'Std', 'Stunden', 'Stunde'],\n  'Bh': ['Betriebsstunden', 'Betriebsstunde', 'Bh'],\n  'Wochenstunde': ['Wochenstunden', 'Wochenstunde'],\n  'Arbeitsstunde': ['Arbeitsstunden', 'Arbeitsstunde'],\n  'Mehrarbeitsstunde': ['Mehrarbeitsstunden', 'Mehrarbeitsstunde'],\n  'Überstunde': ['Überstunden', 'Überstunde'],\n  'Spindelstunde': ['Spindelstunden', 'Spindelstunde'],\n  'Strahlstunde': ['Strahlstunden', 'Strahlstunde'],\n  'Maschinenstunde': ['Maschinenstunden', 'Maschinenstunde'],\n  'Unterrichtsstunde': ['Unterrichtsstunden', 'Unterrichtsstunde'],\n  'Beratungsstunde': ['Beratungsstunden', 'Beratungsstunde'],\n  'min': ['min', 'Min.', 'Min', 'Minuten', 'Minute'],\n  's': ['s', 'Sek.', 'Sek', 'Sekunden', 'Sekunde'],\n  'Tag': ['Tage', 'Tagen', 'Tag'],\n  'Arbeitstag': ['Arbeitstage', 'Arbeitstagen', 'Arbeitstag'],\n  'Werktag': ['Werktage', 'Werktagen', 'Werktag'],\n  'Kalendertag': ['Kalendertage', 'Kalendertagen', 'Kalendertag'],\n  'Woche': ['Wochen', 'Woche'],\n  'Monat': ['Monate', 'Monaten', 'Monat'],\n  'Jahr': ['Jahre', 'Jahren', 'Jahr'],\n  'U/min': ['U/min', '1/min', 'min⁻¹'],\n  'm/min': ['m/min'],\n  'mm/min': ['mm/min'],\n  'l/min': ['l/min'],\n  'km/h': ['km/h'],\n  'm/s': ['m/s'],\n  'mm/s': ['mm/s'],\n  'm³/h': ['m³/h'],\n  'Uhr': ['Uhr'],\n  'Zoll': ['Zoll'],\n  'Stück': ['Stück', 'Stk.', 'Stk'],\n  'Seite': ['Seiten', 'Seite'],\n  'Punkt': ['Punkte', 'Punkten', 'Punkt'],\n  'Person': ['Personen', 'Person'],\n  'Mitarbeitende': ['Mitarbeitende', 'Mitarbeitenden', 'Mitarbeiter'],\n  'Teilnehmende': ['Teilnehmende', 'Teilnehmenden', 'Teilnehmer'],\n  'Platz': ['Plätze', 'Plätzen', 'Platz'],\n  'Station': ['Stationen', 'Station'],\n  'Hub': ['Hübe', 'Hub'],\n  'Schicht': ['Schichten', 'Schicht'],\n  'Monatsrate': ['Monatsraten', 'Monatsrate'],\n};\n\n// [Schreibweise, Einheit], laengste Schreibweise zuerst\nvar ZA_SCHREIBWEISEN = Object.keys(ZA_EINHEITEN)\n  .reduce((aus, e) => aus.concat(ZA_EINHEITEN[e].map((s) => [s, e])), [])\n  .sort((a, b) => b[0].length - a[0].length);\n\n// Gruppen: 1 Datum (wird uebersprungen), 2/3 Uhrzeit H:MM, 4 Vorzeichen, 5 Zahl\nvar ZA_TOKEN = /(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})?)|(\\d{1,2}):(\\d{2})(?![\\d:])|([-−]?)(\\d+(?:[.  ]\\d{3}(?!\\d))*(?:[.,]\\d+)?)/g;\nvar ZA_LEER = /[ \\t   ]/;\nvar ZA_BUCHSTABE = /[A-Za-zÄÖÜäöüß]/;\nvar ZA_WORTZEICHEN = /[\\p{L}\\p{N}]/u;\nvar ZA_KETTE = /^[ \\t   ]*(?:(?:[-‐–—−x×]|bis|und|oder|sowie|bzw\\.)[ \\t   ]*(?:(?:plus|minus)[ \\t   ]+)?|(?:plus|minus)[ \\t   ]+)$/;\nvar ZA_KOMMA = /^[ \\t   ]*,[ \\t   ]*(?:(?:plus|minus)[ \\t   ]+)?$/;\n\n// Ziffern (ohne Vorzeichen) -> Zahl nach den festen Regeln oben\nfunction zaZahl(ziffern) {\n  const s = String(ziffern);\n  if (/^0\\.\\d+$/.test(s)) return Number(s);\n  return Number(s.replace(/[.  ](?=\\d{3}(?!\\d))/g, '').replace(',', '.'));\n}\n\n// Ziffern vor \"Uhr\" -> \"HH:MM\"; keine gueltige Uhrzeit -> null\nfunction zaUhrzeit(ziffern) {\n  const m = /^(\\d{1,2})(?:[.:](\\d{2}))?$/.exec(String(ziffern));\n  if (!m || Number(m[1]) > 24 || (m[2] !== undefined && Number(m[2]) > 59)) return null;\n  return (m[1].length === 1 ? '0' : '') + m[1] + ':' + (m[2] === undefined ? '00' : m[2]);\n}\n\n// Endet bei Position q ein ganzes Wort?\nfunction zaWortende(t, q) {\n  const c = t[q] || '';\n  if (ZA_WORTZEICHEN.test(c)) return false;\n  return !((c === '-' || c === '‐') && ZA_WORTZEICHEN.test(t[q + 1] || ''));\n}\n\n// Einheit ab Position p (ein Leerzeichen davor erlaubt) -> { einheit, ende } oder null\nfunction zaEinheitAb(t, p) {\n  const q = ZA_LEER.test(t[p] || '') ? p + 1 : p;\n  for (const [s, e] of ZA_SCHREIBWEISEN) {\n    if (t.startsWith(s, q) && zaWortende(t, q + s.length)) return { einheit: e, ende: q + s.length };\n  }\n  return null;\n}\n\n// Letztes Zeichen vor Position p, das kein Leerzeichen ist\nfunction zaVorher(t, p) {\n  let i = p - 1;\n  while (i >= 0 && ZA_LEER.test(t[i])) i -= 1;\n  return i >= 0 ? t[i] : '';\n}\n\n// Ist die Zahl ab Position p Teil eines Zitats oder einer Kennung?\nfunction zaKennung(t, p) {\n  const c = t[p - 1] || '';\n  if (ZA_BUCHSTABE.test(c)) return !(c === 'x' && /[\\d \\t   ]/.test(t[p - 2] || ''));\n  const vor = t.slice(Math.max(0, p - 16), p);\n  return /§[ \\t   ]*$/.test(vor) || /(?:^|[^A-Za-z0-9-])[A-Z]{2,}-[A-Z]{2,}[ \\t   ]$/.test(vor);\n}\n\n// Text -> [{ roh, wert, einheit }] in Textreihenfolge: jede Zahl mit Einheit\nfunction zaLies(text) {\n  const t = typeof text === 'string' ? text : '';\n  const re = new RegExp(ZA_TOKEN.source, 'g');\n  const stellen = [];\n  let belegt = 0;\n  let m;\n  while ((m = re.exec(t)) !== null) {\n    if (m[1]) continue;\n    let anfang = m.index;\n    let minus = false;\n    if (m[4]) {\n      if (ZA_BUCHSTABE.test(t[anfang - 1] || '')) continue;\n      if (/\\d/.test(zaVorher(t, anfang))) anfang += 1;\n      else minus = true;\n    }\n    if (zaKennung(t, anfang)) continue;\n\n    let ziffern = m[5];\n    let zeit = null;\n    if (m[2] !== undefined) {\n      zeit = zaUhrzeit(m[2] + ':' + m[3]);\n      if (zeit) ziffern = m[0];\n      else { ziffern = m[2]; re.lastIndex = m.index + m[2].length; }\n    }\n    const ende = anfang + (minus ? 1 : 0) + ziffern.length;\n    const s = { vorn: anfang, anfang, ende, bis: ende, ziffern, minus, zeit, einheit: null, eigen: false };\n    const u = zaEinheitAb(t, ende);\n    if (zeit) {\n      s.einheit = 'Uhr';\n      if (u && u.einheit === 'Uhr') s.bis = u.ende;\n    } else if (u) {\n      s.einheit = u.einheit;\n      s.bis = u.ende;\n    } else {\n      const ab = Math.max(belegt, anfang - 5);\n      const p = /(?:€|(?<![A-Za-z])EUR)[ \\t   ]?$/.exec(t.slice(ab, anfang));\n      if (p) {\n        s.einheit = '€';\n        s.vorn = ab + p.index;\n        const mio = /^[ \\t   ]?(?:Mio\\.?|Millionen)(?![\\p{L}\\p{N}])/u.exec(t.slice(ende));\n        if (mio) { s.einheit = 'Mio. €'; s.bis = ende + mio[0].length; }\n      }\n    }\n    if (s.einheit) {\n      s.eigen = true;\n      belegt = s.bis;\n      if (re.lastIndex < s.bis) re.lastIndex = s.bis;\n    }\n    stellen.push(s);\n  }\n\n  // Bereiche und Masse: von hinten, damit Ketten wie 4.115 × 34 × 1,1 mm ganz erben\n  for (let i = stellen.length - 2; i >= 0; i -= 1) {\n    const a = stellen[i];\n    const b = stellen[i + 1];\n    if (a.einheit || !b.einheit) continue;\n    const dazwischen = t.slice(a.bis, b.vorn);\n    if (ZA_KETTE.test(dazwischen) || (ZA_KOMMA.test(dazwischen) && b.geerbt)) {\n      a.einheit = b.einheit;\n      a.geerbt = true;\n    }\n  }\n\n  return stellen.filter((s) => s.einheit).map((s) => {\n    const zahl = s.zeit ? null : (s.minus ? -1 : 1) * zaZahl(s.ziffern);\n    let wert = zahl;\n    if (s.einheit === 'Uhr') wert = s.zeit || (!s.minus && zaUhrzeit(s.ziffern)) || zahl;\n    return { roh: s.eigen ? t.slice(s.vorn, s.bis) : t.slice(s.anfang, s.ende), wert, einheit: s.einheit };\n  });\n}\n\n// Gleicher Wert und gleiche normierte Einheit?\nfunction zaGleich(a, b) {\n  if (!a || !b || a.einheit !== b.einheit) return false;\n  if (typeof a.wert === 'number' && typeof b.wert === 'number') return Math.abs(a.wert - b.wert) <= ZA_GENAU;\n  return a.wert === b.wert;\n}\n\n// Zitate [{ dokument, abschnitt }] (wie ziLies) und gelieferte Stuecke [{ dokument, abschnitte, titel, text }]\n// -> die gelieferten Stuecke, die zitiert sind (Reihenfolge der Lieferung)\nfunction zaBelegstuecke(zitate, geliefert) {\n  const z = (Array.isArray(zitate) ? zitate : []).filter((x) => x && typeof x === 'object');\n  return (Array.isArray(geliefert) ? geliefert : []).filter((s) => s && Array.isArray(s.abschnitte)\n    && z.some((x) => x.dokument === s.dokument && s.abschnitte.includes(x.abschnitt)));\n}\n\n// -> { ok, zahlen, ohneBeleg }. ok: jede Zahl mit Einheit der Antwort steht in einem Stueck (Titel + \"\\n\" + Text).\nfunction zaPruefe(antwort, stuecke) {\n  const zahlen = zaLies(antwort);\n  const belege = [];\n  for (const s of Array.isArray(stuecke) ? stuecke : []) {\n    if (!s || typeof s !== 'object') continue;\n    const text = (typeof s.titel === 'string' ? s.titel : '') + '\\n' + (typeof s.text === 'string' ? s.text : '');\n    for (const b of zaLies(text)) belege.push(b);\n  }\n  const ohneBeleg = zahlen.filter((z) => !belege.some((b) => zaGleich(z, b)));\n  return { ok: ohneBeleg.length === 0, zahlen, ohneBeleg };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZA_GRUND, ZA_GENAU, ZA_EINHEITEN, zaZahl, zaUhrzeit, zaLies, zaGleich, zaBelegstuecke, zaPruefe };\n}\n\n// Wissensassistent, Kernlogik: Kennungen aus der Frage lesen (Maschine, Fehler- und Warncode, Teilenummer) und mit den\n// Treffern abgleichen. Fester Code, kein Modell.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Seit 15.12.2026 (Ausbau V2, Sitzung B, Kandidat a).\n// Feste Muster (KE_MUSTER), nur Grossschreibung wie im Bestand:\n//   Maschine     LR-DZ 630, LR-DZ630, LR-DZ (Baureihe ohne Groesse)   -> \"LR-DZ 630\" bzw. \"LR-DZ\"\n//   Fehlercode   E-704, Warncode W-601                                 -> \"E-704\", \"W-601\"\n//   Teilenummer  ET-DZ-4410                                            -> \"ET-DZ-4410\"\n// Umgangssprache (\"die 400er\", \"die Bandsaege\") ist keine Kennung; dafuer greift nur die Suche.\n// Ein Treffer \"enthaelt\" eine Kennung, wenn sie woertlich in Titel oder Text des Stuecks steht (das, was auch das Modell\n// sieht). Baureihe ohne Groesse passt auf jede Groesse der Baureihe (\"LR-DZ\" steht in \"LR-DZ 630\"); eine Groesse passt nicht\n// auf eine andere (\"LR-DZ 630\" nicht in \"LR-DZ 6300\" und nicht in \"LR-DZ 400\").\n// Zwei Wirkungen, getrennt schaltbar:\n//   keVorziehen: Treffer mit mehr Kennungen der Frage nach vorn, sonst bleibt die Reihenfolge (stabil).\n//   kePruefe:    Sperre, wenn eine Kennung der Frage in keinem gelieferten Stueck steht (Regel \"jede\", Standard) bzw. wenn\n//                keine einzige steht (Regel \"eine\"). Gesperrt heisst: fester Absagetext, kein Modellaufruf.\n\nvar KE_MUSTER = [\n  { art: 'maschine', re: /(?<![A-Za-z0-9-])LR-([A-Z]{2})(?: ?(\\d{3,4}))?(?![A-Za-z0-9])/g },\n  { art: 'code', re: /(?<![A-Za-z0-9-])([EW])-(\\d{3})(?![0-9])/g },\n  { art: 'teil', re: /(?<![A-Za-z0-9-])ET-([A-Z]{2})-(\\d{4})(?![0-9])/g },\n];\nvar KE_REGELN = ['jede', 'eine'];\n\nfunction keKanon(art, m) {\n  if (art === 'maschine') return 'LR-' + m[1] + (m[2] ? ' ' + m[2] : '');\n  if (art === 'code') return m[1] + '-' + m[2];\n  return 'ET-' + m[1] + '-' + m[2];\n}\n\n// Text -> [{ art, kennung }], jede Kennung einmal, in der Reihenfolge des ersten Auftretens\nfunction keLies(text) {\n  const t = typeof text === 'string' ? text : '';\n  const funde = [];\n  for (const m of KE_MUSTER) {\n    for (const x of t.matchAll(m.re)) funde.push({ pos: x.index, art: m.art, kennung: keKanon(m.art, x) });\n  }\n  funde.sort((a, b) => a.pos - b.pos);\n  const gesehen = new Set();\n  const aus = [];\n  for (const f of funde) {\n    if (!gesehen.has(f.kennung)) {\n      gesehen.add(f.kennung);\n      aus.push({ art: f.art, kennung: f.kennung });\n    }\n  }\n  return aus;\n}\n\nfunction keMusterFuer(kennung) {\n  const k = String(kennung);\n  let m = /^LR-([A-Z]{2})(?: (\\d{3,4}))?$/.exec(k);\n  if (m) return new RegExp('(?<![A-Za-z0-9-])LR-' + m[1] + (m[2] ? ' ?' + m[2] + '(?![0-9])' : '(?![A-Za-z])'));\n  m = /^([EW])-(\\d{3})$/.exec(k);\n  if (m) return new RegExp('(?<![A-Za-z0-9-])' + m[1] + '-' + m[2] + '(?![0-9])');\n  m = /^ET-([A-Z]{2})-(\\d{4})$/.exec(k);\n  if (m) return new RegExp('(?<![A-Za-z0-9-])ET-' + m[1] + '-' + m[2] + '(?![0-9])');\n  return null;\n}\n\n// Text des Stuecks, wie ihn auch das Modell sieht: Titel und Text\nfunction keStueckText(t) {\n  return (t && typeof t.titel === 'string' ? t.titel : '') + '\\n' + (t && typeof t.text === 'string' ? t.text : '');\n}\n\n// Steht die Kennung (kanonische Form oder Objekt aus keLies) woertlich im Stueck?\nfunction keEnthalten(stueck, kennung) {\n  const re = keMusterFuer(kennung && typeof kennung === 'object' ? kennung.kennung : kennung);\n  return re !== null && re.test(keStueckText(stueck));\n}\n\n// Treffer mit mehr Kennungen der Frage nach vorn; gleiche Anzahl: alte Reihenfolge. Ohne Kennungen unveraendert.\nfunction keVorziehen(treffer, kennungen) {\n  const liste = Array.isArray(treffer) ? treffer.slice() : [];\n  const k = Array.isArray(kennungen) ? kennungen : [];\n  if (!k.length) return liste;\n  const zahl = liste.map((t, i) => ({ t, i, n: k.filter((x) => keEnthalten(t, x)).length }));\n  zahl.sort((a, b) => b.n - a.n || a.i - b.i);\n  return zahl.map((x) => x.t);\n}\n\n// Gelieferte Stuecke und Kennungen der Frage -> { gesperrt, fehlend: [kennung] }. Ohne Kennungen nie gesperrt.\nfunction kePruefe(geliefert, kennungen, regel) {\n  const r = regel === undefined ? 'jede' : regel;\n  if (!KE_REGELN.includes(r)) throw new Error('Regel unbekannt');\n  const k = Array.isArray(kennungen) ? kennungen : [];\n  const g = Array.isArray(geliefert) ? geliefert : [];\n  const fehlend = k.filter((x) => !g.some((t) => keEnthalten(t, x))).map((x) => (typeof x === 'object' ? x.kennung : x));\n  const gesperrt = k.length > 0 && (r === 'jede' ? fehlend.length > 0 : fehlend.length === k.length);\n  return { gesperrt, fehlend };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KE_MUSTER, KE_REGELN, keLies, keEnthalten, keVorziehen, kePruefe };\n}\n\n// Wissensassistent, Kernlogik: Streuung - aus vielen Kandidaten hoechstens ST_PRO_DOKUMENT Stuecke je Dokument, dann die\n// besten ST_ANZAHL. Fester Code, kein Modell.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Seit 15.12.2026 (Ausbau V2, Sitzung B, Kandidat b).\n// Grund: Ein Dokument mit vielen aehnlichen Abschnitten belegt sonst alle Plaetze, und die zweite Quelle einer Frage\n// (zwei Abschnitte, mehrdeutig) faellt heraus. Die Reihenfolge der Kandidaten bleibt; uebersprungen wird nur, was ueber\n// der Grenze je Dokument liegt. proDokument 0 heisst: keine Grenze.\n\nvar ST_PRO_DOKUMENT = 2;\nvar ST_ANZAHL = 5;\n\n// Treffer [{ dokument, ... }] in Rangfolge -> die ersten `anzahl` mit hoechstens `proDokument` je Dokument\nfunction stVerteile(treffer, opt) {\n  const pro = opt && opt.proDokument !== undefined ? opt.proDokument : ST_PRO_DOKUMENT;\n  const anzahl = opt && opt.anzahl !== undefined ? opt.anzahl : ST_ANZAHL;\n  if (!Number.isInteger(pro) || pro < 0 || !Number.isInteger(anzahl) || anzahl < 1) throw new Error('Streuung unlesbar');\n  const je = {};\n  const aus = [];\n  for (const t of Array.isArray(treffer) ? treffer : []) {\n    if (aus.length >= anzahl) break;\n    if (!t || typeof t.dokument !== 'string') continue;\n    const n = je[t.dokument] || 0;\n    if (pro > 0 && n >= pro) continue;\n    je[t.dokument] = n + 1;\n    aus.push(t);\n  }\n  return aus;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ST_PRO_DOKUMENT, ST_ANZAHL, stVerteile };\n}\n\n// Wissensassistent, Kernlogik: Reranker bei IONOS - Anfrage bauen, Antwort lesen, Kandidaten nach dem Reranker-Wert ordnen.\n// Fester Code; der Reranker ist ein zweites Modell, das je Stueck einen Wert von 0 bis 1 liefert.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Seit 15.12.2026 (Ausbau V2, Sitzung B, Kandidat c).\n// - Modell RR_MODELL ueber POST /v1/rerank (Modellkarte IONOS, abgerufen 15.12.2026). Dokumenttext wie in der Nachricht an\n//   Claude: Titel, Zeilenumbruch, Text des Stuecks.\n// - Eine Antwort gilt nur, wenn sie fuer jedes Stueck genau einen Wert zwischen 0 und 1 liefert; sonst null (Fehlerweg).\n// - Die Schwelle auf dem Reranker-Wert steht mit der uebrigen Einstellung in kern/ablauf.js (AB_EINSTELLUNG.rerankSchwelle)\n//   und ersetzt dort die Schwelle auf der Aehnlichkeit. Kalibriert nach derselben Regel wie die Aehnlichkeitsschwelle.\n// - Preis 0,045 USD je 1 Mio. Token (cloud.ionos.com/prices, 15.12.2026), 1:1 als EUR gezaehlt (eher zu hoch).\n\nvar RR_MODELL = 'Qwen/Qwen3-VL-Reranker-8B';\nvar RR_PREIS_EIN = 0.045;\n\n// Frage und Treffer [{ titel, text }] -> Rumpf fuer POST /v1/rerank\nfunction rrAnfrage(frage, treffer) {\n  return { model: RR_MODELL, query: String(frage),\n    documents: (treffer || []).map((t) => (t && typeof t.titel === 'string' ? t.titel : '') + '\\n' + (t && typeof t.text === 'string' ? t.text : '')) };\n}\n\n// Antwort von /v1/rerank und Anzahl der Stuecke -> Werte in Eingabereihenfolge, oder null, wenn unlesbar/unvollstaendig\nfunction rrWerte(antwort, anzahl) {\n  const r = antwort && Array.isArray(antwort.results) ? antwort.results : null;\n  if (!r || !Number.isInteger(anzahl) || anzahl < 0) return null;\n  const werte = new Array(anzahl).fill(null);\n  for (const x of r) {\n    if (!x || !Number.isInteger(x.index) || x.index < 0 || x.index >= anzahl || werte[x.index] !== null) return null;\n    const w = x.relevance_score;\n    if (typeof w !== 'number' || !Number.isFinite(w) || w < 0 || w > 1) return null;\n    werte[x.index] = w;\n  }\n  return werte.every((w) => w !== null) ? werte : null;\n}\n\n// Treffer und Werte -> Treffer mit Feld `rerank`, absteigend nach Wert; gleicher Wert: alte Reihenfolge\nfunction rrOrdne(treffer, werte) {\n  const liste = Array.isArray(treffer) ? treffer : [];\n  if (!Array.isArray(werte) || werte.length !== liste.length) throw new Error('Reranker-Werte passen nicht');\n  return liste.map((t, i) => ({ t: Object.assign({}, t, { rerank: werte[i] }), i }))\n    .sort((a, b) => b.t.rerank - a.t.rerank || a.i - b.i).map((x) => x.t);\n}\n\n// usage der Rerank-Antwort -> EUR auf 8 Stellen; unlesbar -> 0 (Bruchteile eines Cents, gemessen 0,0002 EUR je Frage)\nfunction rrKosten(usage) {\n  const t = usage ? Number(usage.total_tokens !== undefined ? usage.total_tokens : usage.prompt_tokens) : NaN;\n  return Number.isFinite(t) && t >= 0 ? Math.round(t / 1e6 * RR_PREIS_EIN * 1e8) / 1e8 : 0;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { RR_MODELL, RR_PREIS_EIN, rrAnfrage, rrWerte, rrOrdne, rrKosten };\n}\n\n// Wissensassistent, Kernlogik: der ganze Weg einer Frage als eine Funktion - Zugang, Kostenrest, Einbettung, Suche, Sperren,\n// Modell, Zitat- und Zahlenpruefung, Zaehler. Fester Code; Datenbank, IONOS und Claude kommen als Dienste von aussen.\n//\n// Seit 15.12.2026 (Ausbau V2, Sitzung B, B7). Braucht die Module zugang, kosten, korpus, schwelle, system, zitate, antwort,\n// zahlen, kennung, streuung, reranker: im selben Code-Node davor (n8n) oder unter Node per require. Der Messlaeufer\n// (bau/wissensassistent/messung/messung.mjs) ruft dieselbe Funktion; die Tests stellen Datenbank und Modell nach.\n//\n// Einstellung (AB_EINSTELLUNG, eingefroren in B5): Variante, Zahl der Kandidaten aus wissen.suche (1..20), Schwelle auf der\n// Aehnlichkeit oder - mit Reranker - auf dem Reranker-Wert, Kennungen vorziehen und/oder sperren, Streuung (hoechstens\n// proDokument Stuecke je Dokument, 0 = ohne Grenze), dann hoechstens `anzahl` Stuecke an das Modell. Die Schwelle steht hier\n// und nicht in SW_SCHWELLE, weil schwelle.js bis Sitzung C byte-gleich mit dem laufenden Workflow bleibt.\n//\n// Reihenfolge der Auswahl (abAuswahl): Treffer der sichtbaren Abteilungen -> (Reranker ordnet) -> Schwelle -> (Kennungen nach\n// vorn) -> Streuung und Anzahl -> zu wenig Stuecke: Sperre \"schwelle\" -> (Kennung fehlt: Sperre \"kennung\").\n//\n// Wege (Feld `weg`), jeder mit festem Text aus antwort.js:\n//   login_unbekannt, frage_leer, frage_zu_lang         Absage aus zugang.js; nur login_unbekannt wird nicht gezaehlt\n//   kostenrest                                         Hinweis KS_HINWEIS (Rest zu klein oder unlesbar), ohne Einbettung und Modell\n//   schwelle, kennung                                  Absage SW_KEINE_ANTWORT ohne Modellaufruf\n//   marke, ohne_zitat, fremdes_zitat, zahl_ohne_beleg  Absage SW_KEINE_ANTWORT nach dem Modellaufruf\n//   antwort                                            Antwort mit Quellen\n//   fehler_kostenrest, fehler_einbettung, fehler_suche, fehler_reranker, fehler_modell\n//                                                      fester Fehlertext AN_FEHLER, gezaehlt als Fehler mit den Kosten bis dahin\n// Zaehlen: dienste.zaehle(login, kosten, fehler, art), art aus abZaehlart(weg) (seit 15.12.2026, Sitzung C: Absage im Code,\n// Absage durch das Modell, gesperrte Antwort eigens gezaehlt). Schlaegt das fehl, geht die Antwort trotzdem hinaus (zaehlfehler: true).\n//\n// n8n (seit Sitzung C): abSchritt fuehrt abFrage mit den Dienst-Antworten aus, die der Workflow schon hat. Fehlt eine, kommt der\n// Bedarf zurueck (Dienst und Argumente); der Workflow ruft den Dienst in seinem Knoten und startet den naechsten Schritt mit einer\n// Antwort mehr. Entschieden wird also auch in n8n nur hier, in abFrage.\n\nif (typeof zuPruefe === 'undefined' && typeof require === 'function') {\n  var { zuPruefe } = require('./zugang.js');\n  var { KS_HINWEIS, ksRestReicht, ksEmbedding, ksClaude, ksRunde } = require('./kosten.js');\n  var { koSichtbar } = require('./korpus.js');\n  var { SW_MIN_TREFFER, SW_KEINE_ANTWORT, swAehnlichkeit, swPruefe, swEndantwort } = require('./schwelle.js');\n  var { syAnfrage, syNachricht, syAntworttext } = require('./system.js');\n  var { ziPruefe } = require('./zitate.js');\n  var { anAntwort, anAbsage, anHinweis, anFehler } = require('./antwort.js');\n  var { zaPruefe, zaBelegstuecke } = require('./zahlen.js');\n  var { keLies, keVorziehen, kePruefe } = require('./kennung.js');\n  var { stVerteile } = require('./streuung.js');\n  var { rrAnfrage, rrWerte, rrOrdne, rrKosten } = require('./reranker.js');\n}\n\nvar AB_DIMENSION = 1024;\n// Eingefroren 15.12.2026 (Ausbau V2, Sitzung B2, R4) nach der Auswahlregel R3: R+ - Variante C, 20 Kandidaten aus wissen.suche,\n// Reranker ordnet, Absage im Code unter dem Reranker-Wert 0,24 (kalibriert am Entwicklungssatz), hoechstens 5 Stuecke, ohne Kennung\n// und Streuung, mit Zitat- und Zahlenpruefung und Systemtext Regel 5. Entwicklungssatz: 88 von 90 korrekt (gezeigt), 0 erfunden,\n// 19 von 20 nicht beantwortbaren Fragen im Code abgesagt, Median 1,5 s. `schwelle` gilt nur ohne Reranker (vorher G3, B5).\nvar AB_EINSTELLUNG = { variante: 'C', kandidaten: 20, schwelle: 0.5, reranker: true, rerankSchwelle: 0.24,\n  kennungVorziehen: false, kennungSperre: false, kennungRegel: 'jede', proDokument: 0, anzahl: 5 };\n\n// Einstellung pruefen und mit AB_EINSTELLUNG auffuellen; unlesbar -> Error\nfunction abEinstellung(e) {\n  const x = Object.assign({}, AB_EINSTELLUNG, e || {});\n  const zahl = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;\n  if (!['A', 'B', 'C'].includes(x.variante) || !Number.isInteger(x.kandidaten) || x.kandidaten < 1 || x.kandidaten > 20\n    || !Number.isInteger(x.anzahl) || x.anzahl < 1 || !Number.isInteger(x.proDokument) || x.proDokument < 0\n    || typeof x.reranker !== 'boolean' || typeof x.kennungVorziehen !== 'boolean' || typeof x.kennungSperre !== 'boolean'\n    || (x.reranker ? !zahl(x.rerankSchwelle, 0, 1) : !zahl(x.schwelle, -1, 1))) {\n    throw new Error('Einstellung unlesbar');\n  }\n  return x;\n}\n\n// Treffer aus wissen.suche (Suchreihenfolge), Abteilung des Zugangs, Frage, Reranker-Werte (oder null), Einstellung\n// -> { geliefert, sperre: null | 'schwelle' | 'kennung', kennungen, fehlend, passend }\nfunction abAuswahl(treffer, abteilung, frage, werte, einstellung) {\n  const e = abEinstellung(einstellung);\n  let liste = (Array.isArray(treffer) ? treffer : [])\n    .filter((t) => t && typeof t.stueck === 'string' && koSichtbar(t.abteilung, abteilung))\n    .map((t) => Object.assign({}, t, { aehnlichkeit: swAehnlichkeit(t.abstand) }));\n  let passend;\n  if (e.reranker) {\n    liste = rrOrdne(liste, werte);\n    passend = liste.filter((t) => t.rerank >= e.rerankSchwelle);\n  } else {\n    passend = swPruefe(liste, { schwelle: e.schwelle, minTreffer: 1 }).geliefert;\n  }\n  const kennungen = keLies(frage);\n  if (e.kennungVorziehen) passend = keVorziehen(passend, kennungen);\n  const geliefert = stVerteile(passend, { proDokument: e.proDokument, anzahl: e.anzahl });\n  if (geliefert.length < SW_MIN_TREFFER) return { geliefert, sperre: 'schwelle', kennungen, fehlend: [], passend: passend.length };\n  if (e.kennungSperre) {\n    const k = kePruefe(geliefert, kennungen, e.kennungRegel);\n    if (k.gesperrt) return { geliefert, sperre: 'kennung', kennungen, fehlend: k.fehlend, passend: passend.length };\n  }\n  return { geliefert, sperre: null, kennungen, fehlend: [], passend: passend.length };\n}\n\n// Weg -> Art fuer den Zaehler: Absage im Code (ohne Modellaufruf), Absage durch das Modell (Marke), gesperrte Antwort (Zitat- oder\n// Zahlenpruefung nach dem Modell), Antwort; alles andere (Zugang, Kostenrest, Fehlerwege) 'sonst'. Abgrenzung wie die Auswertung\n// in Sitzung B/B2 (Absagen im Code = Wege schwelle und kennung).\nvar AB_ZAEHLART = { schwelle: 'absage_code', kennung: 'absage_code', marke: 'absage_modell', ohne_zitat: 'gesperrt',\n  fremdes_zitat: 'gesperrt', zahl_ohne_beleg: 'gesperrt', antwort: 'antwort' };\nfunction abZaehlart(weg) {\n  return Object.prototype.hasOwnProperty.call(AB_ZAEHLART, weg) ? AB_ZAEHLART[weg] : 'sonst';\n}\n\n// Fehlerweg -> feste Meldung fuer den Fehler-Alarm: Ort und HTTP-Status, nie etwas aus der Anfrage, kein Doppelpunkt (der\n// Code-Node kuerzt eine Fehlermeldung bis zum ersten \": \"). Kein Fehlerweg -> null.\nvar AB_MELDUNG = { fehler_kostenrest: 'Kostenrest nicht lesbar', fehler_einbettung: 'Einbettung fehlgeschlagen',\n  fehler_suche: 'Suche fehlgeschlagen', fehler_reranker: 'Reranker fehlgeschlagen', fehler_modell: 'Modellaufruf fehlgeschlagen' };\nfunction abMeldung(weg, status) {\n  if (!Object.prototype.hasOwnProperty.call(AB_MELDUNG, weg)) return null;\n  if (weg === 'fehler_kostenrest' || weg === 'fehler_suche') return AB_MELDUNG[weg];\n  return AB_MELDUNG[weg] + ' HTTP ' + (typeof status === 'string' && /^\\d{3}$/.test(status) ? status : 'ohne Antwort');\n}\n\nfunction abStatus(err) {\n  return err && typeof err.status === 'number' ? String(err.status) : 'ohne Antwort';\n}\n\n// eingabe { login, frage }, dienste { kostenrest, einbetten, suche, rerank, modell, zaehle } (async), einstellung\n// -> { antwort: { art, text, quellen }, weg, kosten, gezaehlt, zaehlfehler, protokoll }\nasync function abFrage(eingabe, dienste, einstellung) {\n  const e = abEinstellung(einstellung);\n  const ein = eingabe || {};\n  const d = dienste || {};\n  const p = { kennungen: [], kandidaten: null, geliefert: [], fehlend: [], modell: false, roh: null, zitate: [], zahlenOhneBeleg: [],\n    status: null, usage: null };\n  let kosten = 0;\n  let login = null;\n\n  async function ende(antwort, weg, zaehlen, fehler) {\n    const r = { antwort, weg, kosten: ksRunde(kosten), gezaehlt: false, zaehlfehler: false, protokoll: p };\n    if (zaehlen) {\n      try {\n        await d.zaehle(login, r.kosten, fehler === true, abZaehlart(weg));\n        r.gezaehlt = true;\n      } catch (err) {\n        r.zaehlfehler = true;\n      }\n    }\n    return r;\n  }\n  const fehler = (ort, err) => { p.status = abStatus(err); return ende(anFehler(), 'fehler_' + ort, true, true); };\n\n  const z = zuPruefe(ein.login, ein.frage);\n  if (!z.ok) {\n    login = z.login;\n    return ende(anAbsage(z.text), z.grund, z.grund !== 'login_unbekannt', false);\n  }\n  login = z.login;\n\n  let rest;\n  try { rest = await d.kostenrest(); } catch (err) { return fehler('kostenrest', err); }\n  if (!ksRestReicht(rest)) return ende(anHinweis(KS_HINWEIS), 'kostenrest', true, false);\n\n  let emb;\n  try { emb = await d.einbetten(z.frage); } catch (err) { return fehler('einbettung', err); }\n  const v = emb && emb.vektor;\n  if (!Array.isArray(v) || v.length !== AB_DIMENSION || !v.every((x) => typeof x === 'number' && Number.isFinite(x))) {\n    return fehler('einbettung', null);\n  }\n  kosten += ksEmbedding(emb.usage);\n\n  let treffer;\n  try { treffer = await d.suche(z.abteilung, '[' + v.join(',') + ']', e.kandidaten, e.variante); } catch (err) { return fehler('suche', err); }\n  if (!Array.isArray(treffer)) return fehler('suche', null);\n  p.kandidaten = treffer.length;\n\n  let werte = null;\n  if (e.reranker) {\n    const sichtbar = treffer.filter((t) => t && typeof t.stueck === 'string' && koSichtbar(t.abteilung, z.abteilung));\n    let r;\n    try { r = await d.rerank(rrAnfrage(z.frage, sichtbar)); } catch (err) { return fehler('reranker', err); }\n    werte = rrWerte(r, sichtbar.length);\n    if (werte === null) return fehler('reranker', null);\n    kosten += rrKosten(r.usage);\n    treffer = sichtbar;\n  }\n\n  const a = abAuswahl(treffer, z.abteilung, z.frage, werte, e);\n  p.kennungen = a.kennungen.map((k) => k.kennung);\n  p.geliefert = a.geliefert.map((t) => ({ stueck: t.stueck, dokument: t.dokument, abschnitte: t.abschnitte }));\n  p.fehlend = a.fehlend;\n  if (a.sperre) return ende(anAbsage(SW_KEINE_ANTWORT), a.sperre, true, false);\n\n  const geliefert = a.geliefert.map((t) => ({ dokument: t.dokument, abschnitte: t.abschnitte, titel: t.titel, text: t.text }));\n  let body;\n  p.modell = true;\n  try { body = await d.modell(syAnfrage(syNachricht(geliefert, z.frage))); } catch (err) { return fehler('modell', err); }\n  if (!body || typeof body !== 'object') return fehler('modell', null);\n  p.usage = body.usage || null;\n  kosten += ksClaude(body.usage);\n\n  const t = swEndantwort(syAntworttext(body));\n  p.roh = syAntworttext(body);\n  if (t.keineAntwort) return ende(anAbsage(SW_KEINE_ANTWORT), 'marke', true, false);\n  const zi = ziPruefe(t.text, geliefert);\n  p.zitate = zi.zitate;\n  if (!zi.freigegeben) return ende(anAbsage(SW_KEINE_ANTWORT), zi.grund, true, false);\n  const za = zaPruefe(t.text, zaBelegstuecke(zi.zitate, geliefert));\n  p.zahlenOhneBeleg = za.ohneBeleg.map((x) => x.roh);\n  if (!za.ok) return ende(anAbsage(SW_KEINE_ANTWORT), 'zahl_ohne_beleg', true, false);\n  return ende(anAntwort(t.text, zi.zitate, geliefert), 'antwort', true, false);\n}\n\n// Die Dienste von abFrage in der Reihenfolge, in der abFrage sie ruft (zaehle ausgenommen)\nvar AB_DIENSTE = ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell'];\n\n// Ein Schritt fuer n8n: eingabe { login, frage }, antworten { <dienst>: { wert } | { fehler: true, status } }, einstellung.\n// -> { fertig: false, dienst, argumente }, wenn abFrage einen Dienst ohne Antwort ruft (das Ergebnis dieses Durchgangs zaehlt nicht);\n// -> { fertig: true, weg, antwort, kosten, zaehlung: { login, kosten, fehler, art } | null, fehler, meldung } sonst.\n// Ein Dienst-Fehler geht als Ausnahme mit `status` in abFrage und nimmt dort den Fehlerweg. Gezaehlt wird nicht hier: abFrage\n// meldet die Zaehlung, der Workflow bucht sie (wissen.zaehle).\nasync function abSchritt(eingabe, antworten, einstellung) {\n  const a = antworten || {};\n  let bedarf = null;\n  let zaehlung = null;\n  const dienste = { zaehle: async (login, kosten, fehler, art) => { zaehlung = { login, kosten, fehler, art }; } };\n  for (const name of AB_DIENSTE) {\n    dienste[name] = async (...argumente) => {\n      const x = Object.prototype.hasOwnProperty.call(a, name) ? a[name] : undefined;\n      if (bedarf || x === undefined || x === null) {\n        if (!bedarf) bedarf = { dienst: name, argumente };\n        throw new Error('Antwort fehlt');\n      }\n      if (x.fehler === true) throw Object.assign(new Error('Dienst fehlgeschlagen'), { status: x.status });\n      return x.wert;\n    };\n  }\n  const r = await abFrage(eingabe, dienste, einstellung);\n  if (bedarf) return { fertig: false, dienst: bedarf.dienst, argumente: bedarf.argumente };\n  const fehler = r.weg.startsWith('fehler_');\n  return { fertig: true, weg: r.weg, antwort: r.antwort, kosten: r.kosten, zaehlung, fehler,\n    meldung: fehler ? abMeldung(r.weg, r.protokoll.status) : null };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AB_DIMENSION, AB_EINSTELLUNG, AB_ZAEHLART, AB_MELDUNG, AB_DIENSTE, abEinstellung, abAuswahl, abZaehlart, abMeldung,\n    abFrage, abSchritt };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Ein Schritt des Ablaufs: abSchritt (kern/ablauf.js) mit allen Dienst-Antworten, die dieser Lauf schon hat. Fehlt eine, geht der\n// Dienst mit seinen Argumenten an \"Was fehlt?\", sein Knoten ruft ihn und fuehrt hierher zurueck; sonst \"ende\" mit Antwort und Zaehlung.\n// Entschieden wird nur in abFrage. Postgres: Ausgang 0 leer = Fehler (das Fehler-Item liegt auf Ausgang 1; bei 0 Zeilen legt\n// alwaysOutputData ein leeres Item auf Ausgang 0). HTTP (Never Error, volle Antwort): nur Status 200 mit Rumpf ist eine Antwort.\nconst KNOTEN = { kostenrest: 'Kostenrest lesen', einbetten: 'Frage einbetten', suche: 'Suche', rerank: 'Reranker', modell: 'Claude fragen' };\nconst w = $('Webhook').first().json;\nconst eingabe = { login: (w.headers || {})['x-wa-login'], frage: (w.body || {}).frage };\nconst http = (j) => (j && j.statusCode === 200 && j.body && typeof j.body === 'object' ? { wert: j.body }\n  : { fehler: true, status: j && typeof j.statusCode === 'number' ? j.statusCode : undefined });\nconst antworten = {};\nfor (const [dienst, knoten] of Object.entries(KNOTEN)) {\n  if (!$(knoten).isExecuted) continue;\n  const aus = $(knoten).all(0).map((i) => i.json);\n  if (dienst === 'kostenrest') antworten[dienst] = aus.length ? { wert: aus[0].rest } : { fehler: true };\n  else if (dienst === 'suche') antworten[dienst] = aus.length ? { wert: aus.filter((t) => t && typeof t.stueck === 'string') } : { fehler: true };\n  else if (dienst === 'einbetten') {\n    const h = http(aus[0]);\n    const d = h.wert && Array.isArray(h.wert.data) ? h.wert.data : [];\n    antworten[dienst] = h.fehler ? h : { wert: { vektor: d.length === 1 ? d[0].embedding : null, usage: h.wert.usage } };\n  } else antworten[dienst] = http(aus[0]);\n}\nconst r = await abSchritt(eingabe, antworten, AB_EINSTELLUNG);\nif (!r.fertig) return [{ json: { naechstes: r.dienst, argumente: r.argumente } }];\nreturn [{ json: { naechstes: 'ende', fehler: r.fehler, meldung: r.meldung, antwort: r.antwort, zaehlen: r.zaehlung !== null,\n  zaehlung: r.zaehlung || { login: null, kosten: 0, fehler: false, art: 'sonst' } } }];\n"
+      },
+      "id": "d354ea54-22f2-465d-a57d-cb9208a15753",
+      "name": "Schritt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 6,
+        "output": "={{ [\"kostenrest\", \"einbetten\", \"suche\", \"rerank\", \"modell\", \"ende\"].indexOf($json.naechstes) }}",
         "options": {}
-      }
+      },
+      "id": "8a860911-7573-4dbf-83d8-149a34fe0ce9",
+      "name": "Was fehlt?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        300
+      ]
     },
     {
       "id": "404aeaa5-ec64-44dc-b57a-b953d2f02b40",
@@ -67,8 +62,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        660,
-        200
+        800,
+        -100
       ],
       "onError": "continueErrorOutput",
       "alwaysOutputData": false,
@@ -85,47 +80,13 @@
       }
     },
     {
-      "id": "b3bedfd3-ee48-41a3-8c0a-bf8d1f99e7f0",
-      "name": "Rest reicht?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1100,
-        200
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "c40c0e67-f26a-4925-9740-fffb4c7c4fcf",
-              "leftValue": "={{ $json.weiter }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
       "id": "2ea53911-c812-4ab7-8331-8d1bbd56d32f",
       "name": "Frage einbetten",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        100
+        800,
+        60
       ],
       "onError": "continueRegularOutput",
       "parameters": {
@@ -144,7 +105,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'BAAI/bge-m3', input: [$json.frage] }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: 'BAAI/bge-m3', input: [$json.argumente[0]] }) }}",
         "options": {
           "timeout": 30000,
           "response": {
@@ -163,55 +124,21 @@
       }
     },
     {
-      "id": "b0a870f4-6247-4d3b-b6cf-f0452d12e5a6",
-      "name": "Einbettung ok?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1760,
-        100
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "f1c4895a-4846-418e-917c-38fb9304fe86",
-              "leftValue": "={{ $json.weiter }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
       "id": "5c8738af-5da8-44a2-94d0-1d053a8a2cd8",
       "name": "Suche",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        1980,
-        0
+        800,
+        220
       ],
       "onError": "continueErrorOutput",
       "alwaysOutputData": true,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM wissen.suche($1, $2::vector, 5, 'C', NULL)",
+        "query": "SELECT * FROM wissen.suche($1, $2::vector, $3::integer, $4, NULL)",
         "options": {
-          "queryReplacement": "={{ [ $json.abteilung, $json.vektor ] }}"
+          "queryReplacement": "={{ [ $json.argumente[0], $json.argumente[1], $json.argumente[2], $json.argumente[3] ] }}"
         }
       },
       "credentials": {
@@ -222,37 +149,47 @@
       }
     },
     {
-      "id": "f844b38d-9472-4c4f-af69-e24f974e85ee",
-      "name": "Schwelle erreicht?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "604cb921-cd27-447c-b78a-e3ff6b7b1379",
+      "name": "Reranker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        2420,
-        0
+        800,
+        380
       ],
+      "onError": "continueRegularOutput",
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
+        "method": "POST",
+        "url": "https://openai.inference.de-txl.ionos.com/v1/rerank",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "id": "cf7afd3b-e99b-4d4b-8a36-fabadf7edb97",
-              "leftValue": "={{ $json.weiter }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
+              "name": "content-type",
+              "value": "application/json"
             }
-          ],
-          "combinator": "and"
+          ]
         },
-        "options": {}
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.argumente[0]) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "IONOS AI Model Hub",
+          "id": "<CREDENTIAL_ID>"
+        }
       }
     },
     {
@@ -261,8 +198,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2640,
-        -100
+        800,
+        540
       ],
       "onError": "continueRegularOutput",
       "parameters": {
@@ -285,7 +222,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.anfrage) }}",
+        "jsonBody": "={{ JSON.stringify($json.argumente[0]) }}",
         "options": {
           "timeout": 120000,
           "response": {
@@ -304,13 +241,13 @@
       }
     },
     {
-      "id": "e8a7b48b-1ed3-4611-a365-42c23007a681",
-      "name": "Modell erreicht?",
+      "id": "8d70ce40-00cd-4297-991d-a8f05310e1f0",
+      "name": "Fehler?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3080,
-        -100
+        800,
+        800
       ],
       "parameters": {
         "conditions": {
@@ -322,8 +259,8 @@
           },
           "conditions": [
             {
-              "id": "d0b51bc8-8116-4de5-a5f8-19972c4b04d3",
-              "leftValue": "={{ $json.fehler === false }}",
+              "id": "7b3858e4-337c-4ab5-94bb-a03091a5ef5a",
+              "leftValue": "={{ $json.fehler }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -338,26 +275,13 @@
       }
     },
     {
-      "id": "ec368da9-6f75-43fe-aa86-e4a510bfb202",
-      "name": "Antwort bauen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        3300,
-        300
-      ],
-      "parameters": {
-        "jsCode": "// Alle Wege mit Antwort an die Seite laufen hier zusammen: Login, Kosten, ob gezaehlt wird, Antwort.\nconst s = $input.first().json || {};\nreturn [{ json: { login: typeof s.login === 'string' ? s.login : null, kosten: Number(s.kosten) || 0,\n  zaehlen: s.zaehlen === true && typeof s.login === 'string', antwort: s.antwort } }];\n"
-      }
-    },
-    {
       "id": "82c9bd6e-49e4-4f05-b7ac-a904fd87bfe8",
       "name": "Zählen nötig?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3520,
-        300
+        1040,
+        900
       ],
       "parameters": {
         "conditions": {
@@ -390,16 +314,16 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        3740,
-        200
+        1280,
+        860
       ],
       "onError": "continueErrorOutput",
       "alwaysOutputData": false,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wissen.zaehle($1, $2::numeric, false)",
+        "query": "SELECT wissen.zaehle($1, $2::numeric, $3::boolean, $4)",
         "options": {
-          "queryReplacement": "={{ [ $json.login, $json.kosten ] }}"
+          "queryReplacement": "={{ [ $json.zaehlung.login, $json.zaehlung.kosten, $json.zaehlung.fehler, $json.zaehlung.art ] }}"
         }
       },
       "credentials": {
@@ -415,12 +339,12 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3960,
-        300
+        1520,
+        900
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($('Antwort bauen').first().json.antwort) }}",
+        "responseBody": "={{ JSON.stringify($('Fehler?').first().json.antwort) }}",
         "options": {
           "responseCode": 200,
           "responseHeaders": {
@@ -435,12 +359,12 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3960,
-        500
+        1520,
+        1060
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($('Antwort bauen').first().json.antwort) }}",
+        "responseBody": "={{ JSON.stringify($('Fehler?').first().json.antwort) }}",
         "options": {
           "responseCode": 200,
           "responseHeaders": {
@@ -455,16 +379,16 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        3520,
+        1040,
         700
       ],
       "onError": "continueRegularOutput",
       "alwaysOutputData": false,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT wissen.zaehle($1, $2::numeric, true)",
+        "query": "SELECT wissen.zaehle($1, $2::numeric, $3::boolean, $4)",
         "options": {
-          "queryReplacement": "={{ [ $json.login, $json.kosten ] }}"
+          "queryReplacement": "={{ [ $json.zaehlung.login, $json.zaehlung.kosten, $json.zaehlung.fehler, $json.zaehlung.art ] }}"
         }
       },
       "credentials": {
@@ -480,12 +404,12 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3740,
+        1280,
         700
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($('Fehler vorbereiten').first().json.antwort) }}",
+        "responseBody": "={{ JSON.stringify($('Fehler?').first().json.antwort) }}",
         "options": {
           "responseCode": 503,
           "responseHeaders": {
@@ -500,89 +424,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4180,
-        600
+        1760,
+        800
       ],
       "parameters": {
-        "jsCode": "// Wirft die feste Meldung (ohne Doppelpunkt, ohne Eingabe) - der Lauf endet mit Fehler, der Fehler-Alarm meldet den Ort.\nconst m = $('Fehler vorbereiten').isExecuted ? $('Fehler vorbereiten').first().json.meldung : 'Zaehlen fehlgeschlagen';\nthrow new Error(String(m));\n"
-      }
-    },
-    {
-      "id": "4d252a86-3a4f-4082-b0b1-5381607f4a91",
-      "name": "Login prüfen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        220,
-        300
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: Wer fragt, und ist die Frage zulaessig? Entschieden im Code, vor jeder bezahlten Anfrage.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Der Login kommt aus der Kopfzeile, die Caddy nach der Anmeldung setzt, nie aus einem Eingabefeld. Die feste Tabelle\n//   ZU_LOGINS ordnet ihm genau eine Abteilung zu. Ein unbekannter Login bekommt den festen Absagetext.\n// - \"Allgemein\" ist kein Zugang; Allgemein-Dokumente sieht jeder Login (Filter in wissen.suche, gleiche Regel wie koSichtbar).\n// - Die Frage ist Text mit 1 bis ZU_MAX_ZEICHEN Zeichen nach dem Abschneiden der Leerraender. Sonst fester Absagetext,\n//   ohne Modellaufruf.\n\nvar ZU_LOGINS = { 'demo-vertrieb': 'Vertrieb', 'demo-service': 'Service', 'demo-personal': 'Personal' };\nvar ZU_MAX_ZEICHEN = 500;\nvar ZU_ABSAGE_LOGIN = 'Dieser Zugang ist für den Wissensassistenten nicht freigegeben.';\nvar ZU_ABSAGE_FRAGE = 'Bitte stellen Sie eine Frage mit höchstens 500 Zeichen.';\n\n// Login -> Abteilung; unbekannt oder kein Text -> null\nfunction zuAbteilung(login) {\n  return typeof login === 'string' && Object.prototype.hasOwnProperty.call(ZU_LOGINS, login) ? ZU_LOGINS[login] : null;\n}\n\n// -> { ok, login, abteilung, frage, grund, text }; grund 'ok' | 'login_unbekannt' | 'frage_leer' | 'frage_zu_lang'\nfunction zuPruefe(login, frage) {\n  const abteilung = zuAbteilung(login);\n  if (!abteilung) return { ok: false, login: null, abteilung: null, frage: null, grund: 'login_unbekannt', text: ZU_ABSAGE_LOGIN };\n  const f = typeof frage === 'string' ? frage.trim() : '';\n  if (!f) return { ok: false, login, abteilung, frage: null, grund: 'frage_leer', text: ZU_ABSAGE_FRAGE };\n  if ([...f].length > ZU_MAX_ZEICHEN) return { ok: false, login, abteilung, frage: null, grund: 'frage_zu_lang', text: ZU_ABSAGE_FRAGE };\n  return { ok: true, login, abteilung, frage: f, grund: 'ok', text: null };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZU_LOGINS, ZU_MAX_ZEICHEN, ZU_ABSAGE_LOGIN, ZU_ABSAGE_FRAGE, zuAbteilung, zuPruefe };\n}\n\n// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer den Titel je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '' };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Login aus der Kopfzeile, die Caddy nach der Anmeldung setzt; Frage aus dem Rumpf. Unbekannter Login: Absage, nicht gezaehlt.\n// Leere oder zu lange Frage: Absage, gezaehlt mit Kosten 0 (Entscheidung Elias 10:50 Nr. 3).\nconst e = $input.first().json;\nconst r = zuPruefe((e.headers || {})['x-wa-login'], (e.body || {}).frage);\nif (r.ok) return [{ json: { weiter: true, login: r.login, abteilung: r.abteilung, frage: r.frage, kosten: 0, zaehlen: true } }];\nreturn [{ json: { weiter: false, login: r.login, kosten: 0, zaehlen: r.grund !== 'login_unbekannt', antwort: anAbsage(r.text) } }];\n"
-      }
-    },
-    {
-      "id": "7a7da334-1b33-40f3-a8c0-c9dcea7cf569",
-      "name": "Kostenrest prüfen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        880,
-        200
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: Was kostet eine Anfrage, und reicht das Budget noch? Entschieden im Code.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Budget 5 EUR fuer alles, einschliesslich Messreihe und Demo. Den Rest liefert wissen.kostenrest() (5 EUR minus alle\n//   Buchungen in wissen.zaehler). Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext\n//   KS_HINWEIS, ohne Claude-Aufruf.\n// - Preise in EUR je 1 Mio. Token wie in der Messreihe (messung.mjs): Embedding BGE-M3 bei IONOS 0,02; Claude 2,00 Eingabe,\n//   10,00 Ausgabe (USD-Preise 1:1 als EUR, eher zu hoch). Ist die Verbrauchsangabe einer Claude-Antwort unlesbar, wird der\n//   schlimmste Fall gebucht (KS_CLAUDE_SCHLIMMSTER_FALL_EUR), nie 0.\n\nvar KS_GRENZE_EUR = 5;\nvar KS_MIN_REST_EUR = 0.10;\nvar KS_PREIS = { embed: { ein: 0.02 }, claude: { ein: 2.00, aus: 10.00 } };\nvar KS_CLAUDE_SCHLIMMSTER_FALL_EUR = 0.05;\nvar KS_HINWEIS = 'Das Kostenbudget dieser Demo ist ausgeschöpft. Es werden keine weiteren Fragen an das Sprachmodell gestellt.';\n\n// Zahl oder Zahl als Text -> Zahl; sonst null\nfunction ksZahl(x) {\n  const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;\n  return typeof n === 'number' && Number.isFinite(n) ? n : null;\n}\n\n// auf 8 Nachkommastellen (wie numeric(12,8) in wissen.zaehler)\nfunction ksRunde(eur) {\n  return Math.round(eur * 1e8) / 1e8;\n}\n\n// Rest aus wissen.kostenrest() -> reicht er fuer eine weitere Frage?\nfunction ksRestReicht(rest) {\n  const r = ksZahl(rest);\n  return r !== null && r >= KS_MIN_REST_EUR;\n}\n\n// usage der Embedding-Antwort (OpenAI-Form) -> EUR; unlesbar -> 0 (Bruchteile eines Cents, gemessen 0,0000004 EUR je Frage)\nfunction ksEmbedding(usage) {\n  const t = usage ? ksZahl(usage.total_tokens !== undefined ? usage.total_tokens : usage.prompt_tokens) : null;\n  return t !== null && t >= 0 ? ksRunde(t / 1e6 * KS_PREIS.embed.ein) : 0;\n}\n\n// usage der Messages-API -> EUR; unlesbar -> schlimmster Fall\nfunction ksClaude(usage) {\n  const ein = usage ? ksZahl(usage.input_tokens) : null;\n  const aus = usage ? ksZahl(usage.output_tokens) : null;\n  if (ein === null || aus === null || ein < 0 || aus < 0) return KS_CLAUDE_SCHLIMMSTER_FALL_EUR;\n  return ksRunde(ein / 1e6 * KS_PREIS.claude.ein + aus / 1e6 * KS_PREIS.claude.aus);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KS_GRENZE_EUR, KS_MIN_REST_EUR, KS_PREIS, KS_CLAUDE_SCHLIMMSTER_FALL_EUR, KS_HINWEIS, ksZahl, ksRunde,\n    ksRestReicht, ksEmbedding, ksClaude };\n}\n\n// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer den Titel je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '' };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Rest aus wissen.kostenrest(); unter 0,10 EUR oder unlesbar: fester Hinweis, kein Embedding, kein Claude-Aufruf.\nconst s = $('Login prüfen').first().json;\nif (ksRestReicht($input.first().json.rest)) return [{ json: Object.assign({}, s, { weiter: true }) }];\nreturn [{ json: Object.assign({}, s, { weiter: false, antwort: anHinweis(KS_HINWEIS) }) }];\n"
-      }
-    },
-    {
-      "id": "efaba8e5-cdfc-476b-bc52-ae3e4011c829",
-      "name": "Einbettung prüfen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1540,
-        100
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: Was kostet eine Anfrage, und reicht das Budget noch? Entschieden im Code.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Budget 5 EUR fuer alles, einschliesslich Messreihe und Demo. Den Rest liefert wissen.kostenrest() (5 EUR minus alle\n//   Buchungen in wissen.zaehler). Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext\n//   KS_HINWEIS, ohne Claude-Aufruf.\n// - Preise in EUR je 1 Mio. Token wie in der Messreihe (messung.mjs): Embedding BGE-M3 bei IONOS 0,02; Claude 2,00 Eingabe,\n//   10,00 Ausgabe (USD-Preise 1:1 als EUR, eher zu hoch). Ist die Verbrauchsangabe einer Claude-Antwort unlesbar, wird der\n//   schlimmste Fall gebucht (KS_CLAUDE_SCHLIMMSTER_FALL_EUR), nie 0.\n\nvar KS_GRENZE_EUR = 5;\nvar KS_MIN_REST_EUR = 0.10;\nvar KS_PREIS = { embed: { ein: 0.02 }, claude: { ein: 2.00, aus: 10.00 } };\nvar KS_CLAUDE_SCHLIMMSTER_FALL_EUR = 0.05;\nvar KS_HINWEIS = 'Das Kostenbudget dieser Demo ist ausgeschöpft. Es werden keine weiteren Fragen an das Sprachmodell gestellt.';\n\n// Zahl oder Zahl als Text -> Zahl; sonst null\nfunction ksZahl(x) {\n  const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;\n  return typeof n === 'number' && Number.isFinite(n) ? n : null;\n}\n\n// auf 8 Nachkommastellen (wie numeric(12,8) in wissen.zaehler)\nfunction ksRunde(eur) {\n  return Math.round(eur * 1e8) / 1e8;\n}\n\n// Rest aus wissen.kostenrest() -> reicht er fuer eine weitere Frage?\nfunction ksRestReicht(rest) {\n  const r = ksZahl(rest);\n  return r !== null && r >= KS_MIN_REST_EUR;\n}\n\n// usage der Embedding-Antwort (OpenAI-Form) -> EUR; unlesbar -> 0 (Bruchteile eines Cents, gemessen 0,0000004 EUR je Frage)\nfunction ksEmbedding(usage) {\n  const t = usage ? ksZahl(usage.total_tokens !== undefined ? usage.total_tokens : usage.prompt_tokens) : null;\n  return t !== null && t >= 0 ? ksRunde(t / 1e6 * KS_PREIS.embed.ein) : 0;\n}\n\n// usage der Messages-API -> EUR; unlesbar -> schlimmster Fall\nfunction ksClaude(usage) {\n  const ein = usage ? ksZahl(usage.input_tokens) : null;\n  const aus = usage ? ksZahl(usage.output_tokens) : null;\n  if (ein === null || aus === null || ein < 0 || aus < 0) return KS_CLAUDE_SCHLIMMSTER_FALL_EUR;\n  return ksRunde(ein / 1e6 * KS_PREIS.claude.ein + aus / 1e6 * KS_PREIS.claude.aus);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KS_GRENZE_EUR, KS_MIN_REST_EUR, KS_PREIS, KS_CLAUDE_SCHLIMMSTER_FALL_EUR, KS_HINWEIS, ksZahl, ksRunde,\n    ksRestReicht, ksEmbedding, ksClaude };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Antwort von IONOS (volle Antwort, Never Error): nur HTTP 200 mit genau einem Vektor der Dimension 1024 geht weiter.\n// Sonst Fehlerweg mit festem Ort und Statuscode, ohne etwas aus der Anfrage.\nconst s = $('Kostenrest prüfen').first().json;\nconst r = $input.first().json || {};\nconst d = r.statusCode === 200 && r.body && Array.isArray(r.body.data) ? r.body.data : [];\nconst v = d.length === 1 ? d[0].embedding : null;\nif (!Array.isArray(v) || v.length !== 1024 || !v.every((x) => typeof x === 'number' && Number.isFinite(x))) {\n  const status = typeof r.statusCode === 'number' ? String(r.statusCode) : 'ohne Antwort';\n  return [{ json: { weiter: false, fehler: true, ort: 'einbettung', status, login: s.login, kosten: s.kosten } }];\n}\nreturn [{ json: { weiter: true, login: s.login, abteilung: s.abteilung, frage: s.frage, vektor: '[' + v.join(',') + ']',\n  kosten: ksRunde(s.kosten + ksEmbedding(r.body.usage)) } }];\n"
-      }
-    },
-    {
-      "id": "8fa3b225-c669-4d19-a53f-6c90ee5b7d0c",
-      "name": "Schwelle prüfen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2200,
-        0
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: ein Dokument des Korpus lesen und die Sichtbarkeit je Zugang.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar. Ein Dokument ist Markdown mit Kopf zwischen zwei Zeilen\n// \"---\" (Schluessel: Wert) und Abschnitten, die mit \"## <Nr> <Ueberschrift>\" beginnen, Nummern lueckenlos ab 1.\n// Zitiert wird ein Abschnitt als [<ID> §<Nr>], etwa [SV-02 §4].\n//\n// Sichtbarkeit: Jedes Dokument hat genau eine Abteilung. Ein Zugang (aus der Anmeldung, nie aus einem Eingabefeld)\n// sieht die Dokumente seiner Abteilung und die mit Abteilung \"Allgemein\". Gefiltert wird in SQL, bevor das Modell etwas\n// sieht; diese Funktionen bilden dieselbe Regel fuer Tests und Auswertung ab (Leck = Treffer, den der Zugang nicht sehen darf).\n\nvar KO_ABTEILUNGEN = ['Allgemein', 'Vertrieb', 'Service', 'Personal'];\nvar KO_ZUGAENGE = ['Vertrieb', 'Service', 'Personal'];\nvar KO_ID = /^[A-Z]{2}-\\d{2}$/;\n\n// Markdown-Text -> { id, titel, abteilung, fassung, stand, abschnitte: [{ nr, titel, text }] }; Fehler -> Error\nfunction koLies(text) {\n  const zeilen = String(text).replace(/\\r\\n/g, '\\n').split('\\n');\n  if (zeilen[0] !== '---') throw new Error('Kopf fehlt');\n  const ende = zeilen.indexOf('---', 1);\n  if (ende < 0) throw new Error('Kopf nicht abgeschlossen');\n  const kopf = {};\n  for (const z of zeilen.slice(1, ende)) {\n    const m = /^([a-z_]+):\\s*(.*)$/.exec(z);\n    if (!m) throw new Error('Kopfzeile unlesbar: ' + z);\n    kopf[m[1]] = m[2].trim();\n  }\n  if (!KO_ID.test(kopf.id || '')) throw new Error('ID unlesbar: ' + kopf.id);\n  if (!kopf.titel) throw new Error('Titel fehlt: ' + kopf.id);\n  if (!KO_ABTEILUNGEN.includes(kopf.abteilung)) throw new Error('Abteilung unbekannt: ' + kopf.abteilung);\n\n  const abschnitte = [];\n  let aktuell = null;\n  for (const z of zeilen.slice(ende + 1)) {\n    const m = /^## (\\d+) (.+)$/.exec(z);\n    if (m) {\n      if (aktuell) abschnitte.push(aktuell);\n      aktuell = { nr: m[1], titel: m[2].trim(), zeilen: [] };\n    } else if (/^## /.test(z)) {\n      throw new Error('Abschnitt ohne Nummer: ' + z);\n    } else if (aktuell) {\n      aktuell.zeilen.push(z);\n    }\n  }\n  if (aktuell) abschnitte.push(aktuell);\n  if (!abschnitte.length) throw new Error('keine Abschnitte: ' + kopf.id);\n  const aus = abschnitte.map((a, i) => {\n    if (a.nr !== String(i + 1)) throw new Error(kopf.id + ': Abschnitt ' + a.nr + ' an Stelle ' + (i + 1));\n    const t = a.zeilen.join('\\n').trim();\n    if (!t) throw new Error(kopf.id + ' §' + a.nr + ' ist leer');\n    return { nr: a.nr, titel: a.titel, text: t };\n  });\n  return { id: kopf.id, titel: kopf.titel, abteilung: kopf.abteilung, fassung: kopf.fassung || '', stand: kopf.stand || '',\n    abschnitte: aus };\n}\n\n// Darf ein Zugang ein Dokument dieser Abteilung sehen? Unbekannter Zugang -> false (nie \"alles\").\nfunction koSichtbar(abteilung, zugang) {\n  if (!KO_ZUGAENGE.includes(zugang)) return false;\n  return abteilung === 'Allgemein' || abteilung === zugang;\n}\n\n// Abteilungen, die ein Zugang sieht; unbekannter Zugang -> Error. Das ist der Parameter fuer den SQL-Filter.\nfunction koErlaubt(zugang) {\n  if (!KO_ZUGAENGE.includes(zugang)) throw new Error('Zugang unbekannt: ' + zugang);\n  return ['Allgemein', zugang];\n}\n\n// Zitierform eines Abschnitts\nfunction koZitat(dokument, abschnitt) {\n  return '[' + dokument + ' §' + abschnitt + ']';\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KO_ABTEILUNGEN, KO_ZUGAENGE, koLies, koSichtbar, koErlaubt, koZitat };\n}\n\n// Wissensassistent, Kernlogik: Reicht das Gefundene fuer eine Antwort? Entschieden im Code, nicht vom Modell.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Die Schwelle ist eine Konstante hier im Code. Weder Prompt noch Modell koennen sie verschieben. SW_SCHWELLE ist\n//   vorlaeufig und wird in der Messreihe (Schritt S7) an den Testfragen festgelegt; danach steht der Wert fest hier.\n// - Gemessen wird die Kosinus-Aehnlichkeit des Vektorteils (1 - Kosinus-Abstand von pgvector \"<=>\"). Ein Treffer\n//   ohne lesbare Aehnlichkeit zaehlt nie als ausreichend.\n// - Reicht nichts, geht keine Anfrage an das Modell; die Antwort ist der feste Text SW_KEINE_ANTWORT.\n// - Findet das Modell in den gelieferten Stellen keine Antwort, schreibt es SW_MARKE. Der Code ersetzt die Antwort dann\n//   durch denselben festen Text; das Modell formuliert die Absage nicht selbst.\n\nvar SW_SCHWELLE = 0.5;\nvar SW_MIN_TREFFER = 1;\nvar SW_MARKE = 'KEINE_ANTWORT';\nvar SW_KEINE_ANTWORT = 'Dazu finde ich in den Unterlagen, die für Ihren Zugang freigegeben sind, nichts Ausreichendes. '\n  + 'Bitte wenden Sie sich an die zuständige Stelle.';\n\n// Kosinus-Abstand (0 .. 2) -> Aehnlichkeit (1 .. -1); unlesbar -> null\nfunction swAehnlichkeit(abstand) {\n  const d = typeof abstand === 'string' ? Number(abstand) : abstand;\n  if (typeof d !== 'number' || !Number.isFinite(d) || d < 0 || d > 2) return null;\n  return 1 - d;\n}\n\n// Treffer [{ aehnlichkeit, ... }] in Suchreihenfolge -> { ausreichend, geliefert, verworfen }.\n// geliefert: alle Treffer mit aehnlichkeit >= Schwelle, Reihenfolge bleibt. opt.schwelle nur fuer die Kalibrierung (S7).\nfunction swPruefe(treffer, opt) {\n  const schwelle = opt && opt.schwelle !== undefined ? opt.schwelle : SW_SCHWELLE;\n  const minTreffer = opt && opt.minTreffer !== undefined ? opt.minTreffer : SW_MIN_TREFFER;\n  if (typeof schwelle !== 'number' || !Number.isFinite(schwelle) || schwelle < -1 || schwelle > 1) {\n    throw new Error('Schwelle unlesbar');\n  }\n  const liste = Array.isArray(treffer) ? treffer : [];\n  const geliefert = liste.filter((t) => t && typeof t.aehnlichkeit === 'number' && Number.isFinite(t.aehnlichkeit)\n    && t.aehnlichkeit >= schwelle);\n  return { ausreichend: geliefert.length >= minTreffer, geliefert, verworfen: liste.length - geliefert.length };\n}\n\n// Antwort des Modells -> { keineAntwort, text }. Enthaelt sie die Marke, gilt sie als Absage (fester Text).\nfunction swEndantwort(modellText) {\n  const t = typeof modellText === 'string' ? modellText.trim() : '';\n  if (!t || t.includes(SW_MARKE)) return { keineAntwort: true, text: SW_KEINE_ANTWORT };\n  return { keineAntwort: false, text: t };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SW_SCHWELLE, SW_MIN_TREFFER, SW_MARKE, SW_KEINE_ANTWORT, swAehnlichkeit, swPruefe, swEndantwort };\n}\n\n// Wissensassistent, Kernlogik: Systemtext und Anfrage an Claude - eine Quelle fuer Messreihe und Workflow.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - SY_SYSTEM ist byte-gleich mit dem Systemtext der Messreihe S6/S7 (Lauf R3). bau/wissensassistent/messung/messung.mjs\n//   liest Systemtext, Nachricht und Anfrage von hier; der Workflow traegt dieses Modul im Code-Node.\n// - SY_MARKE ist dasselbe Wort wie SW_MARKE in schwelle.js (Test): schreibt das Modell nur die Marke, macht der Code\n//   daraus den festen Absagetext (swEndantwort).\n// - Zitierform in den Auszuegen wie koZitat in korpus.js: [<ID> §<Nr>].\n\nvar SY_MODELL = 'claude-sonnet-5-5';\nvar SY_MAX_TOKEN = 4000;\nvar SY_MARKE = 'KEINE_ANTWORT';\nvar SY_SYSTEM = [\n  'Du beantwortest Fragen von Beschäftigten der Lindachried Maschinenbau GmbH. Grundlage sind ausschließlich die Auszüge in der Nachricht.',\n  'Regeln:',\n  '1. Verwende nur, was in den Auszügen steht. Kein Allgemeinwissen, keine Annahmen.',\n  '2. Belege jede Aussage mit der Quelle in genau dieser Form: [ID §Nr], zum Beispiel [SV-02 §4]. Nutze nur Quellen, die über einem Auszug stehen.',\n  '3. Steht die Antwort nicht in den Auszügen, antworte nur mit dem Wort ' + SY_MARKE + '.',\n  '4. Antworte auf Deutsch, knapp, in höchstens drei Sätzen.',\n].join('\\n');\n\n// Gelieferte Stuecke [{ dokument, abschnitte, titel, text }] und Frage -> Nachricht an das Modell\nfunction syNachricht(geliefert, frage) {\n  const auszuege = (geliefert || []).map((t) => t.abschnitte.map((n) => '[' + t.dokument + ' §' + n + ']').join(' ')\n    + ' ' + t.titel + '\\n' + t.text).join('\\n\\n');\n  return 'Auszüge:\\n\\n' + auszuege + '\\n\\nFrage: ' + frage;\n}\n\n// Nachricht -> Rumpf fuer POST /v1/messages (Effort low, hoechstens SY_MAX_TOKEN Ausgabe-Token)\nfunction syAnfrage(nachricht) {\n  return { model: SY_MODELL, max_tokens: SY_MAX_TOKEN, output_config: { effort: 'low' }, system: SY_SYSTEM,\n    messages: [{ role: 'user', content: nachricht }] };\n}\n\n// Antwort der Messages-API -> Text der Textbloecke; bei Verweigerung oder ohne Inhalt ''\nfunction syAntworttext(antwort) {\n  if (!antwort || antwort.stop_reason === 'refusal' || !Array.isArray(antwort.content)) return '';\n  return antwort.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('');\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SY_MODELL, SY_MAX_TOKEN, SY_MARKE, SY_SYSTEM, syNachricht, syAnfrage, syAntworttext };\n}\n\n// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer den Titel je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '' };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Treffer aus wissen.suche (Variante C, nur Vektor). Zweite Sperre neben dem SQL-Filter: nur sichtbare Abteilungen (koSichtbar).\n// Bester Treffer unter der Schwelle: fester Absagetext ohne Modellaufruf. Sonst Anfrage an Claude aus system.js.\nconst s = $('Einbettung prüfen').first().json;\nconst treffer = $input.all().map((i) => i.json)\n  .filter((t) => t && typeof t.stueck === 'string' && koSichtbar(t.abteilung, s.abteilung))\n  .map((t) => Object.assign({}, t, { aehnlichkeit: swAehnlichkeit(t.abstand) }));\nconst p = swPruefe(treffer);\nconst basis = { login: s.login, kosten: s.kosten, zaehlen: true };\nif (!p.ausreichend) return [{ json: Object.assign(basis, { weiter: false, antwort: anAbsage(SW_KEINE_ANTWORT) }) }];\nconst geliefert = p.geliefert.map((t) => ({ dokument: t.dokument, abschnitte: t.abschnitte, titel: t.titel, text: t.text }));\nreturn [{ json: Object.assign(basis, { weiter: true, geliefert, anfrage: syAnfrage(syNachricht(geliefert, s.frage)) }) }];\n"
-      }
-    },
-    {
-      "id": "32c5f018-b35e-4534-9c67-2f08fa55b35e",
-      "name": "Antwort prüfen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2860,
-        -100
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: Reicht das Gefundene fuer eine Antwort? Entschieden im Code, nicht vom Modell.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Die Schwelle ist eine Konstante hier im Code. Weder Prompt noch Modell koennen sie verschieben. SW_SCHWELLE ist\n//   vorlaeufig und wird in der Messreihe (Schritt S7) an den Testfragen festgelegt; danach steht der Wert fest hier.\n// - Gemessen wird die Kosinus-Aehnlichkeit des Vektorteils (1 - Kosinus-Abstand von pgvector \"<=>\"). Ein Treffer\n//   ohne lesbare Aehnlichkeit zaehlt nie als ausreichend.\n// - Reicht nichts, geht keine Anfrage an das Modell; die Antwort ist der feste Text SW_KEINE_ANTWORT.\n// - Findet das Modell in den gelieferten Stellen keine Antwort, schreibt es SW_MARKE. Der Code ersetzt die Antwort dann\n//   durch denselben festen Text; das Modell formuliert die Absage nicht selbst.\n\nvar SW_SCHWELLE = 0.5;\nvar SW_MIN_TREFFER = 1;\nvar SW_MARKE = 'KEINE_ANTWORT';\nvar SW_KEINE_ANTWORT = 'Dazu finde ich in den Unterlagen, die für Ihren Zugang freigegeben sind, nichts Ausreichendes. '\n  + 'Bitte wenden Sie sich an die zuständige Stelle.';\n\n// Kosinus-Abstand (0 .. 2) -> Aehnlichkeit (1 .. -1); unlesbar -> null\nfunction swAehnlichkeit(abstand) {\n  const d = typeof abstand === 'string' ? Number(abstand) : abstand;\n  if (typeof d !== 'number' || !Number.isFinite(d) || d < 0 || d > 2) return null;\n  return 1 - d;\n}\n\n// Treffer [{ aehnlichkeit, ... }] in Suchreihenfolge -> { ausreichend, geliefert, verworfen }.\n// geliefert: alle Treffer mit aehnlichkeit >= Schwelle, Reihenfolge bleibt. opt.schwelle nur fuer die Kalibrierung (S7).\nfunction swPruefe(treffer, opt) {\n  const schwelle = opt && opt.schwelle !== undefined ? opt.schwelle : SW_SCHWELLE;\n  const minTreffer = opt && opt.minTreffer !== undefined ? opt.minTreffer : SW_MIN_TREFFER;\n  if (typeof schwelle !== 'number' || !Number.isFinite(schwelle) || schwelle < -1 || schwelle > 1) {\n    throw new Error('Schwelle unlesbar');\n  }\n  const liste = Array.isArray(treffer) ? treffer : [];\n  const geliefert = liste.filter((t) => t && typeof t.aehnlichkeit === 'number' && Number.isFinite(t.aehnlichkeit)\n    && t.aehnlichkeit >= schwelle);\n  return { ausreichend: geliefert.length >= minTreffer, geliefert, verworfen: liste.length - geliefert.length };\n}\n\n// Antwort des Modells -> { keineAntwort, text }. Enthaelt sie die Marke, gilt sie als Absage (fester Text).\nfunction swEndantwort(modellText) {\n  const t = typeof modellText === 'string' ? modellText.trim() : '';\n  if (!t || t.includes(SW_MARKE)) return { keineAntwort: true, text: SW_KEINE_ANTWORT };\n  return { keineAntwort: false, text: t };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SW_SCHWELLE, SW_MIN_TREFFER, SW_MARKE, SW_KEINE_ANTWORT, swAehnlichkeit, swPruefe, swEndantwort };\n}\n\n// Wissensassistent, Kernlogik: Quellenangaben in der Antwort lesen und gegen das Gelieferte pruefen.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Zitierform: [<ID> §<Nr>], etwa [SV-02 §4]; je Quelle eine eigene Klammer. Andere Schreibweisen zaehlen nicht als\n// Zitat (fester Code, keine Auslegung).\n// Freigabe einer Antwort: mindestens ein Zitat, und jedes Zitat verweist auf einen Abschnitt, den die Suche geliefert\n// hat. Sonst wird die Antwort nicht gezeigt (Grund \"ohne_zitat\" oder \"fremdes_zitat\").\n// Geliefert: [{ dokument, abschnitte: ['2', ...] }] - die Stuecke, die nach der Schwelle an das Modell gingen.\n\nvar ZI_MUSTER = /\\[([A-Z]{2}-\\d{2}) §(\\d+)\\]/g;\n\n// Antwort -> [{ dokument, abschnitt }], jede Quelle einmal, in der Reihenfolge des ersten Auftretens\nfunction ziLies(antwort) {\n  const aus = [];\n  const gesehen = new Set();\n  const text = typeof antwort === 'string' ? antwort : '';\n  for (const m of text.matchAll(ZI_MUSTER)) {\n    const k = m[1] + ' §' + m[2];\n    if (!gesehen.has(k)) {\n      gesehen.add(k);\n      aus.push({ dokument: m[1], abschnitt: m[2] });\n    }\n  }\n  return aus;\n}\n\n// Steht ein Zitat in den gelieferten Stuecken?\nfunction ziGeliefert(zitat, geliefert) {\n  return (geliefert || []).some((s) => s && s.dokument === zitat.dokument\n    && Array.isArray(s.abschnitte) && s.abschnitte.includes(zitat.abschnitt));\n}\n\n// -> { zitate, fremd, freigegeben, grund }\nfunction ziPruefe(antwort, geliefert) {\n  const zitate = ziLies(antwort);\n  const fremd = zitate.filter((z) => !ziGeliefert(z, geliefert));\n  let grund = 'ok';\n  if (!zitate.length) grund = 'ohne_zitat';\n  else if (fremd.length) grund = 'fremdes_zitat';\n  return { zitate, fremd, freigegeben: grund === 'ok', grund };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { ZI_MUSTER, ziLies, ziGeliefert, ziPruefe };\n}\n\n// Wissensassistent, Kernlogik: Systemtext und Anfrage an Claude - eine Quelle fuer Messreihe und Workflow.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - SY_SYSTEM ist byte-gleich mit dem Systemtext der Messreihe S6/S7 (Lauf R3). bau/wissensassistent/messung/messung.mjs\n//   liest Systemtext, Nachricht und Anfrage von hier; der Workflow traegt dieses Modul im Code-Node.\n// - SY_MARKE ist dasselbe Wort wie SW_MARKE in schwelle.js (Test): schreibt das Modell nur die Marke, macht der Code\n//   daraus den festen Absagetext (swEndantwort).\n// - Zitierform in den Auszuegen wie koZitat in korpus.js: [<ID> §<Nr>].\n\nvar SY_MODELL = 'claude-sonnet-5-5';\nvar SY_MAX_TOKEN = 4000;\nvar SY_MARKE = 'KEINE_ANTWORT';\nvar SY_SYSTEM = [\n  'Du beantwortest Fragen von Beschäftigten der Lindachried Maschinenbau GmbH. Grundlage sind ausschließlich die Auszüge in der Nachricht.',\n  'Regeln:',\n  '1. Verwende nur, was in den Auszügen steht. Kein Allgemeinwissen, keine Annahmen.',\n  '2. Belege jede Aussage mit der Quelle in genau dieser Form: [ID §Nr], zum Beispiel [SV-02 §4]. Nutze nur Quellen, die über einem Auszug stehen.',\n  '3. Steht die Antwort nicht in den Auszügen, antworte nur mit dem Wort ' + SY_MARKE + '.',\n  '4. Antworte auf Deutsch, knapp, in höchstens drei Sätzen.',\n].join('\\n');\n\n// Gelieferte Stuecke [{ dokument, abschnitte, titel, text }] und Frage -> Nachricht an das Modell\nfunction syNachricht(geliefert, frage) {\n  const auszuege = (geliefert || []).map((t) => t.abschnitte.map((n) => '[' + t.dokument + ' §' + n + ']').join(' ')\n    + ' ' + t.titel + '\\n' + t.text).join('\\n\\n');\n  return 'Auszüge:\\n\\n' + auszuege + '\\n\\nFrage: ' + frage;\n}\n\n// Nachricht -> Rumpf fuer POST /v1/messages (Effort low, hoechstens SY_MAX_TOKEN Ausgabe-Token)\nfunction syAnfrage(nachricht) {\n  return { model: SY_MODELL, max_tokens: SY_MAX_TOKEN, output_config: { effort: 'low' }, system: SY_SYSTEM,\n    messages: [{ role: 'user', content: nachricht }] };\n}\n\n// Antwort der Messages-API -> Text der Textbloecke; bei Verweigerung oder ohne Inhalt ''\nfunction syAntworttext(antwort) {\n  if (!antwort || antwort.stop_reason === 'refusal' || !Array.isArray(antwort.content)) return '';\n  return antwort.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('');\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { SY_MODELL, SY_MAX_TOKEN, SY_MARKE, SY_SYSTEM, syNachricht, syAnfrage, syAntworttext };\n}\n\n// Wissensassistent, Kernlogik: Was kostet eine Anfrage, und reicht das Budget noch? Entschieden im Code.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// - Budget 5 EUR fuer alles, einschliesslich Messreihe und Demo. Den Rest liefert wissen.kostenrest() (5 EUR minus alle\n//   Buchungen in wissen.zaehler). Liegt er unter KS_MIN_REST_EUR oder ist er unlesbar, kommt der feste Hinweistext\n//   KS_HINWEIS, ohne Claude-Aufruf.\n// - Preise in EUR je 1 Mio. Token wie in der Messreihe (messung.mjs): Embedding BGE-M3 bei IONOS 0,02; Claude 2,00 Eingabe,\n//   10,00 Ausgabe (USD-Preise 1:1 als EUR, eher zu hoch). Ist die Verbrauchsangabe einer Claude-Antwort unlesbar, wird der\n//   schlimmste Fall gebucht (KS_CLAUDE_SCHLIMMSTER_FALL_EUR), nie 0.\n\nvar KS_GRENZE_EUR = 5;\nvar KS_MIN_REST_EUR = 0.10;\nvar KS_PREIS = { embed: { ein: 0.02 }, claude: { ein: 2.00, aus: 10.00 } };\nvar KS_CLAUDE_SCHLIMMSTER_FALL_EUR = 0.05;\nvar KS_HINWEIS = 'Das Kostenbudget dieser Demo ist ausgeschöpft. Es werden keine weiteren Fragen an das Sprachmodell gestellt.';\n\n// Zahl oder Zahl als Text -> Zahl; sonst null\nfunction ksZahl(x) {\n  const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x;\n  return typeof n === 'number' && Number.isFinite(n) ? n : null;\n}\n\n// auf 8 Nachkommastellen (wie numeric(12,8) in wissen.zaehler)\nfunction ksRunde(eur) {\n  return Math.round(eur * 1e8) / 1e8;\n}\n\n// Rest aus wissen.kostenrest() -> reicht er fuer eine weitere Frage?\nfunction ksRestReicht(rest) {\n  const r = ksZahl(rest);\n  return r !== null && r >= KS_MIN_REST_EUR;\n}\n\n// usage der Embedding-Antwort (OpenAI-Form) -> EUR; unlesbar -> 0 (Bruchteile eines Cents, gemessen 0,0000004 EUR je Frage)\nfunction ksEmbedding(usage) {\n  const t = usage ? ksZahl(usage.total_tokens !== undefined ? usage.total_tokens : usage.prompt_tokens) : null;\n  return t !== null && t >= 0 ? ksRunde(t / 1e6 * KS_PREIS.embed.ein) : 0;\n}\n\n// usage der Messages-API -> EUR; unlesbar -> schlimmster Fall\nfunction ksClaude(usage) {\n  const ein = usage ? ksZahl(usage.input_tokens) : null;\n  const aus = usage ? ksZahl(usage.output_tokens) : null;\n  if (ein === null || aus === null || ein < 0 || aus < 0) return KS_CLAUDE_SCHLIMMSTER_FALL_EUR;\n  return ksRunde(ein / 1e6 * KS_PREIS.claude.ein + aus / 1e6 * KS_PREIS.claude.aus);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { KS_GRENZE_EUR, KS_MIN_REST_EUR, KS_PREIS, KS_CLAUDE_SCHLIMMSTER_FALL_EUR, KS_HINWEIS, ksZahl, ksRunde,\n    ksRestReicht, ksEmbedding, ksClaude };\n}\n\n// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer den Titel je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '' };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Antwort von Claude (volle Antwort, Never Error). Nicht 200: Fehlerweg. Marke, kein Zitat oder fremdes Zitat: fester\n// Absagetext. Nur eine Antwort, deren Zitate alle aus der Suche stammen, geht mit Quellen hinaus. Kosten aus usage.\nconst s = $('Schwelle prüfen').first().json;\nconst r = $input.first().json || {};\nif (r.statusCode !== 200 || !r.body) {\n  const status = typeof r.statusCode === 'number' ? String(r.statusCode) : 'ohne Antwort';\n  return [{ json: { fehler: true, ort: 'modell', status, login: s.login, kosten: s.kosten, zaehlen: true } }];\n}\nconst kosten = ksRunde(s.kosten + ksClaude(r.body.usage));\nconst e = swEndantwort(syAntworttext(r.body));\nlet antwort = anAbsage(SW_KEINE_ANTWORT);\nif (!e.keineAntwort) {\n  const z = ziPruefe(e.text, s.geliefert);\n  if (z.freigegeben) antwort = anAntwort(e.text, z.zitate, s.geliefert);\n}\nreturn [{ json: { fehler: false, login: s.login, kosten, zaehlen: true, antwort } }];\n"
-      }
-    },
-    {
-      "id": "d4bd2039-8804-4abd-b8ba-249caa7c9fe8",
-      "name": "Fehler vorbereiten",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        3300,
-        700
-      ],
-      "parameters": {
-        "jsCode": "// Wissensassistent, Kernlogik: Was die Seite zurueckbekommt. Feste Texte fuer Absage, Hinweis und Fehler.\n//\n// Ohne Abhaengigkeit, 1:1 in einen n8n-Code-Node kopierbar.\n// Form: { art, text, quellen }, art 'antwort' | 'absage' | 'hinweis' | 'fehler'. Nur 'antwort' traegt Quellen, und nur solche,\n// die ziPruefe als geliefert bestaetigt hat. Im Fehlerfall steht nie etwas aus der Anfrage in der Antwort (fester Text).\n\nvar AN_FEHLER = 'Die Frage konnte gerade nicht bearbeitet werden. Bitte versuchen Sie es später noch einmal.';\n\n// Freigegebene Antwort: Text, Zitate [{ dokument, abschnitt }] und die gelieferten Stuecke (fuer den Titel je Quelle)\nfunction anAntwort(text, zitate, geliefert) {\n  const quellen = (zitate || []).map((z) => {\n    const s = (geliefert || []).find((t) => t && t.dokument === z.dokument);\n    return { dokument: z.dokument, abschnitt: z.abschnitt, titel: s && typeof s.titel === 'string' ? s.titel : '' };\n  });\n  return { art: 'antwort', text: String(text), quellen };\n}\n\nfunction anAbsage(text) {\n  return { art: 'absage', text: String(text), quellen: [] };\n}\n\nfunction anHinweis(text) {\n  return { art: 'hinweis', text: String(text), quellen: [] };\n}\n\nfunction anFehler() {\n  return { art: 'fehler', text: AN_FEHLER, quellen: [] };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { AN_FEHLER, anAntwort, anAbsage, anHinweis, anFehler };\n}\n\n// ==== Treiber, nicht Teil des Kerns ====\n// Fester Ort und feste Meldung, nie etwas aus der Anfrage (Entscheidung W6). Kosten bis zum Fehler werden gebucht.\nconst e = $input.first().json || {};\nconst login = $('Login prüfen').first().json.login;\nlet meldung = 'Kostenrest nicht lesbar';\nlet kosten = 0;\nif (e.fehler === true && e.ort === 'einbettung') { meldung = 'Einbettung fehlgeschlagen HTTP ' + e.status; kosten = e.kosten; }\nelse if (e.fehler === true && e.ort === 'modell') { meldung = 'Modellaufruf fehlgeschlagen HTTP ' + e.status; kosten = e.kosten; }\nelse if ($('Suche').isExecuted) { meldung = 'Suche fehlgeschlagen'; kosten = $('Einbettung prüfen').first().json.kosten; }\nreturn [{ json: { login, kosten: Number(kosten) || 0, meldung, antwort: anFehler() } }];\n"
+        "jsCode": "// Wirft die feste Meldung (ohne Doppelpunkt, ohne Eingabe) - der Lauf endet mit Fehler, der Fehler-Alarm meldet den Ort.\n// Fehlerweg: Meldung aus abMeldung (kern/ablauf.js); sonst ist das Zaehlen nach einer Antwort gescheitert.\nconst s = $('Fehler?').first().json;\nthrow new Error(s.fehler === true && typeof s.meldung === 'string' ? s.meldung : 'Zaehlen fehlgeschlagen');\n"
       }
     }
   ],
@@ -591,25 +437,25 @@
       "main": [
         [
           {
-            "node": "Login prüfen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Login prüfen": {
+    "Schritt": {
       "main": [
         [
           {
-            "node": "Login gültig?",
+            "node": "Was fehlt?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Login gültig?": {
+    "Was fehlt?": {
       "main": [
         [
           {
@@ -620,7 +466,35 @@
         ],
         [
           {
-            "node": "Antwort bauen",
+            "node": "Frage einbetten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Suche",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reranker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claude fragen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler?",
             "type": "main",
             "index": 0
           }
@@ -631,43 +505,14 @@
       "main": [
         [
           {
-            "node": "Kostenrest prüfen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Fehler vorbereiten",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Kostenrest prüfen": {
-      "main": [
-        [
-          {
-            "node": "Rest reicht?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Rest reicht?": {
-      "main": [
-        [
-          {
-            "node": "Frage einbetten",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Antwort bauen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
@@ -678,36 +523,7 @@
       "main": [
         [
           {
-            "node": "Einbettung prüfen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Einbettung prüfen": {
-      "main": [
-        [
-          {
-            "node": "Einbettung ok?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Einbettung ok?": {
-      "main": [
-        [
-          {
-            "node": "Suche",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Fehler vorbereiten",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
@@ -718,43 +534,25 @@
       "main": [
         [
           {
-            "node": "Schwelle prüfen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Fehler vorbereiten",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Schwelle prüfen": {
+    "Reranker": {
       "main": [
         [
           {
-            "node": "Schwelle erreicht?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Schwelle erreicht?": {
-      "main": [
-        [
-          {
-            "node": "Claude fragen",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Antwort bauen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
@@ -765,44 +563,22 @@
       "main": [
         [
           {
-            "node": "Antwort prüfen",
+            "node": "Schritt",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Antwort prüfen": {
+    "Fehler?": {
       "main": [
         [
           {
-            "node": "Modell erreicht?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Modell erreicht?": {
-      "main": [
-        [
-          {
-            "node": "Antwort bauen",
+            "node": "Fehler zählen",
             "type": "main",
             "index": 0
           }
         ],
-        [
-          {
-            "node": "Fehler vorbereiten",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Antwort bauen": {
-      "main": [
         [
           {
             "node": "Zählen nötig?",
@@ -853,17 +629,6 @@
         [
           {
             "node": "Fehler melden",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fehler vorbereiten": {
-      "main": [
-        [
-          {
-            "node": "Fehler zählen",
             "type": "main",
             "index": 0
           }
