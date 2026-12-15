@@ -1,5 +1,6 @@
 -- Wissensassistent: Schema der Datenbank "wissen" (Tabellen, Funktionen, Rechte), ohne Daten, ohne Passwoerter.
--- Erzeugt am 15.12.2026 mit `pg_dump --schema-only --no-comments` aus der laufenden Datenbank (Postgres 16.16 mit pgvector 0.8.7);
+-- Erzeugt am 15.12.2026 (neu nach Sitzung C: Zaehler mit Absagearten, Kostendeckel 10 EUR) mit `pg_dump --schema-only --no-comments` aus der
+-- laufenden Datenbank (Postgres 16.16 mit pgvector 0.8.7);
 -- entfernt sind nur die zwei Zeilen \restrict/\unrestrict mit dem Zufallsschluessel des Dumps.
 -- Reihenfolge: zuerst rollen.sql als Superuser, dann diese Datei als Superuser in der Datenbank wissen:
 --   psql -v ON_ERROR_STOP=1 -d wissen -f schema.sql
@@ -47,7 +48,7 @@ CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 CREATE FUNCTION wissen.kostenrest() RETURNS numeric
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'wissen', 'pg_temp'
-    AS $$ SELECT 5.00000000 - coalesce(sum(kosten_eur), 0) FROM wissen.zaehler $$;
+    AS $$ SELECT 10.00000000 - coalesce(sum(kosten_eur), 0) FROM wissen.zaehler $$;
 
 
 ALTER FUNCTION wissen.kostenrest() OWNER TO wissen_owner;
@@ -95,10 +96,10 @@ $$;
 ALTER FUNCTION wissen.suche(p_abteilung text, p_vektor public.vector, p_k integer, p_variante text, p_volltext text) OWNER TO wissen_owner;
 
 --
--- Name: zaehle(text, numeric, boolean); Type: FUNCTION; Schema: wissen; Owner: wissen_owner
+-- Name: zaehle(text, numeric, boolean, text); Type: FUNCTION; Schema: wissen; Owner: wissen_owner
 --
 
-CREATE FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean) RETURNS void
+CREATE FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'wissen', 'pg_temp'
     AS $$
@@ -109,15 +110,22 @@ BEGIN
   IF p_kosten IS NULL OR p_kosten < 0 OR p_fehler IS NULL THEN
     RAISE EXCEPTION 'zaehle Kosten oder Fehler unlesbar';
   END IF;
-  INSERT INTO wissen.zaehler AS z (tag, login, anzahl, kosten_eur, fehler)
-  VALUES ((now() AT TIME ZONE 'Europe/Berlin')::date, p_login, 1, p_kosten, CASE WHEN p_fehler THEN 1 ELSE 0 END)
+  IF p_art IS NULL OR p_art NOT IN ('antwort', 'absage_code', 'absage_modell', 'gesperrt', 'sonst') THEN
+    RAISE EXCEPTION 'zaehle Art unbekannt';
+  END IF;
+  INSERT INTO wissen.zaehler AS z (tag, login, anzahl, kosten_eur, fehler, absage_code, absage_modell, gesperrt)
+  VALUES ((now() AT TIME ZONE 'Europe/Berlin')::date, p_login, 1, p_kosten, CASE WHEN p_fehler THEN 1 ELSE 0 END,
+          CASE WHEN p_art = 'absage_code' THEN 1 ELSE 0 END, CASE WHEN p_art = 'absage_modell' THEN 1 ELSE 0 END,
+          CASE WHEN p_art = 'gesperrt' THEN 1 ELSE 0 END)
   ON CONFLICT (tag, login) DO UPDATE
-    SET anzahl = z.anzahl + 1, kosten_eur = z.kosten_eur + excluded.kosten_eur, fehler = z.fehler + excluded.fehler;
+    SET anzahl = z.anzahl + 1, kosten_eur = z.kosten_eur + excluded.kosten_eur, fehler = z.fehler + excluded.fehler,
+        absage_code = z.absage_code + excluded.absage_code, absage_modell = z.absage_modell + excluded.absage_modell,
+        gesperrt = z.gesperrt + excluded.gesperrt;
 END
 $$;
 
 
-ALTER FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean) OWNER TO wissen_owner;
+ALTER FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) OWNER TO wissen_owner;
 
 SET default_tablespace = '';
 
@@ -173,8 +181,14 @@ CREATE TABLE wissen.zaehler (
     anzahl integer DEFAULT 0 NOT NULL,
     kosten_eur numeric(12,8) DEFAULT 0 NOT NULL,
     fehler integer DEFAULT 0 NOT NULL,
+    absage_code integer DEFAULT 0 NOT NULL,
+    absage_modell integer DEFAULT 0 NOT NULL,
+    gesperrt integer DEFAULT 0 NOT NULL,
+    CONSTRAINT zaehler_absage_code_check CHECK ((absage_code >= 0)),
+    CONSTRAINT zaehler_absage_modell_check CHECK ((absage_modell >= 0)),
     CONSTRAINT zaehler_anzahl_check CHECK ((anzahl >= 0)),
     CONSTRAINT zaehler_fehler_check CHECK ((fehler >= 0)),
+    CONSTRAINT zaehler_gesperrt_check CHECK ((gesperrt >= 0)),
     CONSTRAINT zaehler_kosten_eur_check CHECK ((kosten_eur >= (0)::numeric)),
     CONSTRAINT zaehler_login_check CHECK ((login = ANY (ARRAY['demo-vertrieb'::text, 'demo-service'::text, 'demo-personal'::text, 'messung'::text])))
 );
@@ -261,11 +275,11 @@ GRANT ALL ON FUNCTION wissen.suche(p_abteilung text, p_vektor public.vector, p_k
 
 
 --
--- Name: FUNCTION zaehle(p_login text, p_kosten numeric, p_fehler boolean); Type: ACL; Schema: wissen; Owner: wissen_owner
+-- Name: FUNCTION zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text); Type: ACL; Schema: wissen; Owner: wissen_owner
 --
 
-REVOKE ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean) TO wissen_app;
+REVOKE ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) FROM PUBLIC;
+GRANT ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) TO wissen_app;
 
 
 --

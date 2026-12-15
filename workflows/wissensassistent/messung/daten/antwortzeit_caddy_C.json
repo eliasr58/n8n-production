@@ -1,0 +1,157 @@
+{
+ "messung": "Antwortzeit ueber Caddy mit echter Anmeldung (Wandzeit am Mac), je 10 Fragen aus dem Entwicklungssatz vor und nach der Umstellung auf R+, Sitzung C 15.12.2026 (Entscheidung Planung 19:45 Nr. 3); Median = Mittel der Raenge 5 und 6",
+ "vorher_G3": {
+  "zeitraum_utc": "18:54:59.723Z bis 18:55:34.225Z",
+  "fragen": [
+   {
+    "id": "F01",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.907
+   },
+   {
+    "id": "F17",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.901
+   },
+   {
+    "id": "F28",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 2.548
+   },
+   {
+    "id": "F02",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.599
+   },
+   {
+    "id": "F18",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.491
+   },
+   {
+    "id": "F29",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.677
+   },
+   {
+    "id": "F03",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.817
+   },
+   {
+    "id": "F19",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 2.158
+   },
+   {
+    "id": "F30",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.342
+   },
+   {
+    "id": "F04",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.454
+   }
+  ],
+  "median_s": 1.747,
+  "hoechstwert_s": 2.548
+ },
+ "nachher_Rplus": {
+  "zeitraum_utc": "19:09:47.048Z bis 19:10:47.259Z",
+  "fragen": [
+   {
+    "id": "F01",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.904
+   },
+   {
+    "id": "F17",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 6.202
+   },
+   {
+    "id": "F28",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 3.588
+   },
+   {
+    "id": "F02",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 13.451
+   },
+   {
+    "id": "F18",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 6.795
+   },
+   {
+    "id": "F29",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.573
+   },
+   {
+    "id": "F03",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 2.165
+   },
+   {
+    "id": "F19",
+    "login": "demo-vertrieb",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 4.338
+   },
+   {
+    "id": "F30",
+    "login": "demo-personal",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 2.11
+   },
+   {
+    "id": "F04",
+    "login": "demo-service",
+    "http": 200,
+    "art": "antwort",
+    "dauer_s": 1.891
+   }
+  ],
+  "median_s": 2.877,
+  "hoechstwert_s": 13.451
+ }
+}

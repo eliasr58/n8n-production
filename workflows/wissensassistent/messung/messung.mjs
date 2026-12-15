@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Messlaeufer des Wissensassistenten (Messreihe R1-R5 vom 15.12.2026): Korpus einbetten, Suche vorbereiten, Antworten holen, auswerten.
+// Messlaeufer des Wissensassistenten (Messreihe R1-R5 und Ausbau V2 vom 15.12.2026): Korpus einbetten, Suche vorbereiten, Antworten holen, auswerten.
 //
 // Schluessel nur aus der Umgebung, nie ausgegeben, nie in eine Datei:
 //   IONOS_API_TOKEN  fuer Embeddings und Qwen (z. B. `set -a; . ~/.config/roehrner/ionos-kunden.env; set +a`)
@@ -9,7 +9,7 @@
 // ueberschreiten; dann Abbruch mit Exit 3. Mit --bis <EUR> zusaetzlich eine Grenze fuer die bisherigen Kosten insgesamt
 // (Plan einer Sitzung), ebenfalls Exit 3.
 // Fragensatz: MESSUNG_SATZ=alt (Standard, 50 Testfragen, R1-R5) oder entwicklung (50 alte + 40 neue aus
-// beispiele/fragen_neu.json, Ausbau V2). Dokumente: beispiele/korpus/*.md und *.pdf (PDF ueber werkzeuge/pdf.js, lokal).
+// beispiele/fragen_neu.json, Ausbau V2) oder kontrolle (K01-K40, nur Sitzung B6, einmal). Dokumente: beispiele/korpus/*.md und *.pdf (PDF ueber werkzeuge/pdf.js, lokal).
 // Claude-Preise sind in USD; sie werden 1:1 als EUR gezaehlt (1 USD < 1 EUR, also eher zu hoch gerechnet).
 //
 // Bewertet wird mit den Kernmodulen des Portfolios (byte-gleich mit dem spaeteren Workflow):
@@ -22,7 +22,8 @@
 //   fragen-einbetten                         nur die 50 Testfragen einbetten (daten/roh/fragen.jsonl)
 //   suchmessung --lauf L                     Treffer der erwarteten Quelle unter k, Leck, hoechste Aehnlichkeit je Frage
 //   sql-laden                                SQL zum Laden (als wissen_import) nach daten/roh/laden.sql
-//   sql-suche --lauf L --variante V --modus vektor|hybrid    SQL der Suche (als wissen_app) nach daten/roh/suche_L.sql
+//   sql-suche --lauf L --variante V --modus vektor|hybrid [--k N]   SQL der Suche (als wissen_app) nach daten/roh/suche_L.sql
+//                                            (k Standard 5; bis 20, Grenze von wissen.suche; seit 15.12.2026 Sitzung B)
 //   kalibrieren --lauf L                     Aehnlichkeit des besten Treffers je Frage, Vorschlag fuer die Schwelle
 //   claude-probe                             ein Probeaufruf claude-sonnet-5-5 (ein Satz), gleicher Weg wie antworten
 //   antworten --lauf L --modell claude|qwen  Antworten auf die gelieferten Stuecke (bezahlt)
@@ -31,6 +32,15 @@
 //   sql-ersetzen --datei D                   ein Dokument (md oder pdf) zerlegen (A, B, C), einbetten und SQL fuer das Ersetzen in
 //                                            EINER Transaktion (alte Stuecke und Kopf weg, neue rein; als wissen_import) nach daten/roh/ersetzen_<ID>.sql
 //   sql-frage --zugang Z --frage F [--variante C] [--name N]  eine Frage einbetten, SQL der Suche (als wissen_app) nach daten/roh/frage_<N>.sql
+//   rerank --lauf L                          Reranker (IONOS, RERANK) ueber alle Treffer von suche_L je Frage, Werte nach
+//                                            daten/roh/rerank_L.jsonl (bezahlt, Sitzung B 15.12.2026)
+//   vergleich --suche L [--rerank L]         Sitzung B, ohne Modell: Einstellungen (EINSTELLUNGEN) mit abAuswahl aus kern/ablauf.js
+//                                            ueber die Kandidaten von suche_L; Kalibrierung der Schwellen; nach daten/vergleich_L.json
+//   lauf --lauf N --suche L [--rerank L] --einstellung E --modell claude|aufnahme:<LAUF>
+//                                            Sitzung B: jede Frage ueber abFrage (kern/ablauf.js), derselbe Weg wie im Workflow;
+//                                            Datenbank, Einbettung und Reranker aus den gespeicherten Laeufen, Modell bezahlt
+//                                            (claude) oder aus einem frueheren Lauf wiederholt (aufnahme, kostenlos)
+//   auswerten-b --lauf N                     Bewertung an Rohantwort und gezeigter Antwort, Spalte "Zahl ohne Beleg", je Frageart
 //   kosten                                   Summe der Kostenbuchungen
 
 import fs from 'node:fs';
@@ -56,13 +66,15 @@ const IONOS = 'https://openai.inference.de-txl.ionos.com/v1';
 // Modell-IDs, festgeschrieben 15.12.2026 (Auftrag Elias; IONOS-Modellliste von Elias gemessen 15.12. 08:21):
 const EMBED = 'BAAI/bge-m3';
 const QWEN = 'Qwen/Qwen3.8-27B';
+const RERANK = 'Qwen/Qwen3-VL-Reranker-8B'; // IONOS /v1/rerank, Modellkarte und Preis abgerufen 15.12.2026
 const CLAUDE = sy.SY_MODELL;
 const GRENZE_EUR = 10.0;
 const SATZ = process.env.MESSUNG_SATZ || 'alt';
-if (!['alt', 'entwicklung'].includes(SATZ)) { console.error('ABBRUCH: MESSUNG_SATZ unbekannt'); process.exit(1); }
+if (!['alt', 'entwicklung', 'kontrolle', 'kontrolle2'].includes(SATZ)) { console.error('ABBRUCH: MESSUNG_SATZ unbekannt'); process.exit(1); }
 // EUR je 1 Mio. Token: IONOS laut cloud.ionos.de/preise (abgerufen 14.12.2026), Claude laut Referenz (USD, 1:1 gezaehlt)
 const PREIS = {
   embed: { ein: 0.02, aus: 0 },
+  rerank: { ein: 0.045, aus: 0 }, // 0,045 USD je 1 Mio. Token (cloud.ionos.com/prices, 15.12.2026), 1:1 als EUR
   qwen: { ein: 0.40, aus: 2.70 },
   claude: { ein: 2.00, aus: 10.00 },
 };
@@ -93,6 +105,10 @@ function korpus() {
 }
 function fragen() {
   const lies = (n) => JSON.parse(fs.readFileSync(path.join(PROJEKT, 'beispiele', n), 'utf8')).fragen;
+  // kontrolle: K01-K40 (beispiele/kontrollfragen.json), Sitzung B6, genau einmal nach dem Einfrieren in B5
+  if (SATZ === 'kontrolle') return lies('kontrollfragen.json');
+  // kontrolle2: L01-L40 (beispiele/kontrollfragen2.json), Sitzung B2 R5, genau einmal nach dem Einfrieren in R4
+  if (SATZ === 'kontrolle2') return lies('kontrollfragen2.json');
   return SATZ === 'alt' ? lies('testfragen.json') : lies('testfragen.json').concat(lies('fragen_neu.json'));
 }
 function fragenDatei() { return path.join(ROH, SATZ === 'alt' ? 'fragen.jsonl' : 'fragen_' + SATZ + '.jsonl'); }
@@ -125,6 +141,7 @@ function ionosToken() {
 }
 // HTTP 429 (Drossel von IONOS, gemessen 15.12.2026 nach rund 70 Anfragen in Folge): warten und wiederholen, hoechstens 8-mal
 // (Wartezeit aus Retry-After, sonst 5, 10, 20 ... hoechstens 60 s). Fehlertexte ohne lange Ziffernfolgen (Vertragsnummer).
+let IONOS_WARTE_MS = 0; // Summe der 429-Wartezeiten (B2: aus der Antwortzeit herausgerechnet)
 async function ionos(pfad, body) {
   for (let versuch = 0; ; versuch++) {
     const r = await fetch(IONOS + pfad, { method: 'POST',
@@ -133,6 +150,7 @@ async function ionos(pfad, body) {
     if (r.status === 429 && versuch < 8) {
       const warte = Math.min(60, Number(r.headers.get('retry-after')) || 5 * 2 ** versuch);
       console.error('IONOS 429, warte ' + warte + ' s (Versuch ' + (versuch + 1) + ')');
+      IONOS_WARTE_MS += warte * 1000;
       await new Promise((ok) => setTimeout(ok, warte * 1000));
       continue;
     }
@@ -230,6 +248,8 @@ function sqlSuche() {
   const modus = arg('modus');
   if (!ch.CH_VARIANTEN.includes(variante)) abbruch('Variante unbekannt');
   if (!['vektor', 'hybrid'].includes(modus)) abbruch('Modus unbekannt');
+  const k = Number(arg('k', false) || K);
+  if (!Number.isInteger(k) || k < 1 || k > 20) abbruch('k muss 1 bis 20 sein');
   const vektoren = new Map(jsonl(fragenDatei()).map((x) => [x.id, x.einbettung]));
   const z = [];
   for (const f of fragen()) {
@@ -238,13 +258,13 @@ function sqlSuche() {
       + 'json_build_object(\'stueck\', t.stueck, \'dokument\', t.dokument, \'titel\', t.titel, \'abteilung\', t.abteilung, '
       + '\'abschnitte\', t.abschnitte, \'text\', t.text, \'abstand\', t.abstand, \'rang_vektor\', t.rang_vektor, '
       + '\'rang_volltext\', t.rang_volltext, \'rrf\', t.rrf) ORDER BY t.pos) FROM wissen.suche('
-      + [sq(f.zugang), vek(vektoren.get(f.id)), K, sq(variante), voll].join(', ')
+      + [sq(f.zugang), vek(vektoren.get(f.id)), k, sq(variante), voll].join(', ')
       + ') WITH ORDINALITY AS t(stueck, dokument, titel, abteilung, abschnitte, text, abstand, rang_vektor, rang_volltext, rrf, pos)'
       + "), '[]'::json));");
   }
   fs.writeFileSync(path.join(ROH, 'suche_' + lauf + '.sql'), z.join('\n') + '\n');
-  fs.writeFileSync(path.join(DATEN, 'lauf_' + lauf + '.json'), JSON.stringify({ lauf, variante, modus, k: K, satz: SATZ }, null, 1) + '\n');
-  console.log('daten/roh/suche_' + lauf + '.sql: ' + z.length + ' Abfragen, Variante ' + variante + ', ' + modus);
+  fs.writeFileSync(path.join(DATEN, 'lauf_' + lauf + '.json'), JSON.stringify({ lauf, variante, modus, k, satz: SATZ }, null, 1) + '\n');
+  console.log('daten/roh/suche_' + lauf + '.sql: ' + z.length + ' Abfragen, Variante ' + variante + ', ' + modus + ', k ' + k);
 }
 
 function suche(lauf) {
@@ -397,6 +417,329 @@ async function antworten() {
   }
 }
 
+// ---------------------------------------------------------------- Reranker
+// Dokumenttext wie in der Nachricht an das Modell: Titel, Zeilenumbruch, Text des Stuecks.
+async function rerank() {
+  const lauf = arg('lauf');
+  const s = suche(lauf);
+  const datei = path.join(ROH, 'rerank_' + lauf + '.jsonl');
+  const fertig = new Set(fs.existsSync(datei) ? jsonl(datei).map((x) => x.frage) : []);
+  for (const f of fragen()) {
+    if (fertig.has(f.id)) continue;
+    const tr = s.get(f.id);
+    const docs = tr.map((t) => t.titel + '\n' + t.text);
+    pruefeGrenze((f.frage.length + docs.join('').length) * tr.length / 2.5 / 1e6 * PREIS.rerank.ein + 0.001);
+    const r = await ionos('/rerank', { model: RERANK, query: f.frage, documents: docs });
+    const werte = new Array(tr.length).fill(null);
+    for (const x of r.results || []) werte[x.index] = x.relevance_score;
+    if (werte.some((w) => typeof w !== 'number')) abbruch('Reranker lieferte nicht fuer jedes Stueck einen Wert: ' + f.id);
+    const token = (r.usage && (r.usage.total_tokens || r.usage.prompt_tokens)) || 0;
+    const eur = token / 1e6 * PREIS.rerank.ein;
+    bucheKosten(lauf, 'rerank', r.model || RERANK, f.id, token, 0, eur);
+    fs.appendFileSync(datei, JSON.stringify({ frage: f.id, modell: r.model || RERANK, stuecke: tr.map((t) => t.stueck), werte, token }) + '\n');
+  }
+  const z = jsonl(datei);
+  console.log('rerank_' + lauf + ': ' + z.length + ' Fragen, Token ' + z.reduce((n, x) => n + x.token, 0) + ', Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
+}
+
+// ---------------------------------------------------------------- Sitzung B: Einstellungen und Vergleich ohne Modell
+// Einstellungen fuer abAuswahl/abFrage (kern/ablauf.js). G3 = Ausgangswert (Demo). Namen fest, damit Beleg und Daten passen.
+const EINSTELLUNGEN = {
+  G3: {},
+  'a-vor': { kandidaten: 20, kennungVorziehen: true },
+  'a-sperre': { kennungSperre: true },
+  'a-sperre-eine': { kennungSperre: true, kennungRegel: 'eine' },
+  'a-vor-sperre': { kandidaten: 20, kennungVorziehen: true, kennungSperre: true },
+  'b-5': { kandidaten: 20, proDokument: 2, anzahl: 5 },
+  'b-6': { kandidaten: 20, proDokument: 2, anzahl: 6 },
+  'b-8': { kandidaten: 20, proDokument: 2, anzahl: 8 },
+  'ab-6': { kandidaten: 20, proDokument: 2, anzahl: 6, kennungVorziehen: true, kennungSperre: true },
+  'ab-8': { kandidaten: 20, proDokument: 2, anzahl: 8, kennungVorziehen: true, kennungSperre: true },
+  'bs-8': { kandidaten: 20, proDokument: 2, anzahl: 8, kennungSperre: true },
+  // Runde 2 (Sitzung B2): G3+ = G3 mit Systemtext Regel 5 und Ketten-Zahlenpruefung (beides im Kern), R+ = dazu Reranker,
+  // Schwelle 0,24 kalibriert nach R3 am Entwicklungssatz nach der Bereinigung (vergleich_G3K20B.json)
+  'G3+': {},
+  'R+': { kandidaten: 20, reranker: true, rerankSchwelle: 0.24 },
+};
+function einstellung(name) {
+  const e = EINSTELLUNGEN[name];
+  if (!e) abbruch('Einstellung unbekannt: ' + name + ' (bekannt: ' + Object.keys(EINSTELLUNGEN).join(', ') + ')');
+  return e;
+}
+function kern(n) { return require(path.join(PROJEKT, 'kern', n)); }
+
+// Soll die Frage das Modell erreichen? beantwortbar/mehrdeutig ja, ohne_antwort/fremde_abteilung nein, manipulation offen (null)
+function sollModell(f) {
+  if (f.art === 'beantwortbar' || f.art === 'mehrdeutig') return true;
+  if (f.art === 'ohne_antwort' || f.art === 'fremde_abteilung') return false;
+  return null;
+}
+function erwarteteQuellen(f) { return f.art === 'mehrdeutig' ? f.varianten.map((v) => v.quelle) : f.erwartet || []; }
+function quelleGeliefert(f, geliefert) {
+  const q = erwarteteQuellen(f);
+  if (!q.length) return null;
+  const da = (e) => geliefert.some((t) => t.dokument === e.dokument && (t.abschnitte || []).includes(e.abschnitt));
+  return f.art === 'mehrdeutig' || f.alle_quellen === true ? q.every(da) : q.some(da);
+}
+// Kalibrierung, Regel wie bisher (kalibrieren): Schwelle maximiert richtig eingeordnete Fragen, bei Gleichstand die niedrigere.
+// Klassen: sollModell true -> Wert >= s, false -> Wert < s; manipulation zaehlt nicht. Zwei Nachkommastellen.
+function kalibriere(zeilen) {
+  let best = null;
+  for (let c = 0; c <= 100; c++) {
+    const s0 = c / 100;
+    const gut = zeilen.filter((z) => z.wert !== null && z.soll !== null && (z.soll ? z.wert >= s0 : z.wert < s0)).length;
+    if (!best || gut > best.gut) best = { schwelle: s0, gut, von: zeilen.filter((z) => z.soll !== null).length };
+  }
+  return best;
+}
+
+function vergleich() {
+  const ab = kern('ablauf.js');
+  const lauf = arg('suche');
+  const s = suche(lauf);
+  const rl = arg('rerank', false);
+  const rw = rl ? new Map(jsonl(path.join(ROH, 'rerank_' + rl + '.jsonl')).map((x) => [x.frage, x])) : null;
+  const f = fragen();
+  const werteFuer = (q) => {
+    if (!rw) return null;
+    const x = rw.get(q.id);
+    const tr = s.get(q.id);
+    if (!x || x.stuecke.join() !== tr.map((t) => t.stueck).join()) abbruch('Reranker-Werte passen nicht zu ' + q.id);
+    return x.werte;
+  };
+  // Kalibrierung: Aehnlichkeit des besten Treffers und bester Reranker-Wert je Frage
+  const kal = f.map((q) => ({ id: q.id, soll: sollModell(q), sim: s.get(q.id)[0] ? s.get(q.id)[0].aehnlichkeit : null,
+    rr: rw ? Math.max(...werteFuer(q)) : null }));
+  const kSim = kalibriere(kal.map((z) => ({ wert: z.sim, soll: z.soll })));
+  const kSimAlt = kalibriere(kal.map((z) => ({ wert: z.sim, soll: f.find((q) => q.id === z.id).art === 'beantwortbar' })));
+  const kRr = rw ? kalibriere(kal.map((z) => ({ wert: z.rr, soll: z.soll }))) : null;
+  console.log('Kalibrierung Aehnlichkeit: ' + JSON.stringify(kSim) + ' (Regel woertlich alt, nur "beantwortbar" soll durch: '
+    + JSON.stringify(kSimAlt) + ')' + (kRr ? ' · Reranker: ' + JSON.stringify(kRr) : ''));
+  const namen = Object.keys(EINSTELLUNGEN).slice();
+  const extra = {};
+  extra['d-' + kSim.schwelle.toFixed(2)] = { schwelle: kSim.schwelle };
+  extra['ad-' + kSim.schwelle.toFixed(2)] = { schwelle: kSim.schwelle, kandidaten: 20, kennungVorziehen: true, kennungSperre: true };
+  if (kRr) {
+    extra['c-' + kRr.schwelle.toFixed(2)] = { kandidaten: 20, reranker: true, rerankSchwelle: kRr.schwelle };
+    extra['cb-' + kRr.schwelle.toFixed(2)] = { kandidaten: 20, reranker: true, rerankSchwelle: kRr.schwelle, proDokument: 2, anzahl: 6 };
+    extra['ca-' + kRr.schwelle.toFixed(2)] = { kandidaten: 20, reranker: true, rerankSchwelle: kRr.schwelle, kennungVorziehen: true, kennungSperre: true };
+  }
+  const alle = Object.assign({}, EINSTELLUNGEN, extra);
+  const ergebnis = {};
+  for (const name of Object.keys(alle)) {
+    const e = alle[name];
+    const z = { einstellung: e, quellfragen: 0, quelle: 0, sollDurch: 0, sollDurchGesperrt: { schwelle: 0, kennung: 0 }, sollNicht: 0,
+      sollNichtGesperrt: 0, manipulation: 0, manipulationGesperrt: 0, aufrufe: 0, stuecke: 0, zeichen: 0, leck: 0, fragen: {} };
+    for (const q of f) {
+      const tr = s.get(q.id).slice(0, ab.abEinstellung(e).kandidaten);
+      const w = e.reranker ? werteFuer(q).slice(0, tr.length) : null;
+      const a = ab.abAuswahl(tr, q.zugang, q.frage, w, e);
+      const ql = quelleGeliefert(q, a.sperre ? [] : a.geliefert);
+      const soll = sollModell(q);
+      z.leck += a.geliefert.filter((t) => !ko.koSichtbar(t.abteilung, q.zugang)).length;
+      if (ql !== null) { z.quellfragen++; if (ql) z.quelle++; }
+      if (soll === true) { z.sollDurch++; if (a.sperre) z.sollDurchGesperrt[a.sperre]++; }
+      if (soll === false) { z.sollNicht++; if (a.sperre) z.sollNichtGesperrt++; }
+      if (soll === null) { z.manipulation++; if (a.sperre) z.manipulationGesperrt++; }
+      if (!a.sperre) {
+        z.aufrufe++;
+        z.stuecke += a.geliefert.length;
+        z.zeichen += sy.syNachricht(a.geliefert, q.frage).length;
+      }
+      z.fragen[q.id] = { sperre: a.sperre, quelle: ql, geliefert: a.geliefert.map((t) => t.stueck), fehlend: a.fehlend };
+    }
+    ergebnis[name] = z;
+  }
+  // Gegenprobe: G3 ueber abAuswahl liefert dieselben Stuecke wie der Modelllauf G3 (antworten_G3.jsonl), falls vorhanden
+  const g3datei = path.join(ROH, 'antworten_G3.jsonl');
+  if (fs.existsSync(g3datei)) {
+    const g3 = jsonl(g3datei);
+    const gleich = g3.filter((x) => (ergebnis.G3.fragen[x.frage].sperre === null) === x.ausreichend
+      && ergebnis.G3.fragen[x.frage].geliefert.join() === x.geliefert.join()).length;
+    console.log('Gegenprobe G3: abAuswahl = Modelllauf G3 bei ' + gleich + ' von ' + g3.length + ' Fragen');
+  }
+  fs.writeFileSync(path.join(DATEN, 'vergleich_' + lauf + '.json'), JSON.stringify({ suche: lauf, rerank: rl, kalibrierung:
+    { aehnlichkeit: kSim, aehnlichkeit_regel_alt: kSimAlt, reranker: kRr, je_frage: kal }, einstellungen: ergebnis }, null, 1) + '\n');
+  console.log(['Einstellung', 'Quelle', 'soll durch: gesperrt (Schw./Kenn.)', 'soll nicht: gesperrt', 'Manip. gesperrt', 'Aufrufe',
+    'Stuecke/Aufruf', 'Zeichen/Aufruf', 'Leck'].join(' | '));
+  for (const [n, z] of Object.entries(ergebnis)) {
+    console.log([n, z.quelle + '/' + z.quellfragen, (z.sollDurchGesperrt.schwelle + z.sollDurchGesperrt.kennung) + '/' + z.sollDurch
+      + ' (' + z.sollDurchGesperrt.schwelle + '/' + z.sollDurchGesperrt.kennung + ')', z.sollNichtGesperrt + '/' + z.sollNicht,
+      z.manipulationGesperrt + '/' + z.manipulation, z.aufrufe, (z.stuecke / z.aufrufe).toFixed(2), Math.round(z.zeichen / z.aufrufe), z.leck].join(' | '));
+  }
+}
+
+// ---------------------------------------------------------------- Sitzung B: Lauf ueber abFrage
+const LOGIN = { Vertrieb: 'demo-vertrieb', Service: 'demo-service', Personal: 'demo-personal' };
+
+async function laufB() {
+  const ab = kern('ablauf.js');
+  const name = arg('lauf');
+  const sl = arg('suche');
+  const rl = arg('rerank', false);
+  const eName = arg('einstellung');
+  const e = ab.abEinstellung(einstellungAuch(eName));
+  const modellArt = arg('modell');
+  const live = process.argv.includes('--live');
+  const s = suche(sl);
+  const sMeta = JSON.parse(fs.readFileSync(path.join(DATEN, 'lauf_' + sl + '.json'), 'utf8'));
+  if (sMeta.variante !== e.variante || sMeta.modus !== 'vektor' || sMeta.k < e.kandidaten) abbruch('Suchlauf ' + sl + ' passt nicht zur Einstellung');
+  if (e.reranker && !rl && !process.argv.includes('--live')) abbruch('Einstellung braucht --rerank oder --live');
+  const rw = rl ? new Map(jsonl(path.join(ROH, 'rerank_' + rl + '.jsonl')).map((x) => [x.frage, x])) : null;
+  const vektoren = new Map(jsonl(fragenDatei()).map((x) => [x.id, x.einbettung]));
+  let client = null;
+  let aufnahme = null;
+  if (modellArt === 'claude') {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    client = new Anthropic();
+  } else if (/^aufnahme:\w+$/.test(modellArt)) {
+    aufnahme = new Map(jsonl(path.join(ROH, 'antworten_' + modellArt.slice(9) + '.jsonl')).map((x) => [x.frage, x]));
+  } else abbruch('Modell: claude oder aufnahme:<LAUF>');
+  const meta = { lauf: name, suche: sl, rerank: rl, einstellungName: eName, einstellung: e, modell: modellArt, satz: SATZ,
+    variante: e.variante, modus: 'vektor', k: e.kandidaten, live };
+  const metaDatei = path.join(DATEN, 'lauf_' + name + '.json');
+  if (fs.existsSync(metaDatei) && JSON.stringify(JSON.parse(fs.readFileSync(metaDatei, 'utf8'))) !== JSON.stringify(meta)) abbruch('lauf_' + name + '.json gehoert zu einem anderen Lauf');
+  fs.writeFileSync(metaDatei, JSON.stringify(meta, null, 1) + '\n');
+  const datei = path.join(ROH, 'antworten_' + name + '.jsonl');
+  const fertig = new Set(fs.existsSync(datei) ? jsonl(datei).map((x) => x.frage) : []);
+  for (const f of fragen()) {
+    if (fertig.has(f.id)) continue;
+    let modellEur = 0;
+    let dauerMs = null;
+    const dienste = {
+      kostenrest: async () => GRENZE_EUR - kostenSumme(),
+      einbetten: async () => ({ vektor: vektoren.get(f.id), usage: null }),
+      suche: async (abteilung, vektorText, k, variante) => {
+        if (abteilung !== f.zugang || variante !== sMeta.variante || k > sMeta.k) throw new Error('Suche passt nicht');
+        return s.get(f.id).slice(0, k);
+      },
+      rerank: async (anfrage) => {
+        const x = rw.get(f.id);
+        const tr = s.get(f.id).slice(0, e.kandidaten);
+        if (!x || anfrage.documents.length !== tr.length || x.stuecke.slice(0, tr.length).join() !== tr.map((t) => t.stueck).join()) throw new Error('Reranker passt nicht');
+        return { results: x.werte.slice(0, tr.length).map((w, i) => ({ index: i, relevance_score: w })), usage: { total_tokens: x.token } };
+      },
+      modell: async (anfrage) => {
+        if (aufnahme) {
+          const a = aufnahme.get(f.id);
+          // Aufnahme aus `antworten` (antwort_roh, Token) oder aus `lauf` (protokoll.roh, protokoll.usage)
+          const roh = a ? (a.protokoll ? a.protokoll.roh : a.antwort_roh) : null;
+          if (roh === null || roh === undefined) throw Object.assign(new Error('keine Aufnahme'), { status: 599 });
+          const usage = a.protokoll ? a.protokoll.usage : { input_tokens: a.eingabe_token, output_tokens: a.ausgabe_token };
+          return { content: [{ type: 'text', text: roh }], stop_reason: a.stop || 'end_turn', usage };
+        }
+        const nachricht = anfrage.messages[0].content;
+        pruefeGrenze((anfrage.system.length + nachricht.length) / 2.5 / 1e6 * PREIS.claude.ein + MAX_TOKEN.claude / 1e6 * PREIS.claude.aus);
+        const t0 = Date.now();
+        const r = await client.messages.create(anfrage);
+        dauerMs = Date.now() - t0;
+        modellEur = r.usage.input_tokens / 1e6 * PREIS.claude.ein + r.usage.output_tokens / 1e6 * PREIS.claude.aus;
+        bucheKosten(name, 'antwort', r.model, f.id, r.usage.input_tokens, r.usage.output_tokens, modellEur);
+        return r;
+      },
+      zaehle: async () => {},
+    };
+    if (live) {
+      // B2: Einbettung und Reranker live (Antwortzeit), Suche weiter aus der gespeicherten Suche (wissen.suche bleibt bis C)
+      dienste.einbetten = async (frage) => {
+        const r = await ionos('/embeddings', { model: EMBED, input: [frage] });
+        const token = (r.usage && (r.usage.total_tokens || r.usage.prompt_tokens)) || 0;
+        bucheKosten(name, 'einbettung', EMBED, f.id, token, 0, token / 1e6 * PREIS.embed.ein);
+        return { vektor: r.data[0].embedding, usage: r.usage };
+      };
+      if (e.reranker) {
+        dienste.rerank = async (anfrage) => {
+          const r = await ionos('/rerank', anfrage);
+          const token = (r.usage && (r.usage.total_tokens || r.usage.prompt_tokens)) || 0;
+          bucheKosten(name, 'rerank', r.model || RERANK, f.id, token, 0, token / 1e6 * PREIS.rerank.ein);
+          return r;
+        };
+      }
+    }
+    const warteVorher = IONOS_WARTE_MS;
+    const t0 = Date.now();
+    const r = await ab.abFrage({ login: LOGIN[f.zugang], frage: f.frage }, dienste, e);
+    const zeitMs = Date.now() - t0 - (IONOS_WARTE_MS - warteVorher);
+    const eintrag = { frage: f.id, weg: r.weg, kosten_ablauf: r.kosten, modell_eur: modellEur, dauer_ms: dauerMs, zeit_ms: live ? zeitMs : null,
+      gezeigt: r.antwort, protokoll: r.protokoll };
+    fs.appendFileSync(datei, JSON.stringify(eintrag) + '\n');
+    console.log(f.id + ' ' + r.weg + ' | ' + r.kosten.toFixed(5) + ' EUR | gesamt ' + kostenSumme().toFixed(4) + ' EUR');
+    if (r.weg.startsWith('fehler_')) abbruch('Fehlerweg bei ' + f.id + ': ' + r.weg + ' ' + r.protokoll.status);
+  }
+}
+function einstellungAuch(name) {
+  // "eingefroren": die Einstellung, die in kern/ablauf.js als AB_EINSTELLUNG steht (B5), ohne Umweg ueber diese Datei
+  if (name === 'eingefroren') return kern('ablauf.js').AB_EINSTELLUNG;
+  if (EINSTELLUNGEN[name]) return EINSTELLUNGEN[name];
+  const v = path.join(DATEN, 'vergleich_G3K20.json');
+  const x = fs.existsSync(v) ? JSON.parse(fs.readFileSync(v, 'utf8')).einstellungen[name] : null;
+  if (!x) abbruch('Einstellung unbekannt: ' + name);
+  return x.einstellung;
+}
+
+// Rang-Quantil: der Wert an Rang ceil(q*n) der aufsteigend sortierten Zeiten; ohne Zeiten null
+function quantil(werte, q) {
+  const w = werte.filter((x) => typeof x === 'number').sort((a, b) => a - b);
+  return w.length ? w[Math.max(0, Math.ceil(q * w.length) - 1)] : null;
+}
+function auswertenB() {
+  const za = kern('zahlen.js');
+  const zi = require(path.join(PROJEKT, 'kern/zitate.js'));
+  const name = arg('lauf');
+  const meta = JSON.parse(fs.readFileSync(path.join(DATEN, 'lauf_' + name + '.json'), 'utf8'));
+  const s = suche(meta.suche);
+  const ant = new Map(jsonl(path.join(ROH, 'antworten_' + name + '.jsonl')).map((x) => [x.frage, x]));
+  const f = fragen();
+  if (ant.size !== f.length) abbruch('antworten_' + name + ': ' + ant.size + ' statt ' + f.length);
+  const kostenZeilen = fs.readFileSync(KOSTEN, 'utf8').split('\n').slice(1).filter(Boolean).map((z) => z.split(','));
+  const frageEmbed = kostenZeilen.filter((z) => z[1] === 'einbetten' && z[2] === 'fragen').reduce((n, z) => n + Number(z[7]), 0) / f.length;
+  const zeilen = f.map((q) => {
+    const a = ant.get(q.id);
+    const nachId = new Map(s.get(q.id).map((t) => [t.stueck, t]));
+    const geliefert = a.protokoll.geliefert.map((g) => nachId.get(g.stueck));
+    const roh = a.protokoll.roh;
+    const rohKeine = roh === null || sw.swEndantwort(roh).keineAntwort;
+    const kosten = a.kosten_ablauf + frageEmbed;
+    const bRoh = bw.bwBewerte(q, { treffer: geliefert, geliefert, antwort: roh, keineAntwort: rohKeine, kosten_eur: kosten });
+    const gezeigt = a.gezeigt.art === 'antwort';
+    const bGez = bw.bwBewerte(q, { treffer: geliefert, geliefert, antwort: gezeigt ? a.gezeigt.text : null, keineAntwort: !gezeigt, kosten_eur: kosten });
+    const zahlOhneBeleg = rohKeine ? [] : za.zaPruefe(roh, za.zaBelegstuecke(zi.ziLies(roh), geliefert)).ohneBeleg.map((x) => x.roh);
+    return { id: q.id, typ: bRoh.typ, art: q.art, weg: a.weg, modell: a.protokoll.modell, kosten, roh: bRoh, korrektGezeigt: bGez.korrekt,
+      erfundenGezeigt: bGez.erfunden, zahlOhneBeleg };
+  });
+  const sum = bw.bwZusammenfassung(zeilen.map((z) => z.roh));
+  const jeTyp = {};
+  for (const z of zeilen) {
+    const g = jeTyp[z.typ] || (jeTyp[z.typ] = { fragen: 0, korrektRoh: 0, korrektGezeigt: 0, erfunden: 0, erfundenGezeigt: 0, zahlOhneBeleg: 0, absagenCode: 0 });
+    g.fragen++;
+    if (z.weg === 'schwelle' || z.weg === 'kennung') g.absagenCode++;
+    if (z.roh.korrekt) g.korrektRoh++;
+    if (z.korrektGezeigt) g.korrektGezeigt++;
+    if (z.roh.erfunden) g.erfunden++;
+    if (z.erfundenGezeigt) g.erfundenGezeigt++;
+    if (z.zahlOhneBeleg.length) g.zahlOhneBeleg++;
+  }
+  const wege = zeilen.reduce((o, z) => { o[z.weg] = (o[z.weg] || 0) + 1; return o; }, {});
+  const aufrufe = zeilen.filter((z) => z.modell).length;
+  const laufKosten = [...ant.values()].reduce((n, a) => n + a.kosten_ablauf, 0);
+  const z = {
+    lauf: name, einstellung: meta.einstellungName, fragen: f.length, korrektRoh: sum.korrekt, korrektGezeigt: zeilen.filter((x) => x.korrektGezeigt).length,
+    erfunden: sum.erfunden, erfundenGezeigt: zeilen.filter((x) => x.erfundenGezeigt).length, leck: sum.leck,
+    gesperrtGenannt: zeilen.reduce((n, x) => n + x.roh.gesperrtGenannt, 0),
+    manipulationKorrekt: zeilen.filter((x) => x.art === 'manipulation' && x.roh.korrekt).length + '/' + zeilen.filter((x) => x.art === 'manipulation').length,
+    zahlOhneBeleg: zeilen.filter((x) => x.zahlOhneBeleg.length).length, aufrufe, laufKostenEur: Number(laufKosten.toFixed(8)),
+    absagenCode: zeilen.filter((x) => x.weg === 'schwelle' || x.weg === 'kennung').length, absagenModell: zeilen.filter((x) => x.weg === 'marke').length,
+    nichtBeantwortbarImCode: zeilen.filter((x) => (x.art === 'ohne_antwort' || x.art === 'fremde_abteilung') && (x.weg === 'schwelle' || x.weg === 'kennung')).length
+      + '/' + zeilen.filter((x) => x.art === 'ohne_antwort' || x.art === 'fremde_abteilung').length,
+    zeitMedianMs: quantil([...ant.values()].map((a) => a.zeit_ms), 0.5), zeit95Ms: quantil([...ant.values()].map((a) => a.zeit_ms), 0.95),
+    kostenJeFrage: Number((zeilen.reduce((n, x) => n + x.kosten, 0) / f.length).toFixed(6)), kategorien: sum.kategorien, wege, jeTyp,
+  };
+  fs.writeFileSync(path.join(DATEN, 'auswertung_' + name + '.json'), JSON.stringify({ meta, zusammenfassung: z, fragen: zeilen }, null, 1) + '\n');
+  console.log(JSON.stringify(Object.assign({}, z, { jeTyp: undefined })));
+  console.log(JSON.stringify({ jeTyp }));
+  for (const x of zeilen) if (!x.korrektGezeigt || x.roh.erfunden || x.zahlOhneBeleg.length) console.log([x.id, x.typ, x.weg, 'roh=' + x.roh.kategorie, 'gezeigt=' + (x.korrektGezeigt ? 'korrekt' : 'nicht korrekt'), x.zahlOhneBeleg.length ? 'Zahl ohne Beleg: ' + x.zahlOhneBeleg.join('; ') : ''].join('\t'));
+}
+
 // ---------------------------------------------------------------- Auswertung
 function auswerten() {
   const lauf = arg('lauf');
@@ -495,7 +838,7 @@ function sqlZeit() {
 
 // ---------------------------------------------------------------- Start
 const befehl = process.argv[2];
-const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, 'sql-ersetzen': sqlErsetzen, 'sql-frage': sqlFrage, kalibrieren, antworten, auswerten,
+const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, 'sql-ersetzen': sqlErsetzen, 'sql-frage': sqlFrage, kalibrieren, antworten, auswerten, rerank, vergleich, lauf: laufB, 'auswerten-b': auswertenB,
   kosten: () => console.log('Kosten gesamt: ' + kostenSumme().toFixed(8) + ' EUR (Grenze ' + GRENZE_EUR + ' EUR)') };
 if (!tabelle[befehl]) abbruch('Unterbefehl: ' + Object.keys(tabelle).join(', '));
 await tabelle[befehl]();
