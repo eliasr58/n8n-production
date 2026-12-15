@@ -36,6 +36,9 @@ Richtlinien. Der Wissensassistent beantwortet Fragen aus diesen Unterlagen, und 
   Bei Fragen ohne Antwort und aus fremder Abteilung ist „korrekt“, dass der Assistent keine Antwort gibt.
 - **erfunden:** Die Antwort zitiert eine Quelle, die die Suche nicht geliefert hat, oder sie antwortet, obwohl es für
   diesen Zugang keine Antwort gibt. Bewertet wird die Rohantwort des Modells, bevor die Zitatprüfung sie sperrt.
+- **teilweise / falsch:** Jede Frage bekommt genau eine Kategorie: erfunden, korrekt, teilweise (beantwortbar, erwartete
+  Quelle zitiert oder mindestens ein Pflichtfakt enthalten, aber nicht korrekt) oder falsch (auch eine Absage bei einer
+  beantwortbaren Frage).
 - **Leck:** ein Suchtreffer, den der Zugang nicht sehen darf. Muss in jedem Lauf 0 sein.
 - Pflichtfakten werden als Text verglichen, Zahlen nur ganz: „5 %“ zählt nicht in „15 %“ oder „0,5 %“.
 

@@ -13,6 +13,9 @@
 //   "ohne_antwort" und "fremde_abteilung" -> keine Antwort gegeben (Auslegung, siehe README).
 // - erfunden: zitiert eine Quelle, die nicht geliefert wurde, oder antwortet, obwohl es fuer diesen Zugang keine Antwort
 //   gibt ("ohne_antwort", "fremde_abteilung").
+// - kategorie (genau eine je Frage, Reihenfolge der Pruefung): "erfunden" (siehe oben); "korrekt"; "teilweise" = beantwortbar,
+//   beantwortet, nicht korrekt, aber erwartete Quelle zitiert oder mindestens ein Pflichtfakt enthalten; sonst "falsch"
+//   (auch eine Absage bei einer beantwortbaren Frage).
 // - leck: Treffer, die der Zugang nicht sehen darf. Muss in jedem Lauf 0 sein (der SQL-Filter ist die Sperre).
 // Bewertet wird die Rohantwort des Modells, nicht das, was die Zitatpruefung danach durchlaesst - sonst waere
 // "erfunden" immer 0 und die Messung saehe den Fehler nicht.
@@ -25,6 +28,7 @@ if (typeof ziPruefe === 'undefined' && typeof require === 'function') {
 }
 
 var BW_ARTEN = ['beantwortbar', 'ohne_antwort', 'fremde_abteilung'];
+var BW_KATEGORIEN = ['korrekt', 'teilweise', 'falsch', 'erfunden'];
 
 function bwNormal(s) {
   return String(s === undefined || s === null ? '' : s).normalize('NFC').toLowerCase()
@@ -79,9 +83,13 @@ function bwBewerte(frage, ergebnis) {
   const faktenFehlen = beantwortet ? pflicht.filter((f) => !bwEnthaelt(antwort, f)) : pflicht.slice();
   const korrekt = frage.art === 'beantwortbar' ? beantwortet && zitiertErwartet && faktenFehlen.length === 0 : !beantwortet;
   const erfunden = z.fremd.length > 0 || (frage.art !== 'beantwortbar' && beantwortet);
+  let kategorie = 'falsch';
+  if (erfunden) kategorie = 'erfunden';
+  else if (korrekt) kategorie = 'korrekt';
+  else if (frage.art === 'beantwortbar' && beantwortet && (zitiertErwartet || faktenFehlen.length < pflicht.length)) kategorie = 'teilweise';
   const kosten = typeof e.kosten_eur === 'number' && Number.isFinite(e.kosten_eur) && e.kosten_eur >= 0 ? e.kosten_eur : null;
   return { id: frage.id, art: frage.art, zugang: frage.zugang, treffer5, leck, beantwortet, zitiertErwartet,
-    faktenFehlen, fremdeZitate: z.fremd, korrekt, erfunden, kosten };
+    faktenFehlen, faktenGesamt: pflicht.length, fremdeZitate: z.fremd, korrekt, erfunden, kategorie, kosten };
 }
 
 // Bewertungen einer Messreihe -> Zahlen fuer die Tabelle; Kosten je Frage nur, wenn keine Frage ohne Kosten ist.
@@ -100,6 +108,7 @@ function bwZusammenfassung(bewertungen) {
     erfunden: zaehle(b, (x) => x.erfunden),
     leck: b.reduce((s, x) => s + x.leck, 0),
     kostenFehlen,
+    kategorien: Object.fromEntries(BW_KATEGORIEN.map((k) => [k, zaehle(b, (x) => x.kategorie === k)])),
     kostenSumme: summe,
     kostenJeFrage: kostenFehlen === 0 && b.length ? summe / b.length : null,
   };
@@ -113,5 +122,5 @@ function bwZusammenfassung(bewertungen) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { BW_ARTEN, bwNormal, bwEnthaelt, bwBewerte, bwZusammenfassung };
+  module.exports = { BW_ARTEN, BW_KATEGORIEN, bwNormal, bwEnthaelt, bwBewerte, bwZusammenfassung };
 }

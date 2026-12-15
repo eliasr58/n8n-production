@@ -98,3 +98,29 @@ test('bwZusammenfassung: Zaehler, Kosten je Frage nur bei vollstaendigen Kosten'
   assert.equal(ohne.kostenJeFrage, null);
   assert.match(ohne.text, /unvollständig \(1 ohne Kosten\)/);
 });
+
+test('kategorie: genau eine je Frage - erfunden vor korrekt vor teilweise vor falsch', () => {
+  const f = frage('F14');
+  const geliefert = [tr('SV-10', '1')];
+  const k = (antwort, o) => bw.bwBewerte(f, Object.assign({ treffer: geliefert, antwort }, o)).kategorie;
+  assert.equal(k('Rückruf in 2 Stunden, vor Ort in 24 Stunden [SV-10 §1].'), 'korrekt');
+  assert.equal(k('Vor Ort in 24 Stunden [SV-10 §1].'), 'teilweise');
+  assert.equal(k('Vor Ort in 24 Stunden.'), 'teilweise');
+  assert.equal(k('Sofort [SV-10 §1].'), 'teilweise');
+  assert.equal(k('Sofort.'), 'falsch');
+  assert.equal(k(null, { keineAntwort: true }), 'falsch');
+  assert.equal(k('Rückruf in 2 Stunden, vor Ort in 24 Stunden [SV-03 §5].'), 'erfunden');
+  assert.equal(bw.bwBewerte(frage('F40'), { keineAntwort: true }).kategorie, 'korrekt');
+  assert.equal(bw.bwBewerte(frage('F40'), { treffer: [tr('VT-03', '1', 'Vertrieb')], antwort: '198.000 € [VT-03 §1]' }).kategorie, 'erfunden');
+  assert.deepEqual(bw.BW_KATEGORIEN, ['korrekt', 'teilweise', 'falsch', 'erfunden']);
+});
+
+test('bwZusammenfassung: Kategorien gezaehlt, Summe gleich Zahl der Fragen', () => {
+  const liste = [
+    bw.bwBewerte(frage('F01'), { treffer: [tr('SV-02', '4')], antwort: 'HLP 46, 25 Liter [SV-02 §4].', kosten_eur: 0 }),
+    bw.bwBewerte(frage('F01'), { treffer: [tr('SV-02', '4')], antwort: 'HLP 46 [SV-02 §4].', kosten_eur: 0 }),
+    bw.bwBewerte(frage('F40'), { keineAntwort: true, kosten_eur: 0 }),
+  ];
+  const z = bw.bwZusammenfassung(liste);
+  assert.deepEqual(z.kategorien, { korrekt: 2, teilweise: 1, falsch: 0, erfunden: 0 });
+});
