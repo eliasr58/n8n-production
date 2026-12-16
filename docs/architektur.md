@@ -11,7 +11,7 @@ flowchart TB
     subgraph Server["Hetzner · Ubuntu · Docker Compose"]
         C["Caddy<br/>eigenes Image mit Rate-Limit-Plugin<br/>:80 :443"]
         N["n8n<br/>nur 127.0.0.1:5678"]
-        P[("Postgres 16<br/>DB n8n · DB crm")]
+        P[("Postgres 16 mit pgvector<br/>DB n8n · crm · kennzahlen · wissen")]
         S["Statische Site<br/>/srv/site (Astro-Build)"]
     end
 
@@ -37,7 +37,7 @@ Drei Gründe, in dieser Reihenfolge:
    kann.
 2. **Die Grenzen greifen wirklich.** Wären beide Wege offen, ließe sich die
    Drossel auf `/api/kontakt` einfach über die Subdomain umgehen — genau das war
-   am 17.08.2026 der Fall, siehe
+   beim ersten Messen am Live-Server der Fall, siehe
    [Case-Study](case-study-kontaktformular.md#3--der-befund-der-die-ganze-härtung-wertlos-gemacht-hätte).
 3. **Die Subdomain war bei Safe Browsing gelistet.** Sie kommt im Kundenpfad
    nicht mehr vor, damit ist eine Listung für Besucher folgenlos.
@@ -49,3 +49,7 @@ Datenbanken mit getrennten Rollen. Die Rolle, mit der n8n auf die Kundenanfragen
 zugreift, darf ausschließlich lesen und einfügen — kein `DELETE`, kein
 Schema-Zugriff. Das Aufräumen nach Ablauf der Frist erledigt ein systemd-Timer mit
 eigenen Rechten.
+
+Genauso getrennt liegen `kennzahlen` (Zählzeilen der Bestellerfassung) und `wissen` (Bestand des Wissensassistenten). In
+`wissen` darf die Rolle von n8n keine Tabelle lesen oder schreiben, nur drei Funktionen aufrufen; Einzelheiten in
+[Server und Betrieb](betrieb.md).

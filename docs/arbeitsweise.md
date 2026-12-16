@@ -10,7 +10,7 @@ Werkzeugzugriff aus dem Modell heraus, die **Anthropic-API** direkt in n8n.
   Workflows.
 - **Korrektheitsbedingungen je Node-Typ.** In n8n 2.34.4 meldet ein Lauf mit `onError: continueErrorOutput` immer
   `success`, und der Fehler-Workflow feuert nicht. Ob das Fehler-Item auf dem Fehlerausgang landet, hängt vom Node-Typ und
-  seiner Version ab. Gemessen am 24.09.2026: **`postgres` 2.5 und `emailSend` 2.1 bedienen den Fehlerausgang,
+  seiner Version ab. Gemessen mit n8n 2.34.4: **`postgres` 2.5 und `emailSend` 2.1 bedienen den Fehlerausgang,
   `httpRequest` 4.5 nicht**; dort liegt das Item auf dem regulären Ausgang, und ein Alarm am Fehlerausgang läuft nie. Jeder
   andere Typ wird vor Verwendung gemessen. Die Herleitung steht in der
   [Case-Study](case-study-kontaktformular.md#9--der-fehlerausgang-bekommt-eine-stimme).
@@ -29,11 +29,9 @@ Ein Modell beschleunigt das Bauen, aber es ersetzt die Abnahme nicht.
 
 ## Was hier nicht steht
 
-- **Acht Workflows, einer davon produktiv.** Zwei sind abgeschaltet; beide stehen als Arbeitsproben hier, weil ihre Bauweise
-  unabhängig davon trägt, ob sie gerade laufen. Drei sind fertig getestete Portfolio-Projekte, Mahnlauf, Wartungserinnerung
-  und Bewertungsantworten; keines läuft bei einem Betrieb. Die Bestellerfassung läuft als Demo hinter einem Passwort, der
-  Belegabgleich ist eine gemessene Demo, nicht aktiv. Das ist kein Betrieb mit Dutzenden Workflows.
-- **Die Betriebsdateien sind der Stand des letzten Abgleichs** (24.11.2026, über
+- **Kundenbetrieb:** Wie es um jeden Workflow steht, zeigt die Spalte „Status“ der [Workflow-Tabelle](../README.md#workflows).
+  Kein Workflow außer dem Kontaktformular läuft bei einem Betrieb; die Demos laufen auf dem eigenen Server.
+- **Die Betriebsdateien sind der Stand des letzten Abgleichs** (über
   [`server-artefakte-holen.sh`](../betrieb/tools/server-artefakte-holen.sh)). Was am Server läuft, entscheidet der Server, nicht
   dieses Repository.
 - **Ein Webhook war anfangs offen.** Ein inzwischen gelöschter Workflow nahm Anfragen ohne Authentifizierung an und ließ über

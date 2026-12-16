@@ -9,18 +9,22 @@ workflows/wartungserinnerung/
 workflows/bewertungsantworten/
                     ebenso kern/ und tests/ — 170 Tests mit `node --test`, ohne npm; vorlage/ mit der Tabellenvorlage
 workflows/bestellerfassung/
-                    ebenso kern/ und tests/ — 212 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
+                    ebenso kern/ und tests/ — 280 Tests mit `node --test`, ohne npm; beispiele/ mit erfundener Bestellung
                     und der echten Excel-Ausgabe
 workflows/belegabgleich/
                     ebenso kern/ und tests/ — 74 Tests; drei Module aus der Bestellerfassung wiederverwendet
                     (kern/WIEDERVERWENDET); beispiele/ mit ABs, Ausgaben und Messtabelle; der Generator in tests/testdaten/
+workflows/wissensassistent/
+                    ebenso kern/ und tests/ — 207 Tests; datenbank/ mit Schema und Rollen, messung/ mit Messläufer und
+                    Messdaten, beispiele/ mit dem erfundenen Bestand und den Fragensätzen, werkzeuge/ mit Generator,
+                    Zerlegung in Stücke, Bewertung und PDF-Werkzeugen, betrieb/ mit einem Caddy-Beispiel
 betrieb/infra/      Caddyfile, docker-compose.yml, .env.example, Dockerfile für Caddy mit Rate-Limit
 betrieb/ops/        Backup, Löschfrist, Alarmweg, Systemprüfung und Workflow-Versionierung: Skripte und systemd-Units
                     smoke-test.sh — Nachweis der Drossel gegen gefälschte Absender-IPs
 betrieb/tools/      n8n-status.py — welche Workflows laufen, wann zuletzt, mit welchem Ergebnis
                     n8n-fehler.py — fehlgeschlagene Ausführungen mit Node und Meldung
                     server-artefakte-holen.sh — Betriebsdateien vom Server holen, durch den Sanitizer
-docs/               Architektur, Case-Study Kontaktformular
+docs/               Server und Betrieb, Architektur, Arbeitsweise, Case-Study Kontaktformular
 tools/              n8n-export.py — Ist-Stand der Workflows über die Public API ziehen
                     sanitize.py — macht Exporte veröffentlichungsfähig
                     tests/fixtures/ — Testkorpus mit ausschließlich erfundenen Werten
@@ -53,4 +57,4 @@ ungereinigte Rohfassung liegt nur während des Laufs in einem temporären Verzei
 
 Import in n8n 2.34.4: neuen Workflow anlegen, *⋯ → Import from file…*. Danach in jedem Knoten die Credentials zuordnen — die
 IDs sind absichtlich entfernt — und die Workflow-Einstellungen (Zeitzone, Error Workflow) neu setzen; der Import übernimmt sie
-nicht (gemessen am Mahnlauf, 26.09.2026, siehe dessen Einrichtung).
+nicht (gemessen am Mahnlauf mit n8n 2.34.4, siehe dessen Einrichtung).
