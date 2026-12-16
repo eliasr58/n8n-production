@@ -228,3 +228,34 @@ test('Ablauf ohne n8n, neuer Weg: abSchritt-Schleife liefert fuer Z1 und Z2 dass
   const rp = await schleife(EIN, RP, dienste());
   assert.deepEqual(rp.schluessel, ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell']);
 });
+
+// Sitzung F (16.12.2026): Ablauftest fuer den Fall, dass der zweite Teil einer mehrteiligen Frage in eine fremde Abteilung zielt. Die
+// eingefrorene Einstellung (Z2) bleibt unveraendert; die Suche des zweiten Teils liefert hier absichtlich auch ein Personal-Stueck (q),
+// als laege der Abteilungsfilter der Datenbank daneben: der Code laesst es weder an den Reranker noch an das Modell noch in die Antwort.
+test('Ablauf ohne n8n, eingefrorene Einstellung (Z2): zweiter Teil zielt in eine fremde Abteilung - deren Stueck nie an Reranker, Modell oder Antwort', async () => {
+  const frage = 'Was kostet die Probebearbeitung auf der LR-DZ 630 und wie hoch ist die Pauschale für Rufbereitschaft am Wochenende?';
+  const t2 = 'Wie hoch ist die Pauschale für Rufbereitschaft am Wochenende?';
+  assert.equal(te.teTeile(frage).length, 2, 'Code erkennt zwei Teile');
+  const gesehen = [];
+  const o = () => ({
+    zerlegen: async () => ({ content: [{ type: 'text', text: Z2T1 + '\n' + t2 }], usage: { input_tokens: 300, output_tokens: 30 } }),
+    rerank: async (a) => { gesehen.push(...a.documents);
+      const w = a.query === t2 ? { q: 0.99 } : { p: 0.9, q: 0.99, x: 0.1 };
+      return { results: a.documents.map((doc, i) => ({ index: i, relevance_score: w[Object.keys(STUECK).find((s) => doc.endsWith(STUECK[s].text))] || 0.01 })),
+        usage: { total_tokens: 100 } }; },
+    modell: async (a) => { gesehen.push(a.messages[0].content);
+      return { content: [{ type: 'text', text: 'Sie kostet 165 € je Maschinenstunde [VT-27 §4].' }], usage: { input_tokens: 1000, output_tokens: 20 } }; },
+  });
+  const ein = { login: 'demo-vertrieb', frage };
+  const d = dienste(o());
+  const direkt = await ab.abFrage(ein, d, ab.AB_EINSTELLUNG);
+  assert.deepEqual([direkt.weg, direkt.protokoll.zerlegung, direkt.protokoll.teile], ['antwort', 'modell', [Z2T1, t2]]);
+  assert.deepEqual(d.log.filter((x) => x[0] === 'suche').map((x) => [x[1], x[2]]), [[Z2T1, 'Vertrieb'], [t2, 'Vertrieb']]);
+  const { s, schluessel } = await schleife(ein, ab.AB_EINSTELLUNG, dienste(o()));
+  assert.deepEqual(schluessel, ['kostenrest', 'zerlegen', 'einbetten', 'suche', 'einbetten#1', 'suche#1', 'rerank', 'rerank#1', 'rerank#2', 'modell']);
+  assert.deepEqual([s.weg, s.antwort], [direkt.weg, direkt.antwort]);
+  assert.deepEqual(s.zaehlung.art, 'antwort');
+  assert.deepEqual(s.antwort.quellen.map((q) => q.dokument), ['VT-27']);
+  assert.ok(gesehen.length > 0 && !gesehen.some((x) => x.includes(STUECK.q.text)), 'Personal-Stueck nie an Reranker oder Modell');
+  assert.ok(!JSON.stringify(s.antwort).includes('PE-01') && !JSON.stringify(direkt.protokoll.geliefert).includes('PE-01'));
+});
