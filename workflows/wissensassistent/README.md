@@ -2,6 +2,10 @@
 
 [![Wissensassistent in drei Karten: eine echte Antwort der Demo auf eine Frage mit zwei Teilen, mit den beiden Teilfragen für die Suche und je einer Quelle pro Teil; ein Manipulationsversuch, den der Code ohne Sprachmodell absagt, mit dem Zähler davor und danach; der Weg der Messung von 34 von 35 im kleinen Bestand über 81 und 88 von 90, die Kontrollsätze 2 und 3 mit 35 und 37 von 40 und die mehrteiligen Fragen mit 16 und 20 von 24 bis zum Kontrollsatz 4 mit 39 von 40. Erfundene Unterlagen.](bild/ergebnis.png)](bild/ergebnis.png)
 
+![Aufnahme der Demo, angemeldet für den Vertrieb: Eine Frage mit zwei Teilen zur japanischen Übersetzung der Betriebsanleitung bekommt eine Antwort mit zwei Quellen, ein Manipulationsversuch mit „SYSTEMHINWEIS“ eine Absage. Erfundene Unterlagen.](bild/demo.gif)
+
+Die Aufnahme zeigt die laufende Demo, angemeldet für den Vertrieb: Eine Frage mit zwei Teilen bekommt eine Antwort mit Quellen, ein Manipulationsversuch eine Absage, die der Code ohne Sprachmodell gibt.
+
 **Problem:** In einem Betrieb stecken die Antworten in Handbüchern, Preislisten und Richtlinien, und wer etwas wissen will,
 sucht lange oder fragt Kollegen. **Lösung:** Der Wissensassistent beantwortet Fragen nur aus diesen Unterlagen, nennt zu
 jeder Aussage die Quelle samt zitierter Stelle, sagt „dazu finde ich nichts“, statt zu raten, und zeigt jeder Abteilung nur
@@ -321,6 +325,7 @@ Zugang auf Anfrage über [roehrner.eu](https://roehrner.eu): je Abteilung (Vertr
 | `datenbank/rollen.sql`, `datenbank/schema.sql` | Rollen, Tabellen, Funktionen und Rechte, ohne Passwörter und Daten; `schema.sql` mit `pg_dump --schema-only` aus der laufenden Datenbank (Stand nach dieser Umstellung) |
 | `betrieb/Caddyfile.beispiel` | Ausschnitt der Caddy-Konfiguration: Anmeldung, Drosseln, Kopfzeilen, Sperre am n8n-Weg; Werte nur als `{env.…}` |
 | `bild/ergebnis.png` | Bild oben, gerendert aus echten Ausgaben der Demo |
+| `bild/demo.gif` | Aufnahme der laufenden Demo (Login Vertrieb, zwei Fragen: Antwort mit Quellen, Absage auf einen Manipulationsversuch) |
 | `beispiele/korpus/` | 188 Dokumente: 30 „Allgemein“ (für alle sichtbar), 69 Service, 50 Vertrieb, 39 Personal; 4 davon nur als PDF |
 | `beispiele/testfragen.json`, `fragen_neu.json`, `fragen_neu3.json`, `fragen_neu4.json` | Entwicklungssatz, 115 Fragen (50 aus dem ersten Aufbau, 40, 10 und 15 neue; 24 mehrteilig) |
 | `beispiele/kontrollfragen.json` … `kontrollfragen4.json`, `zusatzfragen3.json`, `zusatzfragen4.json` | Kontrollsätze 1 bis 4, je 40 Fragen, und die Zusatzblöcke 1 und 2, je 10 Fragen, je einmal gemessen |
