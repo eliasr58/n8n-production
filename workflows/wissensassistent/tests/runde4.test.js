@@ -118,7 +118,7 @@ function dienste(o) {
     modell: async (anfrage) => { log.push(['modell', anfrage.messages[0].content]);
       return { content: [{ type: 'text', text: 'Sie kostet 165 € je Maschinenstunde [VT-27 §4] und dauert hoechstens 2 Tage [VT-27 §6].' }],
         usage: { input_tokens: 1000, output_tokens: 50 } }; },
-    zaehle: async (login, kosten, fehler, art) => { log.push(['zaehle', login, kosten, fehler, art]); },
+    zaehle: async (login, kosten, fehler, art, verworfen) => { log.push(['zaehle', login, kosten, fehler, art, verworfen]); },
   };
   return Object.assign(d, o || {}, { log });
 }
@@ -183,7 +183,7 @@ test('Sperre bleibt: kein Stueck gegen die ganze Frage >= 0,24 -> Absage im Code
   const r = await ab.abFrage(EIN, d, Z1);
   assert.deepEqual([r.weg, r.antwort.text], ['schwelle', SW_KEINE_ANTWORT]);
   assert.ok(!d.log.some((x) => x[0] === 'modell'));
-  assert.deepEqual(d.log.find((x) => x[0] === 'zaehle').slice(3), [false, 'absage_code']);
+  assert.deepEqual(d.log.find((x) => x[0] === 'zaehle').slice(3), [false, 'absage_code', false]);
 });
 
 test('Fehlerwege mit Teilen: Suche des zweiten Teils, Reranker eines Teils -> fester Fehler', async () => {
@@ -213,7 +213,7 @@ test('Ablauf ohne n8n, neuer Weg: abSchritt-Schleife liefert fuer Z1 und Z2 dass
     const direkt = await ab.abFrage(EIN, d, e);
     const { s, schluessel } = await schleife(EIN, e, dienste());
     assert.deepEqual([s.weg, s.antwort, s.kosten], [direkt.weg, direkt.antwort, direkt.kosten]);
-    assert.deepEqual(s.zaehlung, { login: 'demo-vertrieb', kosten: direkt.kosten, fehler: false, art: 'antwort' });
+    assert.deepEqual(s.zaehlung, { login: 'demo-vertrieb', kosten: direkt.kosten, fehler: false, art: 'antwort', teilfragenVerworfen: false });
     const soll = ['kostenrest'].concat(e.teile === 'modell' ? ['zerlegen'] : [], ['einbetten', 'suche', 'einbetten#1', 'suche#1', 'rerank', 'rerank#1', 'rerank#2', 'modell']);
     assert.deepEqual(schluessel, soll);
   }
@@ -258,4 +258,43 @@ test('Ablauf ohne n8n, eingefrorene Einstellung (Z2): zweiter Teil zielt in eine
   assert.deepEqual(s.antwort.quellen.map((q) => q.dokument), ['VT-27']);
   assert.ok(gesehen.length > 0 && !gesehen.some((x) => x.includes(STUECK.q.text)), 'Personal-Stueck nie an Reranker oder Modell');
   assert.ok(!JSON.stringify(s.antwort).includes('PE-01') && !JSON.stringify(direkt.protokoll.geliefert).includes('PE-01'));
+});
+
+// Sitzung H (16.12.2026, Entscheidung 1): gescheiterte oder verworfene Teilfragen-Aufrufe werden im Zaehler mitgezaehlt (fuenftes Argument
+// von zaehle, `teilfragenVerworfen` in der Zaehlung von abSchritt). Antwort, Weg, Kosten und Protokoll bleiben wie vorher.
+test('Zaehler (Sitzung H): Teilfragen-Aufruf gescheitert oder verworfen -> teilfragenVerworfen wahr; angenommen, nicht gerufen, R+ -> falsch', async () => {
+  const verworfen = (d) => d.log.find((x) => x[0] === 'zaehle')[5];
+  const fall = async (o, e, frage) => {
+    const d = dienste(o);
+    const r = await ab.abFrage(frage ? { login: 'demo-vertrieb', frage } : EIN, d, e || ab.AB_EINSTELLUNG);
+    return { r, v: verworfen(d), d };
+  };
+  const ok = await fall();
+  assert.deepEqual([ok.r.protokoll.zerlegung, ok.v], ['modell', false], 'angenommen');
+  const wirft = await fall({ zerlegen: async () => { throw Object.assign(new Error('x'), { status: 404 }); } });
+  assert.deepEqual([wirft.r.protokoll.zerlegung, wirft.v, wirft.r.weg.startsWith('fehler_')], ['modell_abgelehnt_leer', true, false], 'gescheitert');
+  const rpWeg = await ab.abFrage(EIN, dienste(), RP);
+  assert.deepEqual([wirft.r.weg, wirft.r.antwort, wirft.r.kosten], [rpWeg.weg, rpWeg.antwort, rpWeg.kosten], 'Weg von R+');
+  const leer = await fall({ zerlegen: async () => null });
+  assert.deepEqual([leer.r.protokoll.zerlegung, leer.v], ['modell_abgelehnt_leer', true], 'ohne Rumpf');
+  const eins = await fall({ zerlegen: async () => ({ content: [{ type: 'text', text: Z2T1 }], usage: { input_tokens: 300, output_tokens: 10 } }) });
+  assert.deepEqual([eins.r.protokoll.zerlegung, eins.v], ['modell_abgelehnt_anzahl', true], 'verworfen');
+  assert.ok(eins.r.kosten > wirft.r.kosten, 'verworfener Aufruf kostet, gescheiterter nicht');
+  const einfach = await fall({}, ab.AB_EINSTELLUNG, 'Was kostet die Probebearbeitung auf der LR-DZ 630?');
+  assert.deepEqual([einfach.r.protokoll.zerlegung, einfach.v, einfach.d.log.some((x) => x[0] === 'zerlegen')], [null, false, false], 'ohne Aufruf');
+  const rp = await fall({}, RP);
+  assert.deepEqual([rp.r.protokoll.zerlegung, rp.v], [null, false], 'R+');
+  const z1 = await fall({}, Z1);
+  assert.deepEqual([z1.r.protokoll.zerlegung, z1.v], ['code', false], 'Z1');
+  // Fehlerweg nach gescheitertem Aufruf: beides gezaehlt (Fehler und verworfen)
+  const beides = await fall({ zerlegen: async () => { throw new Error('x'); }, modell: async () => { throw Object.assign(new Error('x'), { status: 529 }); } });
+  assert.deepEqual([beides.r.weg, beides.d.log.find((x) => x[0] === 'zaehle').slice(3)], ['fehler_modell', [true, 'sonst', true]]);
+  // abSchritt meldet dasselbe in der Zaehlung
+  const { s } = await schleife(EIN, ab.AB_EINSTELLUNG, dienste({ zerlegen: async () => { throw Object.assign(new Error('x'), { status: 529 }); } }));
+  assert.deepEqual([s.zaehlung.art, s.zaehlung.teilfragenVerworfen], [ab.abZaehlart(rpWeg.weg), true]);
+  const s2 = await schleife(EIN, ab.AB_EINSTELLUNG, dienste());
+  assert.equal(s2.s.zaehlung.teilfragenVerworfen, false);
+  assert.equal(ab.abVerworfen({ zerlegung: 'modell_abgelehnt_form' }), true);
+  assert.equal(ab.abVerworfen({ zerlegung: 'modell' }), false);
+  assert.equal(ab.abVerworfen(null), false);
 });

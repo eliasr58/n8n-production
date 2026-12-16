@@ -31,7 +31,7 @@ function dienste(o) {
       usage: { total_tokens: 1000 } }),
     modell: async (anfrage) => { log.push(['modell', anfrage.messages[0].content]); return { content: [{ type: 'text', text: RICHTIG }],
       usage: { input_tokens: 1000, output_tokens: 50 } }; },
-    zaehle: async (login, kosten, fehler, art) => { log.push(['zaehle', login, kosten, fehler, art]); },
+    zaehle: async (login, kosten, fehler, art, verworfen) => { log.push(['zaehle', login, kosten, fehler, art, verworfen]); },
   };
   return Object.assign(d, o || {}, { log });
 }
@@ -46,7 +46,7 @@ test('Antwort: Quellen, Kosten = Einbettung + Claude, gezaehlt ohne Fehler, Leck
   assert.deepEqual(r.antwort, { art: 'antwort', text: RICHTIG, quellen: [{ dokument: 'SV-20', abschnitt: '6', titel: 'Wartung LR-DZ 630',
     stelle: TREFFER[0].text }] });
   assert.equal(r.kosten, 0.0025004);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', r.kosten, false, 'antwort']]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', r.kosten, false, 'antwort', false]]);
   assert.deepEqual(d.log[0], ['suche', 'Service', 5, 'C']);
   assert.ok(!r.protokoll.geliefert.some((t) => t.dokument === 'PE-37'), 'Personal-Treffer darf nicht geliefert werden');
   assert.ok(!d.log.find((x) => x[0] === 'modell')[1].includes('Umzugspauschale'));
@@ -72,7 +72,7 @@ test('Kostenrest: zu klein oder unlesbar -> Hinweis ohne Einbettung; Lesefehler 
   const d = dienste({ kostenrest: async () => { throw new Error('db weg'); } });
   const r = await ab.abFrage(frage(), d, G3);
   assert.deepEqual([r.weg, r.antwort.text, r.kosten], ['fehler_kostenrest', AN_FEHLER, 0]);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0, true, 'sonst']]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0, true, 'sonst', false]]);
 });
 
 test('Fehlerweg Einbettung (Ausnahme, falsche Dimension, NaN), Suche (Ausnahme, keine Liste), Modell (HTTP 529)', async () => {
@@ -103,7 +103,7 @@ test('Sperre Schwelle: alle Treffer unter der Schwelle -> Absage ohne Modell, ge
   const d = dienste({ suche: async () => TREFFER.map((t) => Object.assign({}, t, { abstand: 0.8 })) });
   const r = await ab.abFrage(frage(), d, G3);
   assert.deepEqual([r.weg, r.antwort.text, modellGerufen(d), r.kosten], ['schwelle', SW_KEINE_ANTWORT, false, 0.0000004]);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000004, false, 'absage_code']]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000004, false, 'absage_code', false]]);
 });
 
 test('Sperre Kennung: E-999 steht in keinem gelieferten Stueck -> Absage ohne Modell; ohne Sperre geht die Frage durch', async () => {
@@ -126,7 +126,7 @@ test('nach dem Modell: Marke, ohne Zitat, fremdes Zitat, Zahl ohne Beleg -> fest
     const r = await ab.abFrage(frage(), d, G3);
     assert.deepEqual([r.weg, r.antwort.art, r.antwort.text, r.protokoll.roh], [weg, 'absage', SW_KEINE_ANTWORT, text], weg);
     assert.equal(r.kosten, 0.0025004);
-    assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0025004, false, weg === 'marke' ? 'absage_modell' : 'gesperrt']], weg);
+    assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0025004, false, weg === 'marke' ? 'absage_modell' : 'gesperrt', false]], weg);
   }
 });
 
@@ -196,7 +196,7 @@ test('eingefroren R+: alle Reranker-Werte unter 0,24 -> Absage im Code, kein Mod
     usage: { total_tokens: 1000 } }) });
   const r = await ab.abFrage(frage(), d, ab.AB_EINSTELLUNG);
   assert.deepEqual([r.weg, r.antwort.text, modellGerufen(d), r.kosten], ['schwelle', SW_KEINE_ANTWORT, false, 0.0000454]);
-  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000454, false, 'absage_code']]);
+  assert.deepEqual(gezaehlt(d), [['zaehle', 'demo-service', 0.0000454, false, 'absage_code', false]]);
 });
 
 // Seit 15.12.2026 (Ausbau V2, Sitzung C): Zaehlart je Weg, feste Alarmmeldung, abSchritt fuer n8n, zitierte Stelle je Quelle.
@@ -262,7 +262,7 @@ test('abSchritt: jeder Weg wie abFrage (Antwort, Weg, Kosten, Zaehlung, Meldung)
     assert.deepEqual([r.weg, r.antwort, r.kosten, r.fehler, r.meldung], [a.weg, a.antwort, a.kosten, a.weg.startsWith('fehler_'),
       ab.abMeldung(a.weg, a.protokoll.status)], name);
     const z = gezaehlt(direkt);
-    assert.deepEqual(r.zaehlung, z.length ? { login: z[0][1], kosten: z[0][2], fehler: z[0][3], art: z[0][4] } : null, name);
+    assert.deepEqual(r.zaehlung, z.length ? { login: z[0][1], kosten: z[0][2], fehler: z[0][3], art: z[0][4], teilfragenVerworfen: z[0][5] } : null, name);
     assert.deepEqual(reihe, ab.AB_DIENSTE.filter((x) => reihe.includes(x)), name + ': Reihenfolge');
     assert.equal(reihe.includes('modell'), a.protokoll.modell, name + ': Modell nur, wenn abFrage es ruft');
     assert.equal(reihe.includes('rerank'), e.reranker === true && reihe.includes('suche') && a.weg !== 'fehler_suche', name + ': Reranker');
@@ -277,7 +277,7 @@ test('abSchritt: Reranker-Ausfall -> fester Fehlertext, kein Modell, kein Auswei
   const { r, reihe } = await perSchritt(frage(), d, ab.AB_EINSTELLUNG);
   assert.deepEqual([r.weg, r.antwort, r.meldung, reihe], ['fehler_reranker', { art: 'fehler', text: AN_FEHLER, quellen: [] },
     'Reranker fehlgeschlagen HTTP 404', ['kostenrest', 'einbetten', 'suche', 'rerank']]);
-  assert.deepEqual(r.zaehlung, { login: 'demo-service', kosten: 0.0000004, fehler: true, art: 'sonst' });
+  assert.deepEqual(r.zaehlung, { login: 'demo-service', kosten: 0.0000004, fehler: true, art: 'sonst', teilfragenVerworfen: false });
 });
 
 test('zitierte Stelle: nur aus gelieferten Stuecken der eigenen Abteilung; fremde Abteilung nie, auch nicht ueber ein Zitat', async () => {

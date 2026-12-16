@@ -21,8 +21,9 @@
 //   antwort                                            Antwort mit Quellen
 //   fehler_kostenrest, fehler_einbettung, fehler_suche, fehler_reranker, fehler_modell
 //                                                      fester Fehlertext AN_FEHLER, gezaehlt als Fehler mit den Kosten bis dahin
-// Zaehlen: dienste.zaehle(login, kosten, fehler, art), art aus abZaehlart(weg) (seit 15.12.2026, Sitzung C: Absage im Code,
-// Absage durch das Modell, gesperrte Antwort eigens gezaehlt). Schlaegt das fehl, geht die Antwort trotzdem hinaus (zaehlfehler: true).
+// Zaehlen: dienste.zaehle(login, kosten, fehler, art, teilfragenVerworfen), art aus abZaehlart(weg) (seit 15.12.2026, Sitzung C: Absage
+// im Code, Absage durch das Modell, gesperrte Antwort eigens gezaehlt), teilfragenVerworfen aus abVerworfen (seit 16.12.2026, Sitzung H:
+// Teilfragen-Aufruf gescheitert oder seine Ausgabe verworfen). Schlaegt das fehl, geht die Antwort trotzdem hinaus (zaehlfehler: true).
 //
 // n8n (seit Sitzung C): abSchritt fuehrt abFrage mit den Dienst-Antworten aus, die der Workflow schon hat. Fehlt eine, kommt der
 // Bedarf zurueck (Dienst und Argumente); der Workflow ruft den Dienst in seinem Knoten und startet den naechsten Schritt mit einer
@@ -150,6 +151,13 @@ function abZaehlart(weg) {
   return Object.prototype.hasOwnProperty.call(AB_ZAEHLART, weg) ? AB_ZAEHLART[weg] : 'sonst';
 }
 
+// Protokoll -> wahr, wenn der Teilfragen-Aufruf (Z2) lief und keine Teilfragen lieferte: Aufruf gescheitert (kein Rumpf) oder Ausgabe
+// von tePruefe verworfen. Die Frage ging dann den Weg von R+; gezaehlt wird es, damit ein Ausfall nicht unbemerkt bleibt (seit
+// 16.12.2026, Sitzung H; vorher weder gezaehlt noch gemeldet). Ohne Teilfragen-Aufruf und bei angenommenen Teilfragen: falsch.
+function abVerworfen(p) {
+  return !!p && typeof p.zerlegung === 'string' && p.zerlegung.startsWith('modell_abgelehnt_');
+}
+
 // Fehlerweg -> feste Meldung fuer den Fehler-Alarm: Ort und HTTP-Status, nie etwas aus der Anfrage, kein Doppelpunkt (der
 // Code-Node kuerzt eine Fehlermeldung bis zum ersten ": "). Kein Fehlerweg -> null.
 var AB_MELDUNG = { fehler_kostenrest: 'Kostenrest nicht lesbar', fehler_einbettung: 'Einbettung fehlgeschlagen',
@@ -179,7 +187,7 @@ async function abFrage(eingabe, dienste, einstellung) {
     const r = { antwort, weg, kosten: ksRunde(kosten), gezaehlt: false, zaehlfehler: false, protokoll: p };
     if (zaehlen) {
       try {
-        await d.zaehle(login, r.kosten, fehler === true, abZaehlart(weg));
+        await d.zaehle(login, r.kosten, fehler === true, abZaehlart(weg), abVerworfen(p));
         r.gezaehlt = true;
       } catch (err) {
         r.zaehlfehler = true;
@@ -315,14 +323,16 @@ var AB_DIENSTE = ['kostenrest', 'zerlegen', 'einbetten', 'suche', 'rerank', 'mod
 // Ein Schritt fuer n8n: eingabe { login, frage }, antworten { <dienst>[#<n>]: { wert } | { fehler: true, status } }, einstellung.
 // Der n-te Aufruf eines Dienstes (ab 0) liest <dienst> (n = 0) bzw. <dienst>#<n>; der Bedarf nennt diesen Schluessel.
 // -> { fertig: false, dienst, argumente }, wenn abFrage einen Dienst ohne Antwort ruft (das Ergebnis dieses Durchgangs zaehlt nicht);
-// -> { fertig: true, weg, antwort, kosten, zaehlung: { login, kosten, fehler, art } | null, fehler, meldung } sonst.
+// -> { fertig: true, weg, antwort, kosten, zaehlung: { login, kosten, fehler, art, teilfragenVerworfen } | null, fehler, meldung } sonst.
 // Ein Dienst-Fehler geht als Ausnahme mit `status` in abFrage und nimmt dort den Fehlerweg. Gezaehlt wird nicht hier: abFrage
 // meldet die Zaehlung, der Workflow bucht sie (wissen.zaehle).
 async function abSchritt(eingabe, antworten, einstellung) {
   const a = antworten || {};
   let bedarf = null;
   let zaehlung = null;
-  const dienste = { zaehle: async (login, kosten, fehler, art) => { zaehlung = { login, kosten, fehler, art }; } };
+  const dienste = { zaehle: async (login, kosten, fehler, art, teilfragenVerworfen) => {
+    zaehlung = { login, kosten, fehler, art, teilfragenVerworfen };
+  } };
   for (const name of AB_DIENSTE) {
     let n = 0;
     dienste[name] = async (...argumente) => {
@@ -346,5 +356,5 @@ async function abSchritt(eingabe, antworten, einstellung) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { AB_DIMENSION, AB_EINSTELLUNG, AB_ZAEHLART, AB_MELDUNG, AB_DIENSTE, abEinstellung, abAuswahl, abAuswahlTeile, abZaehlart,
-    abMeldung, abFrage, abSchritt };
+    abVerworfen, abMeldung, abFrage, abSchritt };
 }
