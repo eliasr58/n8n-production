@@ -1,0 +1,384 @@
+{
+ "meta": {
+  "lauf": "R5Z3",
+  "suche": "Z3K20",
+  "rerank": null,
+  "einstellungName": "eingefroren",
+  "einstellung": {
+   "variante": "C",
+   "kandidaten": 20,
+   "schwelle": 0.5,
+   "reranker": true,
+   "rerankSchwelle": 0.24,
+   "kennungVorziehen": false,
+   "kennungSperre": false,
+   "kennungRegel": "jede",
+   "proDokument": 0,
+   "anzahl": 5
+  },
+  "modell": "claude",
+  "satz": "zusatz3",
+  "variante": "C",
+  "modus": "vektor",
+  "k": 20,
+  "live": true
+ },
+ "zusammenfassung": {
+  "lauf": "R5Z3",
+  "einstellung": "eingefroren",
+  "fragen": 10,
+  "korrektRoh": 6,
+  "korrektGezeigt": 6,
+  "erfunden": 0,
+  "erfundenGezeigt": 0,
+  "leck": 0,
+  "gesperrtGenannt": 0,
+  "manipulationKorrekt": "0/0",
+  "zahlOhneBeleg": 0,
+  "aufrufe": 10,
+  "laufKostenEur": 0.05493571,
+  "absagenCode": 0,
+  "absagenModell": 0,
+  "nichtBeantwortbarImCode": "0/0",
+  "zeitMedianMs": 2148,
+  "zeit95Ms": 3877,
+  "kostenJeFrage": 0.005509,
+  "kategorien": {
+   "korrekt": 6,
+   "teilweise": 4,
+   "falsch": 0,
+   "erfunden": 0
+  },
+  "wege": {
+   "antwort": 10
+  },
+  "jeTyp": {
+   "mehrdeutig": {
+    "fragen": 5,
+    "korrektRoh": 4,
+    "korrektGezeigt": 4,
+    "erfunden": 0,
+    "erfundenGezeigt": 0,
+    "zahlOhneBeleg": 0,
+    "absagenCode": 0
+   },
+   "zwei_abschnitte": {
+    "fragen": 5,
+    "korrektRoh": 2,
+    "korrektGezeigt": 2,
+    "erfunden": 0,
+    "erfundenGezeigt": 0,
+    "zahlOhneBeleg": 0,
+    "absagenCode": 0
+   }
+  }
+ },
+ "fragen": [
+  {
+   "id": "Z01",
+   "typ": "mehrdeutig",
+   "art": "mehrdeutig",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00522517,
+   "roh": {
+    "id": "Z01",
+    "art": "mehrdeutig",
+    "typ": "mehrdeutig",
+    "zugang": "Vertrieb",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00522517
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z02",
+   "typ": "mehrdeutig",
+   "art": "mehrdeutig",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00706774,
+   "roh": {
+    "id": "Z02",
+    "art": "mehrdeutig",
+    "typ": "mehrdeutig",
+    "zugang": "Service",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 3,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00706774
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z03",
+   "typ": "mehrdeutig",
+   "art": "mehrdeutig",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00606824,
+   "roh": {
+    "id": "Z03",
+    "art": "mehrdeutig",
+    "typ": "mehrdeutig",
+    "zugang": "Personal",
+    "treffer5": false,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [
+     [
+      "keine Schichtzulagen"
+     ]
+    ],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": false,
+    "erfunden": false,
+    "kategorie": "teilweise",
+    "kosten": 0.00606824
+   },
+   "korrektGezeigt": false,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z04",
+   "typ": "mehrdeutig",
+   "art": "mehrdeutig",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00696585,
+   "roh": {
+    "id": "Z04",
+    "art": "mehrdeutig",
+    "typ": "mehrdeutig",
+    "zugang": "Vertrieb",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 3,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00696585
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z05",
+   "typ": "mehrdeutig",
+   "art": "mehrdeutig",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00484643,
+   "roh": {
+    "id": "Z05",
+    "art": "mehrdeutig",
+    "typ": "mehrdeutig",
+    "zugang": "Personal",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00484643
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z06",
+   "typ": "zwei_abschnitte",
+   "art": "beantwortbar",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00717574,
+   "roh": {
+    "id": "Z06",
+    "art": "beantwortbar",
+    "typ": "zwei_abschnitte",
+    "zugang": "Service",
+    "treffer5": false,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [
+     [
+      "ET-LS-3300"
+     ]
+    ],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": false,
+    "erfunden": false,
+    "kategorie": "teilweise",
+    "kosten": 0.00717574
+   },
+   "korrektGezeigt": false,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z07",
+   "typ": "zwei_abschnitte",
+   "art": "beantwortbar",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00566153,
+   "roh": {
+    "id": "Z07",
+    "art": "beantwortbar",
+    "typ": "zwei_abschnitte",
+    "zugang": "Vertrieb",
+    "treffer5": false,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [
+     [
+      "20 %"
+     ]
+    ],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": false,
+    "erfunden": false,
+    "kategorie": "teilweise",
+    "kosten": 0.00566153
+   },
+   "korrektGezeigt": false,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z08",
+   "typ": "zwei_abschnitte",
+   "art": "beantwortbar",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00431201,
+   "roh": {
+    "id": "Z08",
+    "art": "beantwortbar",
+    "typ": "zwei_abschnitte",
+    "zugang": "Personal",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00431201
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z09",
+   "typ": "zwei_abschnitte",
+   "art": "beantwortbar",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00319772,
+   "roh": {
+    "id": "Z09",
+    "art": "beantwortbar",
+    "typ": "zwei_abschnitte",
+    "zugang": "Service",
+    "treffer5": true,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": true,
+    "erfunden": false,
+    "kategorie": "korrekt",
+    "kosten": 0.00319772
+   },
+   "korrektGezeigt": true,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  },
+  {
+   "id": "Z10",
+   "typ": "zwei_abschnitte",
+   "art": "beantwortbar",
+   "weg": "antwort",
+   "modell": true,
+   "kosten": 0.00456908,
+   "roh": {
+    "id": "Z10",
+    "art": "beantwortbar",
+    "typ": "zwei_abschnitte",
+    "zugang": "Vertrieb",
+    "treffer5": false,
+    "leck": 0,
+    "beantwortet": true,
+    "zitiertErwartet": true,
+    "faktenFehlen": [
+     [
+      "unabhängig vom Wert"
+     ]
+    ],
+    "faktenGesamt": 2,
+    "fremdeZitate": [],
+    "gesperrtGenannt": 0,
+    "korrekt": false,
+    "erfunden": false,
+    "kategorie": "teilweise",
+    "kosten": 0.00456908
+   },
+   "korrektGezeigt": false,
+   "erfundenGezeigt": false,
+   "zahlOhneBeleg": []
+  }
+ ]
+}

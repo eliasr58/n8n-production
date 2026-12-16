@@ -10,7 +10,7 @@ KI-Workflows für Büroarbeit, gebaut mit n8n und Claude, und der Server, auf de
 
 | Workflow | Was er macht | Automatische Tests |
 |---|---|---|
-| [Wissensassistent](workflows/wissensassistent/) | Beantwortet Fragen nur aus den Unterlagen des Betriebs, mit Quelle und zitierter Stelle zu jeder Aussage; jede Abteilung sieht nur ihre eigenen Dokumente; gemessen an 188 Dokumenten mit 40 neuen Kontrollfragen (35 richtig, 0 erfunden, 8 von 8 Manipulationsversuchen abgewehrt) | 180 |
+| [Wissensassistent](workflows/wissensassistent/) | Beantwortet Fragen nur aus den Unterlagen des Betriebs, mit Quelle und zitierter Stelle zu jeder Aussage; jede Abteilung sieht nur ihre eigenen Dokumente; mehrteilige Fragen sucht er je Teilfrage; gemessen an 188 Dokumenten mit 40 neuen Kontrollfragen (39 richtig, 0 erfunden, 8 von 8 Manipulationsversuchen abgewehrt) | 206 |
 | [Belegabgleich](workflows/belegabgleich/) | Prüft Auftragsbestätigungen (PDF oder Scan) gegen den Bestell-Export und liefert eine Abweichungsliste | 74 |
 | [Bestellerfassung](workflows/bestellerfassung/) | Liest Bestellungen aus PDF oder Scan, prüft jede Position gegen die Artikelliste und gibt das Ergebnis dorthin, wo der Betrieb es braucht (in der Demo als Excel-Datei); zwei Lesungen je Beleg; dazu eine Zählzeile je Lauf und ein Wochenbericht je Betrieb als PDF | 280 |
 | [Mahnlauf](workflows/mahnlauf/) | Gleicht offene Rechnungen mit dem Kontoauszug ab und mahnt stufenweise, erst nach Freigabe | 225 |

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Messlaeufer des Wissensassistenten (Messreihe R1-R5 und Ausbau V2 vom 15.12.2026): Korpus einbetten, Suche vorbereiten, Antworten holen, auswerten.
+// Messlaeufer des Wissensassistenten (Messreihe R1-R5 und Ausbau V2 vom 15. und 16.12.2026): Korpus einbetten, Suche vorbereiten, Antworten holen, auswerten.
 //
 // Schluessel nur aus der Umgebung, nie ausgegeben, nie in eine Datei:
 //   IONOS_API_TOKEN  fuer Embeddings und Qwen (z. B. `set -a; . ~/.config/roehrner/ionos-kunden.env; set +a`)
@@ -10,6 +10,10 @@
 // (Plan einer Sitzung), ebenfalls Exit 3.
 // Fragensatz: MESSUNG_SATZ=alt (Standard, 50 Testfragen, R1-R5) oder entwicklung (50 alte + 40 neue aus
 // beispiele/fragen_neu.json, Ausbau V2) oder kontrolle (K01-K40, nur Sitzung B6, einmal). Dokumente: beispiele/korpus/*.md und *.pdf (PDF ueber werkzeuge/pdf.js, lokal).
+// Runde 3 (Sitzung E, 15.12.2026): entwicklung3 (entwicklung + N41-N50 aus fragen_neu3.json, 100 Fragen), kontrolle3 (Q01-Q40) und
+// zusatz3 (Z01-Z10), beide genau einmal nach dem Einfrieren (R3-5).
+// Runde 4 (Sitzung G, 15.12.2026): entwicklung4 (entwicklung3 + N51-N65 aus fragen_neu4.json, 115 Fragen), kontrolle4 (P01-P40) und
+// zusatz4 (Y01-Y10), beide genau einmal nach dem Einfrieren (R4-5).
 // Claude-Preise sind in USD; sie werden 1:1 als EUR gezaehlt (1 USD < 1 EUR, also eher zu hoch gerechnet).
 //
 // Bewertet wird mit den Kernmodulen des Portfolios (byte-gleich mit dem spaeteren Workflow):
@@ -41,6 +45,15 @@
 //                                            Datenbank, Einbettung und Reranker aus den gespeicherten Laeufen, Modell bezahlt
 //                                            (claude) oder aus einem frueheren Lauf wiederholt (aufnahme, kostenlos)
 //   auswerten-b --lauf N                     Bewertung an Rohantwort und gezeigter Antwort, Spalte "Zahl ohne Beleg", je Frageart
+//   kalibrieren-m1 --suche L --rerank L      Runde 3: untere Grenze des Nachrueckers M1 (ohne Modell), nach daten/kalibrierung_m1_L.json
+//   teile --name T --art code|modell         Runde 4: Teile je Frage nach teTeile (code, kostenlos) bzw. Teilfragen aus dem
+//                                            Zerlegungsaufruf teAnfrage, nur wenn teTeile >= 2 Teile liefert (modell, bezahlt, mit
+//                                            Zeit), geprueft mit tePruefe, nach daten/roh/teile_T.jsonl
+//   teile-einbetten --name T                 alle Teile einbetten (daten/roh/teile_vek_T.jsonl)
+//   sql-suche-teile --name T [--k N]         SQL der Suche je Teil (als wissen_app) nach daten/roh/suche_teile_T.sql; Ergebnis
+//                                            daten/roh/suche_teile_T.jsonl ({ frage, teil, treffer })
+//   lauf ... --teile T                       Runde 4: Suchen je Teil aus suche_teile_T, Zerlegung (Z2) aus teile_T (Zeit wird
+//                                            der Antwortzeit zugeschlagen); Einbettung und Reranker nur live
 //   kosten                                   Summe der Kostenbuchungen
 
 import fs from 'node:fs';
@@ -70,7 +83,7 @@ const RERANK = 'Qwen/Qwen3-VL-Reranker-8B'; // IONOS /v1/rerank, Modellkarte und
 const CLAUDE = sy.SY_MODELL;
 const GRENZE_EUR = 10.0;
 const SATZ = process.env.MESSUNG_SATZ || 'alt';
-if (!['alt', 'entwicklung', 'kontrolle', 'kontrolle2'].includes(SATZ)) { console.error('ABBRUCH: MESSUNG_SATZ unbekannt'); process.exit(1); }
+if (!['alt', 'entwicklung', 'kontrolle', 'kontrolle2', 'entwicklung3', 'kontrolle3', 'zusatz3', 'entwicklung4', 'kontrolle4', 'zusatz4'].includes(SATZ)) { console.error('ABBRUCH: MESSUNG_SATZ unbekannt'); process.exit(1); }
 // EUR je 1 Mio. Token: IONOS laut cloud.ionos.de/preise (abgerufen 14.12.2026), Claude laut Referenz (USD, 1:1 gezaehlt)
 const PREIS = {
   embed: { ein: 0.02, aus: 0 },
@@ -103,12 +116,32 @@ function korpus() {
   return namen.map((n) => ko.koLies(n.endsWith('.pdf') ? pd.pdLies(path.join(dir, n)) : fs.readFileSync(path.join(dir, n), 'utf8')))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+// Sitzung F (16.12.2026): MESSUNG_NUR=typ:<typ> oder ids:<ID,ID,...> beschraenkt den Satz (Streuung Z2: die 24 mehrteiligen;
+// Nachmessung N51). Unbekannte IDs oder ein leeres Ergebnis brechen ab.
 function fragen() {
+  const alle = fragenSatz();
+  const nur = process.env.MESSUNG_NUR;
+  if (!nur) return alle;
+  const m = /^(typ|ids):(.+)$/.exec(nur);
+  if (!m) abbruch('MESSUNG_NUR: typ:<typ> oder ids:<ID,...>');
+  const aus = m[1] === 'typ' ? alle.filter((f) => f.typ === m[2]) : m[2].split(',').map((id) => alle.find((f) => f.id === id) || abbruch('MESSUNG_NUR: ' + id + ' fehlt im Satz'));
+  if (!aus.length) abbruch('MESSUNG_NUR: keine Frage');
+  return aus;
+}
+function fragenSatz() {
   const lies = (n) => JSON.parse(fs.readFileSync(path.join(PROJEKT, 'beispiele', n), 'utf8')).fragen;
   // kontrolle: K01-K40 (beispiele/kontrollfragen.json), Sitzung B6, genau einmal nach dem Einfrieren in B5
   if (SATZ === 'kontrolle') return lies('kontrollfragen.json');
   // kontrolle2: L01-L40 (beispiele/kontrollfragen2.json), Sitzung B2 R5, genau einmal nach dem Einfrieren in R4
   if (SATZ === 'kontrolle2') return lies('kontrollfragen2.json');
+  // Runde 3 (Sitzung E): entwicklung3 = entwicklung + N41-N50 (100 Fragen); kontrolle3 Q01-Q40 und zusatz3 Z01-Z10, genau einmal nach R3-4
+  if (SATZ === 'entwicklung3') return lies('testfragen.json').concat(lies('fragen_neu.json'), lies('fragen_neu3.json'));
+  if (SATZ === 'kontrolle3') return lies('kontrollfragen3.json');
+  if (SATZ === 'zusatz3') return lies('zusatzfragen3.json');
+  // Runde 4 (Sitzung G): entwicklung4 = entwicklung3 + N51-N65 (115); kontrolle4 P01-P40 und zusatz4 Y01-Y10, genau einmal nach R4-4
+  if (SATZ === 'entwicklung4') return lies('testfragen.json').concat(lies('fragen_neu.json'), lies('fragen_neu3.json'), lies('fragen_neu4.json'));
+  if (SATZ === 'kontrolle4') return lies('kontrollfragen4.json');
+  if (SATZ === 'zusatz4') return lies('zusatzfragen4.json');
   return SATZ === 'alt' ? lies('testfragen.json') : lies('testfragen.json').concat(lies('fragen_neu.json'));
 }
 function fragenDatei() { return path.join(ROH, SATZ === 'alt' ? 'fragen.jsonl' : 'fragen_' + SATZ + '.jsonl'); }
@@ -212,9 +245,15 @@ async function einbetten() {
 
 async function fragenEinbetten() {
   const f = fragen();
-  const vek = await einbettenTexte(EMBED, f.map((q) => q.frage), 'einbetten', 'fragen');
-  schreibeJsonl(fragenDatei(), f.map((q, i) => ({ id: q.id, modell: EMBED, einbettung: vek[i] })));
-  console.log('Fragen: ' + f.length + ', Dimension ' + vek[0].length + '. Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
+  // --behalten <datei>: Vektoren der Fragen, die dort schon stehen, uebernehmen (gleiche Suche wie frueher); nur die uebrigen einbetten
+  const beh = arg('behalten', false);
+  const alt = beh ? new Map(jsonl(path.join(ROH, beh)).map((x) => [x.id, x])) : new Map();
+  const neu = f.filter((q) => !alt.has(q.id));
+  const vek = neu.length ? await einbettenTexte(EMBED, neu.map((q) => q.frage), 'einbetten', 'fragen') : [];
+  const nachId = new Map(neu.map((q, i) => [q.id, vek[i]]));
+  schreibeJsonl(fragenDatei(), f.map((q) => (alt.has(q.id) ? alt.get(q.id) : { id: q.id, modell: EMBED, einbettung: nachId.get(q.id) })));
+  console.log('Fragen: ' + f.length + ' (uebernommen ' + (f.length - neu.length) + ', neu eingebettet ' + neu.length + ')'
+    + '. Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
 }
 
 // ---------------------------------------------------------------- SQL
@@ -270,7 +309,8 @@ function sqlSuche() {
 function suche(lauf) {
   const datei = path.join(ROH, 'suche_' + lauf + '.jsonl');
   const zeilen = jsonl(datei);
-  if (zeilen.length !== fragen().length) abbruch(datei + ': ' + zeilen.length + ' Zeilen statt ' + fragen().length);
+  // gespeicherte Suche ueber den ganzen Satz (auch mit MESSUNG_NUR, Sitzung F)
+  if (zeilen.length !== fragenSatz().length) abbruch(datei + ': ' + zeilen.length + ' Zeilen statt ' + fragenSatz().length);
   return new Map(zeilen.map((z) => [z.frage, z.treffer.map((t) => Object.assign({}, t, { aehnlichkeit: sw.swAehnlichkeit(t.abstand) }))]));
 }
 
@@ -460,6 +500,12 @@ const EINSTELLUNGEN = {
   // Schwelle 0,24 kalibriert nach R3 am Entwicklungssatz nach der Bereinigung (vergleich_G3K20B.json)
   'G3+': {},
   'R+': { kandidaten: 20, reranker: true, rerankSchwelle: 0.24 },
+  // Runde 3 (Sitzung E): M2 = Systemtext Regel 6 (faelle), M1 = Nachruecker ab der unteren Grenze (kalibrieren-m1, Regel im Beleg E)
+  'R+M2': { kandidaten: 20, reranker: true, rerankSchwelle: 0.24, faelle: true },
+  'R+M1M2': { kandidaten: 20, reranker: true, rerankSchwelle: 0.24, nachrueck: 0.19, faelle: true }, // u 0,19 aus kalibrierung_m1_E3K20.json
+  // Runde 4 (Sitzung G): Z1 = Teile aus dem Code, Z2 = Teilfragen vom Modell (nur wenn der Code >= 2 Teile erkennt); sonst wie R+
+  Z1: { kandidaten: 20, reranker: true, rerankSchwelle: 0.24, teile: 'code' },
+  Z2: { kandidaten: 20, reranker: true, rerankSchwelle: 0.24, teile: 'modell' },
 };
 function einstellung(name) {
   const e = EINSTELLUNGEN[name];
@@ -569,6 +615,123 @@ function vergleich() {
   }
 }
 
+// Runde 3 (Sitzung E): untere Grenze u fuer M1 nach der Kalibrierregel im Beleg E (vor dem Rechnen festgeschrieben):
+// je u = 0,00 .. 0,24 die Fragen der Art beantwortbar/mehrdeutig, bei denen alle noetigen Quellen geliefert werden
+// (quelleGeliefert); gewaehlt das groesste u mit dem hoechsten Mass. Ohne Modell, ueber abAuswahl. Nach daten/kalibrierung_m1_<L>.json
+function kalibrierenM1() {
+  const ab = kern('ablauf.js');
+  const sl = arg('suche');
+  const rl = arg('rerank');
+  const s = suche(sl);
+  const rw = new Map(jsonl(path.join(ROH, 'rerank_' + rl + '.jsonl')).map((x) => [x.frage, x]));
+  const f = fragen();
+  const zaehle = (e) => {
+    const z = { mass: 0, von: 0, aufrufe: 0, stuecke: 0, zeichen: 0, fehlend: [], gesperrt: 0 };
+    for (const q of f) {
+      const tr = s.get(q.id).slice(0, 20);
+      const x = rw.get(q.id);
+      if (!x || x.stuecke.join() !== tr.map((t) => t.stueck).join()) abbruch('Reranker-Werte passen nicht zu ' + q.id);
+      const a = ab.abAuswahl(tr, q.zugang, q.frage, x.werte, e);
+      if (q.art === 'beantwortbar' || q.art === 'mehrdeutig') {
+        z.von++;
+        if (quelleGeliefert(q, a.sperre ? [] : a.geliefert)) z.mass++; else z.fehlend.push(q.id);
+      }
+      if (a.sperre) { z.gesperrt++; continue; }
+      z.aufrufe++;
+      z.stuecke += a.geliefert.length;
+      z.zeichen += sy.syNachricht(a.geliefert, q.frage).length;
+    }
+    return { mass: z.mass, von: z.von, gesperrt: z.gesperrt, aufrufe: z.aufrufe, stueckeJeAufruf: Number((z.stuecke / z.aufrufe).toFixed(2)),
+      zeichenJeAufruf: Math.round(z.zeichen / z.aufrufe), fehlend: z.fehlend };
+  };
+  const basis = Object.assign({}, EINSTELLUNGEN['R+']);
+  const ohne = zaehle(basis);
+  const reihe = [];
+  for (let c = 0; c <= 24; c++) reihe.push(Object.assign({ u: c / 100 }, zaehle(Object.assign({}, basis, { nachrueck: c / 100 }))));
+  const best = Math.max(...reihe.map((z) => z.mass));
+  const gewaehlt = reihe.filter((z) => z.mass === best).sort((a, b) => b.u - a.u)[0];
+  fs.writeFileSync(path.join(DATEN, 'kalibrierung_m1_' + sl + '.json'), JSON.stringify({ suche: sl, rerank: rl, satz: SATZ, regel: 'groesstes u mit hoechstem Mass',
+    ohne_m1: ohne, reihe, gewaehlt: gewaehlt.u }, null, 1) + '\n');
+  console.log('ohne M1: Mass ' + ohne.mass + '/' + ohne.von + ', Stuecke/Aufruf ' + ohne.stueckeJeAufruf + ', Zeichen/Aufruf ' + ohne.zeichenJeAufruf
+    + ', gesperrt ' + ohne.gesperrt + ', fehlend ' + ohne.fehlend.join(' '));
+  for (const z of reihe) console.log('u ' + z.u.toFixed(2) + ': Mass ' + z.mass + '/' + z.von + ', Stuecke/Aufruf ' + z.stueckeJeAufruf + ', Zeichen/Aufruf ' + z.zeichenJeAufruf + ', fehlend ' + z.fehlend.join(' '));
+  console.log('gewaehlt u = ' + gewaehlt.u.toFixed(2) + ' (Mass ' + gewaehlt.mass + '/' + gewaehlt.von + ')');
+}
+
+// ---------------------------------------------------------------- Runde 4: Teile, Zerlegung, Suche je Teil
+function teilDatei(name, art) { return path.join(ROH, (art || 'teile') + '_' + name + '.jsonl'); }
+function teileLies(name) {
+  const z = jsonl(teilDatei(name));
+  if (z.length !== fragen().length) abbruch('teile_' + name + ': ' + z.length + ' Zeilen statt ' + fragen().length);
+  return new Map(z.map((x) => [x.frage, x]));
+}
+async function teileBefehl() {
+  const te = kern('teile.js');
+  const name = arg('name');
+  const art = arg('art');
+  if (!['code', 'modell'].includes(art)) abbruch('--art code oder modell');
+  const datei = teilDatei(name);
+  const fertig = new Set(fs.existsSync(datei) ? jsonl(datei).map((x) => x.frage) : []);
+  let client = null;
+  for (const f of fragen()) {
+    if (fertig.has(f.id)) continue;
+    const t1 = te.teTeile(f.frage.trim());
+    const eintrag = { frage: f.id, art, code: t1, teile: null };
+    if (t1.length >= 2 && art === 'code') eintrag.teile = t1;
+    if (t1.length >= 2 && art === 'modell') {
+      if (!client) { const { default: Anthropic } = await import('@anthropic-ai/sdk'); client = new Anthropic(); }
+      const anfrage = te.teAnfrage(f.frage.trim());
+      pruefeGrenze((anfrage.system.length + anfrage.messages[0].content.length) / 2.5 / 1e6 * PREIS.claude.ein + anfrage.max_tokens / 1e6 * PREIS.claude.aus);
+      const t0 = Date.now();
+      const r = await client.messages.create(anfrage);
+      const ms = Date.now() - t0;
+      const eur = r.usage.input_tokens / 1e6 * PREIS.claude.ein + r.usage.output_tokens / 1e6 * PREIS.claude.aus;
+      bucheKosten(name, 'zerlegen', r.model, f.id, r.usage.input_tokens, r.usage.output_tokens, eur);
+      const roh = sy.syAntworttext(r);
+      const pr = te.tePruefe(roh, f.frage.trim());
+      Object.assign(eintrag, { roh, stop: r.stop_reason, usage: r.usage, ms, eur, teile: pr.ok ? pr.teile : null, grund: pr.grund });
+    }
+    fs.appendFileSync(datei, JSON.stringify(eintrag) + '\n');
+    console.log(f.id + ' ' + (eintrag.teile ? eintrag.teile.length + ' Teile' : t1.length >= 2 ? 'abgelehnt ' + (eintrag.grund || '') : 'nicht zerlegt'));
+  }
+  const z = jsonl(datei);
+  console.log('teile_' + name + ': ' + z.length + ' Fragen, zerlegt (Code) ' + z.filter((x) => x.code.length >= 2).length + ', mit Teilen '
+    + z.filter((x) => x.teile).length + ', Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
+}
+async function teileEinbetten() {
+  const name = arg('name');
+  const liste = [...teileLies(name).values()].flatMap((x) => (x.teile || []).map((text, i) => ({ frage: x.frage, teil: i, text })));
+  const vek = liste.length ? await einbettenTexte(EMBED, liste.map((x) => x.text), 'einbetten', 'teile_' + name) : [];
+  schreibeJsonl(teilDatei(name, 'teile_vek'), liste.map((x, i) => Object.assign({}, x, { modell: EMBED, einbettung: vek[i] })));
+  console.log('teile_vek_' + name + ': ' + liste.length + ' Teile. Kosten bisher ' + kostenSumme().toFixed(8) + ' EUR');
+}
+function sqlSucheTeile() {
+  const name = arg('name');
+  const k = Number(arg('k', false) || K);
+  if (!Number.isInteger(k) || k < 1 || k > 20) abbruch('k muss 1 bis 20 sein');
+  const zugang = new Map(fragen().map((f) => [f.id, f.zugang]));
+  const z = jsonl(teilDatei(name, 'teile_vek')).map((x) => 'SELECT json_build_object(' + sq('frage') + ', ' + sq(x.frage) + ', '
+    + sq('teil') + ', ' + x.teil + ', ' + sq('treffer') + ', coalesce((SELECT json_agg('
+    + 'json_build_object(\'stueck\', t.stueck, \'dokument\', t.dokument, \'titel\', t.titel, \'abteilung\', t.abteilung, '
+    + '\'abschnitte\', t.abschnitte, \'text\', t.text, \'abstand\', t.abstand, \'rang_vektor\', t.rang_vektor, '
+    + '\'rang_volltext\', t.rang_volltext, \'rrf\', t.rrf) ORDER BY t.pos) FROM wissen.suche('
+    + [sq(zugang.get(x.frage)), vek(x.einbettung), k, sq('C'), 'NULL'].join(', ')
+    + ') WITH ORDINALITY AS t(stueck, dokument, titel, abteilung, abschnitte, text, abstand, rang_vektor, rang_volltext, rrf, pos)'
+    + "), '[]'::json));");
+  fs.writeFileSync(path.join(ROH, 'suche_teile_' + name + '.sql'), z.join('\n') + '\n');
+  console.log('daten/roh/suche_teile_' + name + '.sql: ' + z.length + ' Abfragen, Variante C, vektor, k ' + k);
+}
+// Suchen je Teil: Schluessel Frage-ID und Text des Teils -> Treffer
+function sucheTeile(name) {
+  const t = teileLies(name);
+  const z = jsonl(path.join(ROH, 'suche_teile_' + name + '.jsonl'));
+  const soll = [...t.values()].reduce((n, x) => n + (x.teile ? x.teile.length : 0), 0);
+  if (z.length !== soll) abbruch('suche_teile_' + name + ': ' + z.length + ' Zeilen statt ' + soll);
+  const m = new Map();
+  for (const x of z) m.set(x.frage + '\u0000' + t.get(x.frage).teile[x.teil], x.treffer);
+  return m;
+}
+
 // ---------------------------------------------------------------- Sitzung B: Lauf ueber abFrage
 const LOGIN = { Vertrieb: 'demo-vertrieb', Service: 'demo-service', Personal: 'demo-personal' };
 
@@ -581,6 +744,10 @@ async function laufB() {
   const e = ab.abEinstellung(einstellungAuch(eName));
   const modellArt = arg('modell');
   const live = process.argv.includes('--live');
+  const tl = arg('teile', false);
+  if (e.teile && (!tl || !live)) abbruch('Einstellung mit Teilen braucht --teile und --live');
+  const teileM = tl ? teileLies(tl) : null;
+  const sucheT = tl ? sucheTeile(tl) : null;
   const s = suche(sl);
   const sMeta = JSON.parse(fs.readFileSync(path.join(DATEN, 'lauf_' + sl + '.json'), 'utf8'));
   if (sMeta.variante !== e.variante || sMeta.modus !== 'vektor' || sMeta.k < e.kandidaten) abbruch('Suchlauf ' + sl + ' passt nicht zur Einstellung');
@@ -597,6 +764,7 @@ async function laufB() {
   } else abbruch('Modell: claude oder aufnahme:<LAUF>');
   const meta = { lauf: name, suche: sl, rerank: rl, einstellungName: eName, einstellung: e, modell: modellArt, satz: SATZ,
     variante: e.variante, modus: 'vektor', k: e.kandidaten, live };
+  if (tl) meta.teile = tl;
   const metaDatei = path.join(DATEN, 'lauf_' + name + '.json');
   if (fs.existsSync(metaDatei) && JSON.stringify(JSON.parse(fs.readFileSync(metaDatei, 'utf8'))) !== JSON.stringify(meta)) abbruch('lauf_' + name + '.json gehoert zu einem anderen Lauf');
   fs.writeFileSync(metaDatei, JSON.stringify(meta, null, 1) + '\n');
@@ -606,12 +774,25 @@ async function laufB() {
     if (fertig.has(f.id)) continue;
     let modellEur = 0;
     let dauerMs = null;
+    let zerlegMs = 0;
+    let letzterText = f.frage.trim();
     const dienste = {
       kostenrest: async () => GRENZE_EUR - kostenSumme(),
       einbetten: async () => ({ vektor: vektoren.get(f.id), usage: null }),
       suche: async (abteilung, vektorText, k, variante) => {
         if (abteilung !== f.zugang || variante !== sMeta.variante || k > sMeta.k) throw new Error('Suche passt nicht');
-        return s.get(f.id).slice(0, k);
+        if (letzterText === f.frage.trim()) return s.get(f.id).slice(0, k);
+        const x = sucheT && sucheT.get(f.id + '\u0000' + letzterText);
+        if (!x) abbruch('keine Suche fuer einen Teil von ' + f.id + ' (Teile passen nicht zu --teile ' + tl + ')');
+        return x.slice(0, k);
+      },
+      zerlegen: async (anfrage) => {
+        const x = teileM && teileM.get(f.id);
+        if (!x || x.art !== 'modell' || x.roh === undefined || anfrage.messages[0].content !== kern('teile.js').teAnfrage(f.frage.trim()).messages[0].content) {
+          abbruch('keine Zerlegung fuer ' + f.id + ' in teile_' + tl);
+        }
+        zerlegMs = x.ms;
+        return { content: [{ type: 'text', text: x.roh }], stop_reason: x.stop, usage: x.usage };
       },
       rerank: async (anfrage) => {
         const x = rw.get(f.id);
@@ -642,6 +823,7 @@ async function laufB() {
     if (live) {
       // B2: Einbettung und Reranker live (Antwortzeit), Suche weiter aus der gespeicherten Suche (wissen.suche bleibt bis C)
       dienste.einbetten = async (frage) => {
+        letzterText = frage;
         const r = await ionos('/embeddings', { model: EMBED, input: [frage] });
         const token = (r.usage && (r.usage.total_tokens || r.usage.prompt_tokens)) || 0;
         bucheKosten(name, 'einbettung', EMBED, f.id, token, 0, token / 1e6 * PREIS.embed.ein);
@@ -659,9 +841,9 @@ async function laufB() {
     const warteVorher = IONOS_WARTE_MS;
     const t0 = Date.now();
     const r = await ab.abFrage({ login: LOGIN[f.zugang], frage: f.frage }, dienste, e);
-    const zeitMs = Date.now() - t0 - (IONOS_WARTE_MS - warteVorher);
+    const zeitMs = Date.now() - t0 - (IONOS_WARTE_MS - warteVorher) + zerlegMs;
     const eintrag = { frage: f.id, weg: r.weg, kosten_ablauf: r.kosten, modell_eur: modellEur, dauer_ms: dauerMs, zeit_ms: live ? zeitMs : null,
-      gezeigt: r.antwort, protokoll: r.protokoll };
+      zerleg_ms: zerlegMs || null, gezeigt: r.antwort, protokoll: r.protokoll };
     fs.appendFileSync(datei, JSON.stringify(eintrag) + '\n');
     console.log(f.id + ' ' + r.weg + ' | ' + r.kosten.toFixed(5) + ' EUR | gesamt ' + kostenSumme().toFixed(4) + ' EUR');
     if (r.weg.startsWith('fehler_')) abbruch('Fehlerweg bei ' + f.id + ': ' + r.weg + ' ' + r.protokoll.status);
@@ -670,7 +852,12 @@ async function laufB() {
 function einstellungAuch(name) {
   // "eingefroren": die Einstellung, die in kern/ablauf.js als AB_EINSTELLUNG steht (B5), ohne Umweg ueber diese Datei
   if (name === 'eingefroren') return kern('ablauf.js').AB_EINSTELLUNG;
-  if (EINSTELLUNGEN[name]) return EINSTELLUNGEN[name];
+  if (EINSTELLUNGEN[name]) {
+    // Runde 3: Schalter, die der Kern nicht kennt, wuerden still ignoriert (abEinstellung prueft nur bekannte) -> Abbruch
+    const fremd = Object.keys(EINSTELLUNGEN[name]).filter((k) => !(k in kern('ablauf.js').AB_EINSTELLUNG));
+    if (fremd.length) abbruch('Einstellung ' + name + ' braucht ' + fremd.join(', ') + ' - der Kern kennt das nicht (Fassung pruefen)');
+    return EINSTELLUNGEN[name];
+  }
   const v = path.join(DATEN, 'vergleich_G3K20.json');
   const x = fs.existsSync(v) ? JSON.parse(fs.readFileSync(v, 'utf8')).einstellungen[name] : null;
   if (!x) abbruch('Einstellung unbekannt: ' + name);
@@ -688,6 +875,7 @@ function auswertenB() {
   const name = arg('lauf');
   const meta = JSON.parse(fs.readFileSync(path.join(DATEN, 'lauf_' + name + '.json'), 'utf8'));
   const s = suche(meta.suche);
+  const sT = meta.teile ? sucheTeile(meta.teile) : new Map();
   const ant = new Map(jsonl(path.join(ROH, 'antworten_' + name + '.jsonl')).map((x) => [x.frage, x]));
   const f = fragen();
   if (ant.size !== f.length) abbruch('antworten_' + name + ': ' + ant.size + ' statt ' + f.length);
@@ -696,6 +884,7 @@ function auswertenB() {
   const zeilen = f.map((q) => {
     const a = ant.get(q.id);
     const nachId = new Map(s.get(q.id).map((t) => [t.stueck, t]));
+    for (const [k, tr] of sT) if (k.startsWith(q.id + '\u0000')) for (const t of tr) if (!nachId.has(t.stueck)) nachId.set(t.stueck, Object.assign({}, t, { aehnlichkeit: sw.swAehnlichkeit(t.abstand) }));
     const geliefert = a.protokoll.geliefert.map((g) => nachId.get(g.stueck));
     const roh = a.protokoll.roh;
     const rohKeine = roh === null || sw.swEndantwort(roh).keineAntwort;
@@ -733,6 +922,11 @@ function auswertenB() {
       + '/' + zeilen.filter((x) => x.art === 'ohne_antwort' || x.art === 'fremde_abteilung').length,
     zeitMedianMs: quantil([...ant.values()].map((a) => a.zeit_ms), 0.5), zeit95Ms: quantil([...ant.values()].map((a) => a.zeit_ms), 0.95),
     kostenJeFrage: Number((zeilen.reduce((n, x) => n + x.kosten, 0) / f.length).toFixed(6)), kategorien: sum.kategorien, wege, jeTyp,
+    // Runde 4: mehrteilig = typ zwei_abschnitte, uebrige = alle anderen; zerlegt = Fragen mit Teilen im Protokoll
+    mehrteilig: zeilen.filter((x) => x.typ === 'zwei_abschnitte').length,
+    mehrteiligKorrektGezeigt: zeilen.filter((x) => x.typ === 'zwei_abschnitte' && x.korrektGezeigt).length,
+    uebrigeKorrektGezeigt: zeilen.filter((x) => x.typ !== 'zwei_abschnitte' && x.korrektGezeigt).length,
+    zerlegt: [...ant.values()].filter((a) => a.protokoll.teile && a.protokoll.teile.length).length,
   };
   fs.writeFileSync(path.join(DATEN, 'auswertung_' + name + '.json'), JSON.stringify({ meta, zusammenfassung: z, fragen: zeilen }, null, 1) + '\n');
   console.log(JSON.stringify(Object.assign({}, z, { jeTyp: undefined })));
@@ -838,7 +1032,7 @@ function sqlZeit() {
 
 // ---------------------------------------------------------------- Start
 const befehl = process.argv[2];
-const tabelle = { probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, 'sql-ersetzen': sqlErsetzen, 'sql-frage': sqlFrage, kalibrieren, antworten, auswerten, rerank, vergleich, lauf: laufB, 'auswerten-b': auswertenB,
+const tabelle = { teile: teileBefehl, 'teile-einbetten': teileEinbetten, 'sql-suche-teile': sqlSucheTeile, probe, 'claude-probe': claudeProbe, einbetten, 'fragen-einbetten': fragenEinbetten, suchmessung, 'sql-laden': sqlLaden, 'sql-suche': sqlSuche, 'sql-zeit': sqlZeit, 'sql-ersetzen': sqlErsetzen, 'sql-frage': sqlFrage, kalibrieren, antworten, auswerten, rerank, vergleich, lauf: laufB, 'auswerten-b': auswertenB, 'kalibrieren-m1': kalibrierenM1,
   kosten: () => console.log('Kosten gesamt: ' + kostenSumme().toFixed(8) + ' EUR (Grenze ' + GRENZE_EUR + ' EUR)') };
 if (!tabelle[befehl]) abbruch('Unterbefehl: ' + Object.keys(tabelle).join(', '));
 await tabelle[befehl]();

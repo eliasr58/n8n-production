@@ -1,0 +1,271 @@
+{
+ "messung": "Streuung der Endfassung Z2: die 24 mehrteiligen Entwicklungsfragen zweimal mit der eingefrorenen Einstellung (Lauf 1 R4Z2 am 15.12.2026, Lauf 2 R4Z2B am 16.12.2026; Zerlegungsaufruf, Einbettung, Reranker und Modell je live, Suche je Teil als wissen_app)",
+ "fragen": 24,
+ "lauf1_richtig": 20,
+ "lauf2_richtig": 18,
+ "in_beiden_richtig": 17,
+ "in_beiden_falsch": [
+  "N15",
+  "N63",
+  "N65"
+ ],
+ "nur_lauf1_richtig": [
+  "N49",
+  "N51",
+  "N62"
+ ],
+ "nur_lauf2_richtig": [
+  "N13"
+ ],
+ "zerlegt": 20,
+ "teilfragen_anders_formuliert": 13,
+ "beispiel_N51": {
+  "teilfrage2_lauf1": "Wann wird die Prämie für die Empfehlung meiner Nichte als Bewerberin auf einen Ausbildungsplatz ausgezahlt?",
+  "teilfrage2_demo_16_12": "Wann wird die Prämie für die Empfehlung meiner Nichte auf einen Ausbildungsplatz bei der Lindachried Maschinenbau GmbH ausgezahlt?",
+  "teilfrage2_demo_gleich_lauf2": true,
+  "PE-20_C_4_geliefert_lauf1": true,
+  "PE-20_C_4_geliefert_demo_16_12": false
+ },
+ "je_frage": [
+  {
+   "id": "N12",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N13",
+   "lauf1_richtig": false,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N14",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N15",
+   "lauf1_richtig": false,
+   "lauf2_richtig": false,
+   "lauf1_weg": "marke",
+   "lauf2_weg": "marke",
+   "zerlegt_lauf1": false,
+   "zerlegt_lauf2": false,
+   "teilfragen_gleich": null
+  },
+  {
+   "id": "N46",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": false,
+   "zerlegt_lauf2": false,
+   "teilfragen_gleich": null
+  },
+  {
+   "id": "N47",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": false,
+   "zerlegt_lauf2": false,
+   "teilfragen_gleich": null
+  },
+  {
+   "id": "N48",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N49",
+   "lauf1_richtig": true,
+   "lauf2_richtig": false,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "zahl_ohne_beleg",
+   "zerlegt_lauf1": false,
+   "zerlegt_lauf2": false,
+   "teilfragen_gleich": null
+  },
+  {
+   "id": "N50",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N51",
+   "lauf1_richtig": true,
+   "lauf2_richtig": false,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N52",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N53",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N54",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N55",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N56",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N57",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N58",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N59",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N60",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  },
+  {
+   "id": "N61",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N62",
+   "lauf1_richtig": true,
+   "lauf2_richtig": false,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "marke",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N63",
+   "lauf1_richtig": false,
+   "lauf2_richtig": false,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N64",
+   "lauf1_richtig": true,
+   "lauf2_richtig": true,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": false
+  },
+  {
+   "id": "N65",
+   "lauf1_richtig": false,
+   "lauf2_richtig": false,
+   "lauf1_weg": "antwort",
+   "lauf2_weg": "antwort",
+   "zerlegt_lauf1": true,
+   "zerlegt_lauf2": true,
+   "teilfragen_gleich": true
+  }
+ ]
+}
