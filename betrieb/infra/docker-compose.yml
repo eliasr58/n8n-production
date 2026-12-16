@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:16
+    # 14.12.2026 (B-0912 S2, Auftrag Elias): pgvector fuer den Wissensassistenten. Rueckweg: docker-compose.yml.vor-pgvector-2026-12-14
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:<HEX_WERT>
     restart: unless-stopped
     # 07.12.2026 (Protokollfrist, Auftrag Elias): Container-Protokolle ins Journal, dort gilt die 7-Tage-Frist
     # (roehrner-protokollfrist). Vorher json-file nur nach Groesse begrenzt. Rueckweg: /root/backups/<SICHERUNG>
@@ -88,11 +89,18 @@ services:
       # nicht, Compose reicht nur durch, was hier steht.
       N8N_UI_USER: ${N8N_UI_USER}
       N8N_UI_HASH: ${N8N_UI_HASH}
+      # Wissensassistent-Demo (B-0912 S8, 15.12.2026): basic_auth der drei Demo-Logins und Schluessel Caddy -> n8n.
+      # Werte nur in .env (600); im Caddyfile als {env.…} gelesen, nie ausgegeben.
+      WA_HASH_VERTRIEB: ${WA_HASH_VERTRIEB}
+      WA_HASH_SERVICE: ${WA_HASH_SERVICE}
+      WA_HASH_PERSONAL: ${WA_HASH_PERSONAL}
+      WA_PROXY_SCHLUESSEL: ${WA_PROXY_SCHLUESSEL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy-data:/data
       - ./caddy-config:/config
       - ./site:/srv/site:ro
+      - ./demo-wissen:/srv/demo-wissen:ro
       - ./caddy-logs:/var/log/caddy
     depends_on: [n8n]
     networks: [n8n-net]

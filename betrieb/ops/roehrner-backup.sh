@@ -5,8 +5,26 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 ZIEL=/var/backups/roehrner
 PASS=/root/.backup_passphrase
 WORK=$(mkdir -p /var/tmp/roehrner-backup && mktemp -d -p /var/tmp/roehrner-backup)
-trap 'rm -rf "$WORK"' EXIT
+# Wissensassistent-Demo (B-0912 S8, Entscheidungen Elias 15.12.2026 12:10 und 12:30): Vor dem Dump pausiert die Demo
+# (Caddy antwortet auf POST mit 503, solange /opt/n8n/demo-wissen/PAUSE liegt), dann werden alle Laeufe des Workflows
+# geloescht - Fragetexte gelangen so nie in eine Sicherung. Die Pause endet in jedem Fall (trap, auch bei Fehlern und Signalen).
+# Rueckweg: /root/backups/<SICHERUNG>
+WA_PAUSE=/opt/n8n/demo-wissen/PAUSE
+aufraeumen() { rm -rf "$WORK"; rm -f "$WA_PAUSE"; }
+trap aufraeumen EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$ZIEL"
+touch "$WA_PAUSE"
+if ! /usr/local/bin/roehrner-wissen-loeschen.sh vor-dump; then
+  echo "WARNUNG: Laeufe des Wissensassistenten vor dem Dump nicht geloescht - Sicherung laeuft trotzdem" >&2
+  { printf 'Subject: [WARNUNG] roehrner-backup: Demo-Laeufe vor dem Dump nicht geloescht\n'
+    printf 'From: <EMAIL>\nTo: <EMAIL>\n\n'
+    printf 'roehrner-backup.sh auf n8n-server: roehrner-wissen-loeschen.sh vor-dump ist gescheitert.\n'
+    printf 'Die Sicherung laeuft trotzdem (Sicherung geht vor) und kann Laeufe des Workflows XZ7y2e5vdroNgrIn enthalten.\n'
+  } | msmtp -a roehrner <EMAIL> || echo "WARNUNG: Warnmail nicht versendet" >&2
+fi
 docker exec n8n-postgres-1 pg_dumpall -U n8n --clean --if-exists > "$WORK/postgres-alle-datenbanken.sql"
 tar cf "$WORK/konfiguration.tar" -C /opt/n8n n8n-data .env docker-compose.yml Caddyfile caddy-build site betriebe
 # 27.10.2026 (CJ-2710, Auftrag Elias): `opt/whisper/Dockerfile` und
@@ -19,6 +37,10 @@ tar cf "$WORK/system.tar" -C / \
   usr/local/bin/roehrner-backup.sh \
   usr/local/bin/roehrner-loeschfrist.sh \
   usr/local/bin/roehrner-monitor.sh \
+  usr/local/bin/roehrner-wissen-loeschen.sh \
+  etc/systemd/system/roehrner-wissen-loeschen.service \
+  etc/systemd/system/roehrner-wissen-loeschen.timer \
+  etc/systemd/system/roehrner-wissen-loeschen.service.d \
   etc/systemd/system/roehrner-backup.service \
   etc/systemd/system/roehrner-backup.timer \
   etc/systemd/system/roehrner-loeschfrist.service \

@@ -71,6 +71,76 @@
 	}
 
 
+	# --- Wissensassistent-Demo (B-0912 S8, 15.12.2026; Entscheidungen Elias 10:20 und 11:05) ---------
+	# Seite (GET), Frage (POST an den n8n-Webhook) und angemeldeter Login (GET .../login), alles hinter basic_auth.
+	# route haelt die Reihenfolge wie geschrieben: IP-Drossel -> Anmeldung -> Drossel je Login (nur POST) ->
+	# Kopfzeilen loeschen -> setzen -> n8n. Ohne route liefe rate_limit vor basic_auth (gemessen 15.12.2026).
+	# Hashes und Proxy-Schluessel nur aus der Umgebung ({env.*}, Compose reicht sie aus /opt/n8n/.env durch).
+	# Rueckweg: Caddyfile.vor-wissen-2026-12-15 und docker-compose.yml.vor-wissen-2026-12-15.
+	handle /demo/wissensassistent* {
+		route {
+			rate_limit {
+				zone wissen_ip {
+					key         {remote_host}
+					events      30
+					window      10m
+					ipv6_prefix 56
+				}
+			}
+			basic_auth {
+				demo-vertrieb {env.WA_HASH_VERTRIEB}
+				demo-service  {env.WA_HASH_SERVICE}
+				demo-personal {env.WA_HASH_PERSONAL}
+			}
+			# Demo-Pause vor der Sicherung (Entscheidungen Elias 15.12.2026 12:10 und 12:30): liegt /srv/demo-wissen/PAUSE,
+			# bekommt ein POST 503, bevor n8n etwas sieht und bevor die Drossel je Login zaehlt. GET der Seite geht weiter.
+			# Die Datei legt roehrner-backup.sh vor dem Dump an und entfernt sie danach.
+			@pause {
+				method POST
+				path /demo/wissensassistent
+				file {
+					root /srv/demo-wissen
+					try_files /PAUSE
+				}
+			}
+			header @pause Content-Type "application/json; charset=utf-8"
+			respond @pause `{"art":"fehler","text":"Wartung, bitte in einigen Minuten erneut versuchen.","quellen":[]}` 503
+			@frage {
+				method POST
+				path /demo/wissensassistent
+			}
+			rate_limit @frage {
+				zone wissen_login {
+					key    {http.auth.user.id}
+					events 20
+					window 1h
+				}
+			}
+			request_header @frage -X-WA-Login
+			request_header @frage -X-WA-Schluessel
+			request_header @frage -Authorization
+			request_header @frage X-WA-Login {http.auth.user.id}
+			request_header @frage X-WA-Schluessel {env.WA_PROXY_SCHLUESSEL}
+			reverse_proxy @frage n8n:5678 {
+				rewrite /webhook/REDACTED
+				header_up X-Forwarded-For {remote_host}
+				flush_interval -1
+			}
+			@login {
+				method GET
+				path /demo/wissensassistent/login
+			}
+			respond @login "{http.auth.user.id}" 200
+			@seite {
+				method GET HEAD
+				path /demo/wissensassistent /demo/wissensassistent/
+			}
+			rewrite @seite /index.html
+			root * /srv/demo-wissen
+			file_server
+		}
+	}
+
 	# --- Seite + echte 301 für die vier Alt-Routen --------------
 	handle {
 		redir /leistungen  /#leistung  permanent
@@ -166,6 +236,14 @@ www.{$SITE_DOMAIN} {
 		respond 404
 	}
 	handle /webhook-test/kontakt {
+		respond 404
+	}
+
+	# Wissensassistent (B-0912 S8, 15.12.2026): nur ueber roehrner.eu/demo/wissensassistent erreichbar.
+	handle /webhook/REDACTED {
+		respond 404
+	}
+	handle /webhook-test/REDACTED {
 		respond 404
 	}
 
