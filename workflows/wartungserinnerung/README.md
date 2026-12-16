@@ -2,14 +2,18 @@
 
 [![Wartungserinnerung in drei Schritten: Anlagen der Kunden, Angebot aus fester Textvorlage, Einordnung der Antworten. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
+**Problem:** Heizungen, Wärmepumpen und Lüftungen brauchen regelmäßig Wartung, und die meisten Kunden wissen nicht mehr, wann
+die letzte war; wer per Mail daran erinnert, darf niemanden anschreiben, der widersprochen hat.\
+**Lösung:** Die Wartungserinnerung schreibt jedem Kunden vor der fälligen Wartung ein Angebot aus festen Textbausteinen des
+Betriebs, erinnert höchstens einmal und lässt Claude die Antworten einordnen; ein Widerspruch sperrt den Kunden sofort und
+dauerhaft, und die KI schreibt nie selbst an Kunden.\
+**Gemessen:** 29 Testfälle liefen in n8n über die ganze Strecke, mit echtem Versand über Gmail an ein Testpostfach; alle 21
+Kundenmails kamen im Posteingang an, keine im Spam. 53 Sicherungen wurden einzeln ausgeschaltet, und jede machte mindestens einen
+Test rot.
+
 **Aufbau in n8n:**
 
 [![Hauptlauf der Wartungserinnerung im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
-
-**Status:** nicht aktiv · vier Workflows, 93 Nodes · **getestet mit n8n 2.34.4** (Modus `trocken`,
-dann Testkatalog W01–W29 im Modus `test` in drei Veröffentlichungsfenstern) · **Modus `scharf` ist im Export gesperrt**,
-bewusst, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb „Heizung & Sanitär
-Beispiel GmbH“, Kunden „Kunde Beispiel NN“, Adressen `kunde-NN@example.invalid`, Anlagen `W-9NNN`.
 
 ## Problem und für wen
 
@@ -72,6 +76,13 @@ auch wenn am selben Tag ein zweiter Lauf startet.
 Die Logik steckt nicht in Ausdrücken, sondern in zehn JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau
 diese Bytes (vor der Marke `// ==== Treiber, nicht Teil des Kerns …`), die Tests unter [`tests/`](tests/) prüfen dieselben
 Dateien. Blöcke, die aus dem [Mahnlauf](../mahnlauf/) stammen, tragen einen Herkunftsvermerk und sind byte-gleich übernommen.
+
+## Stand
+
+**Getestet mit n8n 2.34.4** (Modus `trocken`, dann Testkatalog W01–W29 im Modus `test` in drei Veröffentlichungsfenstern) · vier
+Workflows, 93 Nodes · **Modus `scharf` ist im Export gesperrt**, bewusst, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in
+diesem Ordner sind erfunden: Betrieb „Heizung & Sanitär Beispiel GmbH“, Kunden „Kunde Beispiel NN“, Adressen
+`kunde-NN@example.invalid`, Anlagen `W-9NNN`. Die Wartungserinnerung läuft nicht im Kundenbetrieb.
 
 ## Die KI hat eine enge Aufgabe
 

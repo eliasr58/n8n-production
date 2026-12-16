@@ -2,15 +2,17 @@
 
 [![Bewertungsantworten in drei Schritten: neue Bewertungen, Vorschlag der KI, Prüfung im Code. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
+**Problem:** Online-Bewertungen entscheiden mit, wen ein Kunde anruft, aber kleinen Betrieben fehlt die Zeit für Antworten, und
+eine schnell geschriebene Antwort kann Daten über eine erkennbare Person veröffentlichen.\
+**Lösung:** Claude entwirft zu jeder neuen Bewertung eine Antwort, Code prüft den Entwurf auf Namen, Kontaktdaten und
+Auftragsdetails, und veröffentlicht wird nur, was der Betrieb freigegeben hat.\
+**Gemessen:** Bei den heiklen und unfairen Fällen ordnete Sonnet 15 von 15 richtig ein. 139 Sicherungen wurden einzeln verändert,
+und jede machte mindestens einen Test rot. Ein Entwurf kostete rund 0,5 US-Cent. Getestet ist gegen ein nachgebautes
+Google-Profil; die Anbindung an Google ist nicht gebaut.
+
 **Aufbau in n8n:**
 
 [![Hauptlauf der Bewertungsantworten im n8n-Editor als eine lange Kette, hier in der Mitte umbrochen.](bild/hauptlauf.png)](bild/hauptlauf.png)
-
-**Status:** nicht aktiv · fünf Workflows, 69 Nodes (dazu 21 im eingebetteten Unterlauf) · **getestet mit n8n 2.34.4**
-(Modus `trocken`, dann Testkatalog B01–B34 im Modus `test` in Veröffentlichungsfenstern) · **Quelle und Ziel sind in
-dieser Fassung ein nachgebautes Google-Profil** (Blatt „Testquelle“); der Weg zu Google ist vorbereitet, nicht gebaut · **Modus
-`scharf` gibt es in dieser Fassung nicht**, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden:
-Betrieb „Zimmerei & Dachbau Beispiel GmbH“, Bewertungen `R-9NNN`, Anzeigenamen „Bewerter Probe NN“.
 
 ## Problem und für wen
 
@@ -70,6 +72,14 @@ Die Logik steckt nicht in Ausdrücken, sondern in sechzehn JavaScript-Modulen un
 diese Bytes (vor der Marke `// ==== Treiber, nicht Teil des Kerns …`), die Tests unter [`tests/`](tests/) prüfen dieselben
 Dateien. Blöcke, die aus der [Wartungserinnerung](../wartungserinnerung/) stammen, tragen einen Herkunftsvermerk und
 sind byte-gleich übernommen.
+
+## Stand
+
+**Getestet mit n8n 2.34.4** (Modus `trocken`, dann Testkatalog B01–B34 im Modus `test` in Veröffentlichungsfenstern) · fünf
+Workflows, 69 Nodes (dazu 21 im eingebetteten Unterlauf) · **Quelle und Ziel sind in dieser Fassung ein nachgebautes
+Google-Profil** (Blatt „Testquelle“); der Weg zu Google ist vorbereitet, nicht gebaut · **Modus `scharf` gibt es in dieser
+Fassung nicht**, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb „Zimmerei & Dachbau
+Beispiel GmbH“, Bewertungen `R-9NNN`, Anzeigenamen „Bewerter Probe NN“. Die Bewertungsantworten laufen nicht im Kundenbetrieb.
 
 ## Die KI entwirft, der Betrieb gibt frei
 

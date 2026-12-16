@@ -2,14 +2,17 @@
 
 [![Mahnlauf in drei Schritten: offene Rechnungen, Erinnerung aus fester Textvorlage, Bericht an den Betrieb. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
+**Problem:** Viele kleine Betriebe schreiben ordentliche Rechnungen und fassen danach unregelmäßig oder gar nicht nach, weil der
+Abgleich mit dem Konto lästig ist; eine Mahnung an jemanden, der längst gezahlt hat, kostet mehr Vertrauen als eine späte.\
+**Lösung:** Der Mahnlauf gleicht jeden Werktag die offenen Rechnungen mit dem Kontoauszug ab und fasst stufenweise nach, Mahnungen
+erst nach Freigabe; unmittelbar vor jeder Mail liest er den Zahlstand neu, und was er nicht sicher entscheiden kann, meldet er.\
+**Gemessen:** 17 Testfälle liefen in n8n, mit Test-Kontoauszügen und echtem Versand über Gmail an ein Testpostfach; von 332 vorher
+aufgeschriebenen Werten trafen 325 ein. Zwei Läufe im Abstand von 33 Millisekunden schickten genau eine Mail. 26 Sicherungen
+wurden einzeln ausgeschaltet, und jede machte mindestens einen Test rot.
+
 **Aufbau in n8n:**
 
 [![Hauptlauf des Mahnlaufs im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
-
-**Status:** nicht aktiv · fünf Workflows, 129 Nodes · **getestet mit n8n 2.34.4** (Testkatalog
-Version 1 im Modus `test`, Schattenbetrieb im Modus `trocken`, ein Lauf im Modus `scharf`) · **Modus `scharf` ist im Export
-gesperrt**, bewusst, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb
-„Tischlerei Beispiel GmbH“, Kunden, Rechnungen, IBANs, Kontoauszüge.
 
 ## Problem und für wen
 
@@ -69,6 +72,13 @@ Rechnungs-PDF hängt auf Wunsch an (Link je Rechnung, höchstens 8 000 000 Byte)
 
 Die Logik steckt nicht in Ausdrücken, sondern in 14 JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau diese
 Bytes (vor der Marke `// ==== Treiber, nicht Teil des Kerns …`), die Tests unter [`tests/`](tests/) prüfen dieselben Dateien.
+
+## Stand
+
+**Getestet mit n8n 2.34.4** (Testkatalog Version 1 im Modus `test`, Schattenbetrieb im Modus `trocken`, ein Lauf im Modus
+`scharf`) · fünf Workflows, 129 Nodes · **Modus `scharf` ist im Export gesperrt**, bewusst, siehe
+[Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb „Tischlerei Beispiel GmbH“, Kunden,
+Rechnungen, IBANs, Kontoauszüge. Der Mahnlauf läuft nicht im Kundenbetrieb.
 
 ## Sicherungen gegen falsche Mahnungen
 
