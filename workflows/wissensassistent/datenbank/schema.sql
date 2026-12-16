@@ -1,5 +1,5 @@
 -- Wissensassistent: Schema der Datenbank "wissen" (Tabellen, Funktionen, Rechte), ohne Daten, ohne Passwoerter.
--- Erzeugt am 15.12.2026 (neu nach Sitzung C: Zaehler mit Absagearten, Kostendeckel 10 EUR) mit `pg_dump --schema-only --no-comments` aus der
+-- Erzeugt am 16.12.2026 (neu nach Sitzung H: Zaehler-Spalte teilfragen_verworfen, wissen.zaehle mit fuenf Argumenten) mit `pg_dump --schema-only --no-comments` aus der
 -- laufenden Datenbank (Postgres 16.16 mit pgvector 0.8.7);
 -- entfernt sind nur die zwei Zeilen \restrict/\unrestrict mit dem Zufallsschluessel des Dumps.
 -- Reihenfolge: zuerst rollen.sql als Superuser, dann diese Datei als Superuser in der Datenbank wissen:
@@ -96,10 +96,10 @@ $$;
 ALTER FUNCTION wissen.suche(p_abteilung text, p_vektor public.vector, p_k integer, p_variante text, p_volltext text) OWNER TO wissen_owner;
 
 --
--- Name: zaehle(text, numeric, boolean, text); Type: FUNCTION; Schema: wissen; Owner: wissen_owner
+-- Name: zaehle(text, numeric, boolean, text, boolean); Type: FUNCTION; Schema: wissen; Owner: wissen_owner
 --
 
-CREATE FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) RETURNS void
+CREATE FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text, p_teilfragen_verworfen boolean) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'wissen', 'pg_temp'
     AS $$
@@ -107,25 +107,25 @@ BEGIN
   IF p_login IS NULL OR p_login NOT IN ('demo-vertrieb', 'demo-service', 'demo-personal') THEN
     RAISE EXCEPTION 'zaehle Login nicht erlaubt';
   END IF;
-  IF p_kosten IS NULL OR p_kosten < 0 OR p_fehler IS NULL THEN
+  IF p_kosten IS NULL OR p_kosten < 0 OR p_fehler IS NULL OR p_teilfragen_verworfen IS NULL THEN
     RAISE EXCEPTION 'zaehle Kosten oder Fehler unlesbar';
   END IF;
   IF p_art IS NULL OR p_art NOT IN ('antwort', 'absage_code', 'absage_modell', 'gesperrt', 'sonst') THEN
     RAISE EXCEPTION 'zaehle Art unbekannt';
   END IF;
-  INSERT INTO wissen.zaehler AS z (tag, login, anzahl, kosten_eur, fehler, absage_code, absage_modell, gesperrt)
+  INSERT INTO wissen.zaehler AS z (tag, login, anzahl, kosten_eur, fehler, absage_code, absage_modell, gesperrt, teilfragen_verworfen)
   VALUES ((now() AT TIME ZONE 'Europe/Berlin')::date, p_login, 1, p_kosten, CASE WHEN p_fehler THEN 1 ELSE 0 END,
           CASE WHEN p_art = 'absage_code' THEN 1 ELSE 0 END, CASE WHEN p_art = 'absage_modell' THEN 1 ELSE 0 END,
-          CASE WHEN p_art = 'gesperrt' THEN 1 ELSE 0 END)
+          CASE WHEN p_art = 'gesperrt' THEN 1 ELSE 0 END, CASE WHEN p_teilfragen_verworfen THEN 1 ELSE 0 END)
   ON CONFLICT (tag, login) DO UPDATE
     SET anzahl = z.anzahl + 1, kosten_eur = z.kosten_eur + excluded.kosten_eur, fehler = z.fehler + excluded.fehler,
         absage_code = z.absage_code + excluded.absage_code, absage_modell = z.absage_modell + excluded.absage_modell,
-        gesperrt = z.gesperrt + excluded.gesperrt;
+        gesperrt = z.gesperrt + excluded.gesperrt, teilfragen_verworfen = z.teilfragen_verworfen + excluded.teilfragen_verworfen;
 END
 $$;
 
 
-ALTER FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) OWNER TO wissen_owner;
+ALTER FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text, p_teilfragen_verworfen boolean) OWNER TO wissen_owner;
 
 SET default_tablespace = '';
 
@@ -184,13 +184,15 @@ CREATE TABLE wissen.zaehler (
     absage_code integer DEFAULT 0 NOT NULL,
     absage_modell integer DEFAULT 0 NOT NULL,
     gesperrt integer DEFAULT 0 NOT NULL,
+    teilfragen_verworfen integer DEFAULT 0 NOT NULL,
     CONSTRAINT zaehler_absage_code_check CHECK ((absage_code >= 0)),
     CONSTRAINT zaehler_absage_modell_check CHECK ((absage_modell >= 0)),
     CONSTRAINT zaehler_anzahl_check CHECK ((anzahl >= 0)),
     CONSTRAINT zaehler_fehler_check CHECK ((fehler >= 0)),
     CONSTRAINT zaehler_gesperrt_check CHECK ((gesperrt >= 0)),
     CONSTRAINT zaehler_kosten_eur_check CHECK ((kosten_eur >= (0)::numeric)),
-    CONSTRAINT zaehler_login_check CHECK ((login = ANY (ARRAY['demo-vertrieb'::text, 'demo-service'::text, 'demo-personal'::text, 'messung'::text])))
+    CONSTRAINT zaehler_login_check CHECK ((login = ANY (ARRAY['demo-vertrieb'::text, 'demo-service'::text, 'demo-personal'::text, 'messung'::text]))),
+    CONSTRAINT zaehler_teilfragen_verworfen_check CHECK ((teilfragen_verworfen >= 0))
 );
 
 
@@ -275,11 +277,11 @@ GRANT ALL ON FUNCTION wissen.suche(p_abteilung text, p_vektor public.vector, p_k
 
 
 --
--- Name: FUNCTION zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text); Type: ACL; Schema: wissen; Owner: wissen_owner
+-- Name: FUNCTION zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text, p_teilfragen_verworfen boolean); Type: ACL; Schema: wissen; Owner: wissen_owner
 --
 
-REVOKE ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) FROM PUBLIC;
-GRANT ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text) TO wissen_app;
+REVOKE ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text, p_teilfragen_verworfen boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION wissen.zaehle(p_login text, p_kosten numeric, p_fehler boolean, p_art text, p_teilfragen_verworfen boolean) TO wissen_app;
 
 
 --

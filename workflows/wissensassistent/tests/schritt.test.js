@@ -52,7 +52,7 @@ function dienste(o) {
       usage: { total_tokens: 100 } } : fehler(werte.rerank)),
     modell: async () => (werte.modell === 200 ? { content: [{ type: 'text', text: werte.text }], stop_reason: 'end_turn',
       usage: { input_tokens: 1000, output_tokens: 50 } } : fehler(werte.modell)),
-    zaehle: async (login, kosten, f, art) => { direkt.zaehlung = { login, kosten, fehler: f, art }; },
+    zaehle: async (login, kosten, f, art, v) => { direkt.zaehlung = { login, kosten, fehler: f, art, teilfragenVerworfen: v }; },
     zaehlung: null,
   };
   return { n8n, direkt };
@@ -121,7 +121,14 @@ test('Export: Knoten und Kanten der Schleife, Switch-Reihenfolge = Kanten, jeder
   }
   assert.ok(KNOTEN['Fehler antworten'].parameters.responseBody.startsWith("={{ JSON.stringify(Object.assign({}, $('Fehler?').first().json.antwort, { zeiten_ms:"));
   assert.deepEqual([KNOTEN.Antworten.parameters.options.responseCode, KNOTEN['Fehler antworten'].parameters.options.responseCode], [200, 503]);
-  for (const n of ['Zählen', 'Fehler zählen']) assert.equal(KNOTEN[n].parameters.query, 'SELECT wissen.zaehle($1, $2::numeric, $3::boolean, $4)', n);
+  // Sitzung H (16.12.2026): fuenftes Argument teilfragenVerworfen; Reranker-Zeitgrenze 10 s je Aufruf (Entscheidung 2)
+  for (const n of ['Zählen', 'Fehler zählen']) {
+    assert.equal(KNOTEN[n].parameters.query, 'SELECT wissen.zaehle($1, $2::numeric, $3::boolean, $4, $5::boolean)', n);
+    assert.equal(KNOTEN[n].parameters.options.queryReplacement, '={{ [ $json.zaehlung.login, $json.zaehlung.kosten, $json.zaehlung.fehler, '
+      + '$json.zaehlung.art, $json.zaehlung.teilfragenVerworfen ] }}', n);
+  }
+  assert.equal(KNOTEN.Reranker.parameters.options.timeout, 10000, 'Reranker: Zeitgrenze 10 s');
+  assert.deepEqual(['Frage einbetten', 'Claude fragen', 'Teilfragen formulieren'].map((n) => KNOTEN[n].parameters.options.timeout), [30000, 120000, 120000]);
 });
 
 test('Schritt im Export: jeder Weg wie abFrage (Antwort, Zaehlung, Fehler, Meldung), Dienste in Aufrufreihenfolge', async () => {
@@ -249,7 +256,7 @@ function dienste2(o) {
     suche: async () => (w.suche[t2] || ['x']).map((s) => ST[s]),
     rerank: async (a) => ({ results: a.documents.map((doc, i) => ({ index: i, relevance_score: score(a.query, doc) })), usage: { total_tokens: 100 } }),
     modell: async () => m,
-    zaehle: async (login, kosten, f, art) => { direkt.zaehlung = { login, kosten, fehler: f, art }; },
+    zaehle: async (login, kosten, f, art, v) => { direkt.zaehlung = { login, kosten, fehler: f, art, teilfragenVerworfen: v }; },
     zaehlung: null,
   };
   return { n8n, direkt, log };
@@ -264,6 +271,7 @@ test('Z2 durch den Treiber: mehrteilige Frage wie abFrage, Schluessel je Aufruf,
   assert.deepEqual(j.antwort, JSON.parse(JSON.stringify(a.antwort)));
   assert.deepEqual(j.zaehlung, d.direkt.zaehlung);
   assert.deepEqual([j.fehler, j.meldung, j.zaehlen], [false, null, true]);
+  assert.equal(j.zaehlung.teilfragenVerworfen, false);
   assert.deepEqual(schluessel, ['kostenrest', 'zerlegen', 'einbetten', 'suche', 'einbetten#1', 'suche#1', 'rerank', 'rerank#1', 'rerank#2', 'modell']);
   assert.deepEqual(reihe, schluessel.map((s) => s.split('#')[0]));
   assert.deepEqual(Object.keys(j.uhr.zeiten), ['kostenrest', 'zerlegen', 'einbetten', 'suche', 'rerank', 'modell']);
@@ -286,6 +294,7 @@ test('Z2 durch den Treiber: Frage ohne erkannte Teile ohne Teilfragen-Aufruf; Te
   const { j, schluessel } = await lauf('demo-service', 'Spanndruck an der LR-DZ 630?', dienste({}));
   assert.deepEqual(schluessel, ['kostenrest', 'einbetten', 'suche', 'rerank', 'modell']);
   assert.equal(j.teilfragen, null);
+  assert.equal(j.zaehlung.teilfragenVerworfen, false, 'ohne Teilfragen-Aufruf');
   for (const status of [404, null]) {
     const d = dienste2({ zerlegen: status });
     const a = await ab.abFrage({ login: 'demo-vertrieb', frage: FRAGE2 }, d.direkt, Object.assign({}, ab.AB_EINSTELLUNG, { teile: null }));
@@ -295,6 +304,7 @@ test('Z2 durch den Treiber: Frage ohne erkannte Teile ohne Teilfragen-Aufruf; Te
     assert.deepEqual([x.j.fehler, x.j.teilfragen, x.j.zaehlung.art], [false, null, ab.abZaehlart(a.weg)], String(status));
     assert.deepEqual(x.j.antwort, JSON.parse(JSON.stringify(a.antwort)), String(status));
     assert.equal(x.j.zaehlung.kosten, a.kosten, 'gescheiterter Aufruf kostet nichts');
+    assert.equal(x.j.zaehlung.teilfragenVerworfen, true, 'gescheiterter Aufruf gezaehlt (Sitzung H)');
     assert.ok(Number.isInteger(x.j.uhr.zeiten.zerlegen), 'Zeit des gescheiterten Aufrufs steht in den Zeiten');
   }
 });
