@@ -1,0 +1,8 @@
+[Unit]
+Description=Wissensassistent-Demo: Laeufe aelter als 15 Minuten loeschen
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/roehrner-wissen-loeschen.sh timer

@@ -35,10 +35,11 @@ Ein Hetzner-Server, alles in Docker Compose, kein Dienst direkt auf dem Host.
   einem anderen Rechenzentrum über einen eigenen Sub-Account. Der Restore ist vollständig geprobt, auch von der Storage Box.
 - **Keine Fragen an den Wissensassistenten in der Sicherung:** Vor dem Dump legt das Backup-Skript eine Pausendatei an.
   Solange sie liegt, beantwortet Caddy jede Frage an die Demo mit 503, bevor n8n sie sieht; die Seite selbst lädt weiter.
-  Dann löscht `roehrner-wissen-loeschen.sh vor-dump` alle Läufe des Workflows, nachdem es höchstens drei Minuten auf
+  Dann löscht [`roehrner-wissen-loeschen.sh`](../betrieb/ops/roehrner-wissen-loeschen.sh) `vor-dump` alle Läufe des Workflows, nachdem es höchstens drei Minuten auf
   laufende gewartet hat. Die Pause endet in jedem Fall, auch bei Fehlern und Signalen. Scheitert das Löschen, läuft die
   Sicherung trotzdem, und eine Warnmail geht raus. Zwischen den Sicherungen löscht ein systemd-Timer alle 15 Minuten die
-  Läufe, die älter als 15 Minuten sind.
+  Läufe, die älter als 15 Minuten sind (Units `roehrner-wissen-loeschen.service` und `.timer` in
+  [`betrieb/ops/`](../betrieb/ops/)).
 - **Löschfristen**, technisch erzwungen: Server-Logs 7 Tage, n8n-Ausführungen 7 Tage, Kontaktanfragen 6 Monate, Backups
   14 Tage; Läufe des Wissensassistenten löscht ein Timer alle 15 Minuten, sobald sie älter als 15 Minuten sind.
 

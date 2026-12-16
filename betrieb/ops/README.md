@@ -28,12 +28,13 @@ Die übrigen Abnahmeschritte — 301 auf den Alt-Routen, 401 auf der Oberfläche
 
 ## Backup und Löschfristen
 
-Beide laufen als systemd-Timer auf dem Server:
+Alle laufen als systemd-Timer auf dem Server:
 
 | Unit | Zeit | Aufgabe |
 |---|---|---|
-| `roehrner-backup.timer` | nächtlich, `Persistent=true` | `pg_dumpall` beider Datenbanken, n8n-Volume und die Konfiguration einschließlich des Schlüssels, ohne den wiederhergestellte Credentials wertlos sind — AES-256, Größenprüfung, 14 Tage Retention |
+| `roehrner-backup.timer` | nächtlich, `Persistent=true` | `pg_dumpall` aller Datenbanken, n8n-Volume und die Konfiguration einschließlich des Schlüssels, ohne den wiederhergestellte Credentials wertlos sind — AES-256, Größenprüfung, 14 Tage Retention |
 | `roehrner-loeschfrist.timer` | nächtlich, nach dem Backup | Kontaktanfragen älter als sechs Monate löschen |
+| `roehrner-wissen-loeschen.timer` | alle 15 Minuten | `roehrner-wissen-loeschen.sh timer`: Läufe des Wissensassistenten älter als 15 Minuten löschen; vor jedem Dump ruft das Backup-Skript `roehrner-wissen-loeschen.sh vor-dump` auf |
 
 `Persistent=true` ist wichtig: Ohne die Option fällt ein Lauf ersatzlos aus, wenn
 der Server zur Timer-Zeit neu startet.

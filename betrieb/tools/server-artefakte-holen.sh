@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Holt vom Server:
-#   nach betrieb/ops/    Backup-Skript, Loeschjob, Alarmweg, Systempruefung, Workflow-Export
+#   nach betrieb/ops/    Backup-Skript, Loeschjob, Alarmweg, Systempruefung, Workflow-Export,
+#                        Loeschen der Wissensassistent-Laeufe
 #                        und ihre systemd-Units
 #   nach betrieb/infra/  Caddyfile, docker-compose.yml, caddy-build/Dockerfile
 # Die .env am Server wird NIE geholt; betrieb/infra/.env.example ist eine Vorlage von Hand.
@@ -93,7 +94,11 @@ for datei in \
   /usr/local/bin/roehrner-workflow-export.sh \
   /etc/systemd/system/roehrner-workflow-export.service \
   /etc/systemd/system/roehrner-workflow-export.service.d/onfailure.conf \
-  /etc/systemd/system/roehrner-workflow-export.timer
+  /etc/systemd/system/roehrner-workflow-export.timer \
+  /usr/local/bin/roehrner-wissen-loeschen.sh \
+  /etc/systemd/system/roehrner-wissen-loeschen.service \
+  /etc/systemd/system/roehrner-wissen-loeschen.service.d/onfailure.conf \
+  /etc/systemd/system/roehrner-wissen-loeschen.timer
 do
   # Drop-ins heissen alle onfailure.conf; der Verzeichnisname haelt sie in
   # ops/ auseinander (alarm-mail@.service.d-onfailure.conf).
