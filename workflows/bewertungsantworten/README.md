@@ -6,8 +6,8 @@
 
 [![Hauptlauf der Bewertungsantworten im n8n-Editor als eine lange Kette, hier in der Mitte umbrochen.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
-**Status:** nicht aktiv · fünf Workflows, 69 Nodes (dazu 21 im eingebetteten Unterlauf) · **getestet mit n8n 2.34.4** am 27. und
-28.09.2026 (Modus `trocken`, dann Testkatalog B01–B34 im Modus `test` in Veröffentlichungsfenstern) · **Quelle und Ziel sind in
+**Status:** nicht aktiv · fünf Workflows, 69 Nodes (dazu 21 im eingebetteten Unterlauf) · **getestet mit n8n 2.34.4**
+(Modus `trocken`, dann Testkatalog B01–B34 im Modus `test` in Veröffentlichungsfenstern) · **Quelle und Ziel sind in
 dieser Fassung ein nachgebautes Google-Profil** (Blatt „Testquelle“); der Weg zu Google ist vorbereitet, nicht gebaut · **Modus
 `scharf` gibt es in dieser Fassung nicht**, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden:
 Betrieb „Zimmerei & Dachbau Beispiel GmbH“, Bewertungen `R-9NNN`, Anzeigenamen „Bewerter Probe NN“.
@@ -160,7 +160,7 @@ machte mindestens einen Test rot.
 Arbeitsstand, nicht anwaltlich geprüft. Vor dem Einsatz beim Kunden gehört er mit einer Rechtsberatung geklärt.
 
 - **DSGVO — schon die Bestätigung, dass jemand Kunde war, ist heikel.** Die Antwort ist öffentlich und bezieht sich auf eine
-  erkennbare Person. Beispiel: Österreich, BVwG 05.02.2025, W291 2298821-1 — ein Facharzt legte in seiner Antwort auf eine
+  erkennbare Person. Beispiel: Österreich, BVwG, W291 2298821-1 — ein Facharzt legte in seiner Antwort auf eine
   Google-Rezension die Diagnose der Patientin offen; bestätigt wurde ein Verstoß gegen Art. 9 Abs. 1 und Art. 5 Abs. 1 DSGVO
   (Geldbuße 3.000 €). Übertragen: keine Auftragsdetails, Beträge, Orte, Termine oder Namen, die Kundenbeziehung weder bestätigen
   noch bestreiten — umgesetzt als Leitplanken, also als Heuristik.
@@ -182,7 +182,7 @@ Arbeitsstand, nicht anwaltlich geprüft. Vor dem Einsatz beim Kunden gehört er 
     eigenen Workspace-Vertrag; die Drittlandübermittlung (Art. 44 ff. DSGVO) prüft der Betrieb selbst. **Ein privates Google-Konto
     hat keinen solchen Datenschutzzusatz — Eigenbetrieb also nur mit Google Workspace.**
   - In beiden Fällen ergänzt der Betrieb seine Datenschutzhinweise um die Bewertungsantworten und den Entwurf mit KI.
-  - Stand der Prüfung 27.09.2026; Arbeitsstand, keine Rechtsberatung. Ob die Business Profile APIs unter das Cloud Data
+  - Geprüft für diese Fassung; Arbeitsstand, keine Rechtsberatung. Ob die Business Profile APIs unter das Cloud Data
   Processing Addendum fallen, ist nicht geprüft (Google-Weg, siehe [Grenzen](#grenzen-und-ausblick)).
 - **UWG, nur eingeordnet:** öffentliche geschäftliche Kommunikation, keine Werbemail an eine Person; Aussagen in der Antwort sind
   geschäftliche Handlungen (§ 5 UWG, Irreführung), nicht weiter geprüft.
@@ -258,7 +258,7 @@ fehlt. Quelle `google` endet heute mit dem Status `quelle_nicht_gebaut`, Ziel `g
 15. **Schattenbetrieb** im Modus `trocken`, dann `test` gegen die Testquelle; `scharf` gibt es in dieser Fassung nicht (siehe
     [Modi](#modi-trocken-test-scharf)).
 
-Gemessen am 28.09.2026 auf einer leeren n8n 2.34.4: alle fünf nach den Schritten 1, 2 und 7 bis 14 importiert, eingerichtet und
+Gemessen auf einer leeren n8n 2.34.4: alle fünf nach den Schritten 1, 2 und 7 bis 14 importiert, eingerichtet und
 veröffentlicht, ohne Fehlermeldung; jeder Code-Node nach dem Import gleich der Datei, Einstellungen und Verweise danach wie
 beschrieben. Probeaufrufe aus zusätzlichen Workflows erreichten „Bewertungen lesen“ (Quelle `google` → `quelle_nicht_gebaut`), den
 Zieladapter über den Verweis im eingebetteten Unterlauf (Ziel `google` → `ziel_nicht_gebaut`) und „Entwurf schreiben“, dessen Fehler

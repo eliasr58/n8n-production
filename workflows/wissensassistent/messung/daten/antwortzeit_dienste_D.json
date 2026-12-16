@@ -1,5 +1,5 @@
 {
- "messung": "Zeit je Dienst ueber Caddy, 30 Fragen aus dem Entwicklungssatz (je Login 10, 6 Absagen im Code), Sitzung D 15.12.2026; Dienst = Dienst-Knoten einschliesslich Switch und n8n-Uebergang; Median = statistics.median",
+ "messung": "Zeit je Dienst ueber Caddy, 30 Fragen aus dem Entwicklungssatz (je Login 10, 6 Absagen im Code), Sitzung D; Dienst = Dienst-Knoten einschliesslich Switch und n8n-Uebergang; Median = statistics.median",
  "fragen_gesamt": 30,
  "http": [
   200

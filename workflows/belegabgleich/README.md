@@ -2,7 +2,7 @@
 
 [![Belegabgleich in drei Schritten: Auftragsbestätigung, Abweichungsliste, Messung an 20 Bestätigungen. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status:** nicht aktiv (Demo) · ein Workflow, 14 Nodes · **getestet mit n8n 2.34.4** am 01.12.2026: alle 20
+**Status:** nicht aktiv (Demo) · ein Workflow, 14 Nodes · **getestet mit n8n 2.34.4**: alle 20
 Auftragsbestätigungen des Testbestands je einmal über das Formular, ausgewertet gegen die Soll-Liste (siehe
 [Gemessen](#gemessen-nicht-angenommen)) · Formular hinter Basic Auth. Alle Daten in diesem Ordner sind erfunden: fünf
 Lieferanten in fünf Layouts, Kunde „Kesselried Anlagenbau GmbH“, Postleitzahlen `00…`, Mailadressen unter `.example`.
@@ -120,7 +120,7 @@ Bezeichnungen (L3), Seitenleiste mit Wochentag am Datum (L4), zweisprachig mit D
 sind Scans (gedreht, verrauscht, JPEG). Eingebaut sind 16 Abweichungen auf 15 ABs, eine AB mit fremder Bestell-Nr., fünf ABs
 ohne Abweichung und fünf Randfälle knapp innerhalb der Toleranz. Erzeugt mit [`tests/testdaten/testdaten_erzeugen.py`](tests/testdaten/testdaten_erzeugen.py).
 
-**Messung am 01.12.2026**, jede AB einmal über das Formular, Fassung `263ab844`, ausgewertet gegen
+**Messung**, jede AB einmal über das Formular, Fassung `263ab844`, ausgewertet gegen
 [`soll.csv`](beispiele/soll.csv) (nur AB-Zeilen) und [`randfaelle.csv`](beispiele/randfaelle.csv):
 
 | Feld | Soll | gefunden | nur PRÜFEN | übersehen | Fehlalarme |

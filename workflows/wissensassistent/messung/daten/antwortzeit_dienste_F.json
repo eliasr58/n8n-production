@@ -1,5 +1,5 @@
 {
- "messung": "Antwortzeit je Dienst ueber Caddy, 30 Fragen aus dem Entwicklungssatz (je Login 6 einfache, 2 mehrteilige, 2 Absagen im Code), Sitzung F 16.12.2026, Workflow Z2; Dienst = Dienst-Knoten einschliesslich Switch und n8n-Uebergang, mehrfach gerufene Dienste summiert; Median = statistics.median",
+ "messung": "Antwortzeit je Dienst ueber Caddy, 30 Fragen aus dem Entwicklungssatz (je Login 6 einfache, 2 mehrteilige, 2 Absagen im Code), Sitzung F, Workflow Z2; Dienst = Dienst-Knoten einschliesslich Switch und n8n-Uebergang, mehrfach gerufene Dienste summiert; Median = statistics.median",
  "fragen_gesamt": 30,
  "nicht_200": [],
  "gruppen_anzahl": {

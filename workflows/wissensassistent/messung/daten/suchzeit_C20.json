@@ -1,5 +1,5 @@
 {
- "messung": "Suchzeit wissen.suche, Variante C, nur Vektor, k 20, als wissen_app, psql \\timing, Entwicklungssatz (90 Fragen), Sitzung C 15.12.2026",
+ "messung": "Suchzeit wissen.suche, Variante C, nur Vektor, k 20, als wissen_app, psql \\timing, Entwicklungssatz (90 Fragen), Sitzung C",
  "stuecke_C": 1400,
  "vektorindex": 0,
  "fragen": 90,

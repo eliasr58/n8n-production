@@ -1,6 +1,6 @@
 # Case-Study: Ein Kontaktformular, das man ernst nehmen kann
 
-**Produktiv seit 18.08.2026** · Stand dieser Fassung: 24.11.2026 (Workflow vom 29.10.2026) · Workflow: [`workflows/kontaktformular/`](../workflows/kontaktformular/) ·
+**Produktiv** · beschreibt den Export der laufenden Fassung · Workflow: [`workflows/kontaktformular/`](../workflows/kontaktformular/) ·
 Serverbetrieb: [`betrieb/`](../betrieb/)
 
 Ich baue Automatisierungen, die dafür sorgen, dass keine Anfrage verlorengeht.
@@ -47,17 +47,17 @@ IF „Gültig?"
 Dreizehn Nodes. Alle drei Arbeitsschritte hinter „Gültig?“ laufen mit
 `onError: continueErrorOutput`, und an jedem Fehlerausgang hängt ein Alarm.
 
-**Seit dem 27.10.2026 ist nur noch die E-Mail Pflicht.** Name, Betrieb, Telefon
+**Inzwischen ist nur noch die E-Mail Pflicht.** Name, Betrieb, Telefon
 und Nachricht sind optional, die Einwilligung ist ein Hinweis im Formular statt
 eines Häkchens; geprüft wird allein das E-Mail-Format. Die Benachrichtigung an
 mich nennt E-Mail, Quelle und Eingangszeit, die Auto-Antwort spricht mit Namen
 an, wenn einer kam, sonst mit „Guten Tag,“. In der Datenbank und in der
 Alarm-Mail bei einem fehlgeschlagenen Insert steht weiter alles, was der
-Absender geschickt hat. Bis zum 27.10.2026 waren Name (mindestens zwei Zeichen),
+Absender geschickt hat. Vorher waren Name (mindestens zwei Zeichen),
 Telefon und Nachricht (je mindestens fünf) und das Einwilligungs-Häkchen
 Pflicht, und die Benachrichtigung trug die ganze Anfrage mit Rückrufnummer.
 Die Gesamtgrenze über alle IPs (zehn angenommene Anfragen in zehn Minuten) kam
-am 10.10.2026 dazu, mit ihr die beiden Nodes des Gesamtalarms.
+nachträglich dazu, mit ihr die beiden Nodes des Gesamtalarms.
 
 Der wichtigste Zug ist die **Entkopplung am Ende**. Die drei Zweige hängen am
 selben Ausgang; n8n arbeitet sie bei `executionOrder: v1` nacheinander ab, nicht
@@ -72,7 +72,7 @@ Die Antwort an den Browser kommt aus einem eigenen Response-Node am Ausgang der
 Benachrichtigung. Damit ist der Statuscode unabhängig davon, was die Datenbank
 tut. **Auch ein SMTP-Ausfall lässt den Browser nicht ohne Antwort:** Der
 Fehlerausgang der Benachrichtigung führt über den Mailversand-Alarm ebenfalls zu
-`Antwort 200`. Gemessen am 24.09.2026 mit einem SMTP-Host, der nicht auflöst: Der
+`Antwort 200`. Gemessen mit n8n 2.34.4 und einem SMTP-Host, der nicht auflöst: Der
 Browser bekam `200 {"ok":true}`, der Alarm lief. In früheren Fassungen dieser
 Case-Study stand hier, der Browser bekomme dann keine Antwort — das galt für einen
 früheren Stand des Workflows, noch ohne Alarm am Mailversand.
@@ -100,15 +100,15 @@ COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 Den Zähler im Code-Node habe ich als zweite Linie stehen lassen, für den Fall,
 dass Caddy einmal ohne Plugin startet. Er hat unterwegs selbst einen Fehler
 gehabt: Anfangs zählte er *jeden* Versuch, auch die abgewiesenen — dadurch schob
-jeder Aufruf das Fenster weiter und die Sperre endete nie. Nachgemessen am
-17.08.2026 zwischen 01:14 und 01:28. Seitdem zählt er nur angenommene Anfragen;
+jeder Aufruf das Fenster weiter und die Sperre endete nie. Nachgemessen
+in einer Nacht zwischen 01:14 und 01:28. Seitdem zählt er nur angenommene Anfragen;
 der Vermerk dazu steht im Node.
 
 ---
 
 ## 3 · Der Befund, der die ganze Härtung wertlos gemacht hätte
 
-Am 17.08.2026 habe ich die Absicherung nicht gelesen, sondern gemessen. Gegen den
+Ich habe die Absicherung nicht gelesen, sondern gemessen. Gegen den
 laufenden Server, nicht gegen die Konfigurationsdatei im Repository:
 
 | Test | Erwartet | Tatsächlich |
@@ -198,7 +198,7 @@ wenn jemand über einen kompromittierten Workflow an sie käme, bleibt der Schad
 auf Lesen und Einfügen begrenzt. Das Aufräumen abgelaufener Anfragen erledigt ein
 eigener systemd-Timer mit anderen Rechten.
 
-Die übrigen Webhooks, die im August 2026 auf der Instanz liefen, bekamen danach
+Die übrigen Webhooks, die damals auf der Instanz liefen, bekamen danach
 eine Header-Prüfung, bevor sie überhaupt etwas tun. Das war zunächst nicht so: Zwei von ihnen lösten
 schreibende Operationen aus, einer davon kostenpflichtige Modellaufrufe, und
 beide waren mit einem simplen POST erreichbar. Aufgefallen ist das erst, als ich
@@ -249,7 +249,7 @@ Ernstfall. Der Restore wurde deshalb einmal vollständig durchgespielt — null
 Fehler, und der Hash des Schlüssels war nach der Wiederherstellung identisch. Ein
 Backup, das nie zurückgespielt wurde, ist eine Vermutung.
 
-Seit dem 21.08.2026 liegt die Sicherung zusätzlich außerhalb des Servers: eine
+Inzwischen liegt die Sicherung zusätzlich außerhalb des Servers: eine
 Storage Box, gespiegelt per `rsync` über SSH direkt nach der lokalen Retention —
 was hier wegfällt, verschwindet drüben im selben Lauf. Der Standort ist bewusst
 ein anderes Rechenzentrum als das des Servers; ein Backup am selben Ort hilft
@@ -317,7 +317,7 @@ IP hängenbleiben.
 
 Der Postgres-Node fängt seinen Fehler seit jeher ab — nur wusste davon niemand.
 Ein fehlgeschlagener Insert lief in einen unverbundenen Ausgang, die
-Benachrichtigungsmail kam trotzdem, und die Anfrage war weg. Seit dem 19.08.2026
+Benachrichtigungsmail kam trotzdem, und die Anfrage war weg. Seitdem
 hängt dort ein Mail-Node, dessen eigentlicher Wert nicht die Meldung ist, sondern
 die **Nutzlast**: Die Alarmmail enthält die vollständige Anfrage. Fällt die
 Datenbank aus, liegt der Kunde trotzdem im Postfach, nicht im Nirgendwo.
@@ -342,7 +342,7 @@ der Schritt, den man am leichtesten vergisst: der Rückbau des Tabellennamens �
 und ein zweiter Durchlauf als Beleg, dass der Insert wieder greift und **keine**
 Alarmmail mehr kommt.
 
-### Nachgemessen am 24.09.2026: Der Fehlerausgang hängt am Node-Typ
+### Nachgemessen mit n8n 2.34.4: Der Fehlerausgang hängt am Node-Typ
 
 Später kamen Fehlerausgänge an beiden Mail-Nodes dazu, mit einem Alarm, der nicht
 über SMTP läuft, sondern als Fail-Ping an einen externen Überwachungsdienst geht.
@@ -381,6 +381,6 @@ Ein Portfolio ohne offene Punkte ist entweder gelogen oder unbenutzt.
 2. **Fallen beide Mail-Zweige aus, kommt der Alarm zweimal.** Beide münden in
    denselben Node.
 
-Erledigt seit der ersten Fassung, am Server gemessen am 24.09.2026: Die Drossel
+Erledigt seit der ersten Fassung, am Server gemessen: Die Drossel
 antwortet auf dem Kontaktpfad mit JSON statt mit Caddys Standardseite, und jeder
 Container hat eine eigene Speicher- und Prozessgrenze.

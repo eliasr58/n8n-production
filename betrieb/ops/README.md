@@ -2,7 +2,7 @@
 
 ## `smoke-test.sh`
 
-Entstanden am 17.08.2026 als Nachweis für **eine** konkrete Korrektur, nicht als
+Entstanden als Nachweis für **eine** konkrete Korrektur, nicht als
 allgemeine Abnahmeliste. Das Skript weist zwei Dinge nach:
 
 1. **Ein selbst gesetzter `X-Forwarded-For` setzt den Zähler nicht mehr zurück.**
@@ -38,7 +38,7 @@ Beide laufen als systemd-Timer auf dem Server:
 `Persistent=true` ist wichtig: Ohne die Option fällt ein Lauf ersatzlos aus, wenn
 der Server zur Timer-Zeit neu startet.
 
-Seit dem 21.08.2026 spiegelt der Backup-Lauf zusätzlich auf eine **Storage Box
+Der Backup-Lauf spiegelt zusätzlich auf eine **Storage Box
 in einem anderen Rechenzentrum** als dem des Servers — `rsync -a --delete` über
 SSH, mit `BatchMode=yes`, damit ein fehlender Schlüssel den Lauf abbrechen lässt,
 statt ihn auf eine Passworteingabe warten zu lassen. Der Block sitzt **nach** der
@@ -46,10 +46,10 @@ lokalen Retention, damit gelöschte Archive im selben Lauf auch drüben
 verschwinden. Gegen ein versehentliches oder böswilliges Leerräumen stehen die
 täglichen Snapshots der Box — sie liegen außerhalb der `--delete`-Logik.
 
-**Seit dem 17.09.2026 schreibt der Server nicht mehr mit dem Hauptkonto der Box,
+**Der Server schreibt nicht mehr mit dem Hauptkonto der Box,
 sondern über einen Sub-Account**, der nur sein eigenes Unterverzeichnis sieht.
-Sein Schlüssel liegt ausschließlich dort; im Hauptkonto ist er seit dem
-18.09.2026 entfernt, sodass ein übernommener Server nicht mehr an den ganzen
+Sein Schlüssel liegt ausschließlich dort; im Hauptkonto ist er
+entfernt, sodass ein übernommener Server nicht mehr an den ganzen
 Sicherungsbestand kommt. Zugang zum Hauptkonto hat nur noch der Arbeitsrechner —
 und damit bleibt der Weg, den Sub-Account im Ernstfall neu einzurichten, in einer
 anderen Hand als der des Servers. Zwei Details, die das erst tragfähig machen:
@@ -146,7 +146,7 @@ Definitionen werden deshalb täglich in ein lokales git-Repository geschrieben:
 `NODE_FUNCTION_ALLOW_BUILTIN: crypto` in `infra/docker-compose.yml` braucht genau ein Node: „Validieren & Normalisieren“ im
 [Kontaktformular](../../workflows/kontaktformular/). Er pseudonymisiert die Absender-IP für den Zähler im Code-Node mit
 SHA-256 und einem Tages-Salt (`crypto.createHash`, `crypto.randomBytes`); kein anderer aktiver Workflow nutzt `crypto`
-(gemessen 24.11.2026).
+(gemessen beim letzten Abgleich).
 
 ## Zugang zum Server
 

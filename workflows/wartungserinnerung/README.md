@@ -6,7 +6,7 @@
 
 [![Hauptlauf der Wartungserinnerung im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
-**Status:** nicht aktiv · vier Workflows, 93 Nodes · **getestet mit n8n 2.34.4** am 26. und 27.09.2026 (Modus `trocken`,
+**Status:** nicht aktiv · vier Workflows, 93 Nodes · **getestet mit n8n 2.34.4** (Modus `trocken`,
 dann Testkatalog W01–W29 im Modus `test` in drei Veröffentlichungsfenstern) · **Modus `scharf` ist im Export gesperrt**,
 bewusst, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb „Heizung & Sanitär
 Beispiel GmbH“, Kunden „Kunde Beispiel NN“, Adressen `kunde-NN@example.invalid`, Anlagen `W-9NNN`.
@@ -55,8 +55,8 @@ flowchart TB
 | Erinnerung | 14 Tage nach dem Angebot | keine Antwort; genau eine je Zyklus, im selben Gmail-Thread |
 | — | 21 Tage nach der Erinnerung | „ohne Antwort abgeschlossen“; ein neues Angebot erst nach einem neuen Wartungsdatum |
 
-**Fälligkeit** = letzte Wartung (sonst Einbaudatum) plus Intervall in Kalendermonaten, Monatsende-Regel (31.01. + 1 Monat =
-28.02.). Trägt der Betrieb nach dem Termin die neue „letzte Wartung“ ein, beginnt ein neuer Zyklus von selbst. Höchstens **eine
+**Fälligkeit** = letzte Wartung (sonst Einbaudatum) plus Intervall in Kalendermonaten, Monatsende-Regel (Ende Januar + 1 Monat =
+Ende Februar). Trägt der Betrieb nach dem Termin die neue „letzte Wartung“ ein, beginnt ein neuer Zyklus von selbst. Höchstens **eine
 Mail je Kunde und Kalendertag** (Europe/Berlin): Eine zweite fällige Anlage desselben Kunden kommt am nächsten Werktag dran,
 auch wenn am selben Tag ein zweiter Lauf startet.
 
@@ -77,7 +77,7 @@ Dateien. Blöcke, die aus dem [Mahnlauf](../mahnlauf/) stammen, tragen einen Her
 
 - **Nur Einordnung.** Claude bekommt den gekürzten Antworttext und gibt genau drei Felder zurück: `kategorie` (`termin`,
   `rueckfrage`, `kein_interesse`, `widerspruch`), `sicher`, `widerspruch_moeglich`. Kein freies Textfeld.
-- **Strukturierte Ausgabe** über Structured Outputs (`output_config.format`, JSON-Schema). Gemessen am 26.09.2026: mit Schema
+- **Strukturierte Ausgabe** über Structured Outputs (`output_config.format`, JSON-Schema). Gemessen: mit Schema
   kam genau ein Textblock im Schema; ohne Schema kamen ein Codezaun, ein anderer Feldname und ein Zusatzfeld — eine Prüfung im
   Code wäre so nicht haltbar gewesen. Eine Antwort außerhalb des Schemas zählt als „keine Einordnung“.
 - **Feste Modell-ID** `claude-haiku-4-5-20251001`, nicht der Alias `claude-haiku-4-5`. Alle Tests und Messungen gelten für genau
@@ -134,7 +134,7 @@ mindestens einen Test rot.
 - **Datensparsamkeit:** An Anthropic geht nur der gekürzte Antworttext: ohne zitierten Verlauf, ohne Signatur, Telefonnummern,
   Mailadressen, Anschriften und IBANs als Platzhalter, höchstens 2 000 Zeichen; kein Name, keine Kunden-ID. Der Text wird
   nirgends gespeichert — nicht im Blatt, nicht in der Data Table, nicht im Protokoll, nicht in der Sammelmeldung.
-  **Nachweis mit einer echten Antwort** (27.09.2026): Eine Antwort aus Gmail auf die Erinnerung trug 22 Zeilen, davon 16
+  **Nachweis mit einer echten Antwort**: Eine Antwort aus Gmail auf die Erinnerung trug 22 Zeilen, davon 16
   Zitatzeilen und einen Zitatkopf, darin der ganze Erinnerungstext samt Widerspruchsabsatz. An Anthropic ging genau
   `Gern, bitte rufen Sie mich nächste Woche vormittags an.` — eingeordnet `termin`, sicher.
 - **Fail-closed beim Tabellenaufbau:** fehlt ein Blatt oder eine Spalte oder ist sie umbenannt, bricht der Lauf vor jedem
@@ -142,10 +142,10 @@ mindestens einen Test rot.
 
 ## Zustellbarkeit
 
-Gemessen am 27.09.2026 in einem Gmail-Testpostfach, gelesen nur über die Gmail-API (`labelIds`), nichts verschoben oder
+Gemessen in einem Gmail-Testpostfach, gelesen nur über die Gmail-API (`labelIds`), nichts verschoben oder
 markiert.
 
-- Die **erste** Testmail (26.09., reiner Text, Betreff mit „(Beispiel, ZZ Test)“, neuer Absendername, ohne
+- Die **erste** Testmail (reiner Text, Betreff mit „(Beispiel, ZZ Test)“, neuer Absendername, ohne
   `List-Unsubscribe`) lag im **Spam**, obwohl SPF, DKIM und DMARC bestanden. Mails des Mahnlaufs vom selben Absender lagen im
   Posteingang; die Köpfe beider Arten sind bis auf `Content-Transfer-Encoding` gleich, keine enthält Links oder Bilder.
 - Nachdem der Empfänger sie als „kein Spam“ markiert hatte, landeten fünf Varianten im **Posteingang** (gelesen nach 0,5, 6 und
@@ -193,7 +193,7 @@ Arbeitsstand, nicht anwaltlich geprüft. Vor dem Einsatz beim Kunden gehört er 
   - *Eigenbetrieb durch den Betrieb* (eigene n8n-Instanz, eigene Konten): Der DPA kommt mit den eigenen Commercial Terms bzw. dem
     eigenen Workspace-Vertrag; die Drittlandübermittlung (Art. 44 ff. DSGVO) prüft der Betrieb selbst.
   - In beiden Fällen ergänzt der Betrieb seine Datenschutzhinweise um die Wartungserinnerung und die Einordnung mit KI.
-  - Stand der Prüfung 27.09.2026; Arbeitsstand, keine Rechtsberatung.
+  - Geprüft für diese Fassung; Arbeitsstand, keine Rechtsberatung.
 - **Art. 22 DSGVO:** Die einzige automatische Folge der Einordnung ist eine Sperre, also weniger Werbung; alle anderen Folgen
   entscheidet der Betrieb.
 
@@ -257,7 +257,7 @@ Mahnlauf ist `scharf` hier **nicht** gemessen.
 13. **Veröffentlichen:** „Antworten einordnen“ und „Versand“, zuletzt den Hauptlauf — ab dann läuft sein Zeitplan (Mo–Fr 08:00).
 14. **Schattenbetrieb** im Modus `trocken`, dann `test`; `scharf` erst nach AVV und Freigabe (siehe [Modi](#modi-trocken-test-scharf)).
 
-Gemessen am 27.09.2026 auf einer leeren n8n 2.34.4: alle vier nach diesen Schritten importiert und veröffentlicht, ohne
+Gemessen auf einer leeren n8n 2.34.4: alle vier nach diesen Schritten importiert und veröffentlicht, ohne
 Fehlermeldung; jeder Code-Node nach dem Import gleich der Datei. Ein Probeaufruf aus einem zusätzlichen Workflow erreichte beide
 Unterworkflows über die neu gesetzten Verweise, und ihr Fehler startete den Fehlerfänger. Ohne verbundenes Google-Konto endet
 jeder Lauf am ersten Google-Aufruf („Unable to sign without access token“); die Schritte 3 bis 6 sind deshalb dort nicht

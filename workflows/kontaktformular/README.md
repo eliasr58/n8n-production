@@ -1,6 +1,6 @@
 # Kontaktformular
 
-**Status:** aktiv, produktiv seit 18.08.2026 · Fassung vom 29.10.2026, exportiert am 24.11.2026 · 13 Nodes · **getestet mit n8n 2.34.4**
+**Status:** aktiv, produktiv · Export der laufenden Fassung · 13 Nodes · **getestet mit n8n 2.34.4**
 
 ## Problem
 
@@ -28,7 +28,7 @@ Gültig?
                 └─ Fehlerausgang → Alarm: Insert fehlgeschlagen   (Mail mit der vollständigen Anfrage)
 ```
 
-- **Nur die E-Mail ist Pflicht** (seit 27.10.2026). Name, Betrieb, Telefon und Nachricht sind optional, die Einwilligung ist
+- **Nur die E-Mail ist Pflicht**. Name, Betrieb, Telefon und Nachricht sind optional, die Einwilligung ist
   ein Hinweis im Formular statt eines Häkchens. Gespeichert wird weiter alles, was kommt. Die Benachrichtigung an mich nennt
   E-Mail, Quelle und Eingangszeit; die Auto-Antwort spricht mit Namen an, wenn einer kam, sonst mit „Guten Tag,“. Bis dahin
   waren Name, Telefon, Nachricht und das Einwilligungs-Häkchen Pflicht, und die Benachrichtigung trug die ganze Anfrage.
@@ -44,14 +44,14 @@ Gültig?
 
 ## Fehlerausgänge unter n8n 2.34.4 — gemessen, nicht angenommen
 
-`onError: continueErrorOutput` wird in n8n 2.34.4 **je Node-Typ unterschiedlich** bedient. Am 24.09.2026 an einer Kopie dieses
+`onError: continueErrorOutput` wird in n8n 2.34.4 **je Node-Typ unterschiedlich** bedient. Gemessen an einer Kopie dieses
 Workflows gemessen, Fehler jeweils echt erzwungen:
 
 | Node | erzwungener Fehler | Ergebnis |
 |---|---|---|
 | Postgres 2.5 | Insert auf eine nicht vorhandene Tabelle | Item auf dem Fehlerausgang, Alarm-Mail kam an |
 | E-Mail senden 2.1 | SMTP-Host, der nicht auflöst | Item auf dem Fehlerausgang, Alarm lief — der Browser bekam trotzdem `200` |
-| HTTP Request 4.5 (anderer Workflow, 11.09.2026) | Host, der nicht auflöst | Item auf dem **Erfolgs**ausgang, der Alarm am Fehlerausgang lief **nicht** |
+| HTTP Request 4.5 (anderer Workflow) | Host, der nicht auflöst | Item auf dem **Erfolgs**ausgang, der Alarm am Fehlerausgang lief **nicht** |
 
 Dieselbe Fehlerart — ein Host, der nicht auflöst — führt also je nach Node-Typ auf verschiedene Ausgänge. In allen Fällen meldet
 die Ausführung `success`, und der Error-Workflow der Instanz feuert nicht. Wer einen Alarm an einen Fehlerausgang hängt, misst

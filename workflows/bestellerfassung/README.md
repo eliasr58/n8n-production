@@ -2,19 +2,19 @@
 
 [![Bestellerfassung in drei Schritten: Bestellung als PDF, Ergebnis als Excel-Datei, Gründe für PRÜFEN. Erfundene Beispieldaten.](bild/ergebnis.png)](bild/ergebnis.png)
 
-**Status (14.12.2026):** aktiv als Demo · fünf Workflows: Formular (10 Nodes) → Kern (34 Nodes) → IONOS-Aufruf (9 Nodes),
-dazu Fehler-Alarm (9 Nodes) und Kennzahlen mit Wochenbericht als PDF (15 Nodes) · **getestet mit n8n 2.34.4** am 14.12.2026 auf
+**Status:** aktiv als Demo · fünf Workflows: Formular (10 Nodes) → Kern (34 Nodes) → IONOS-Aufruf (9 Nodes),
+dazu Fehler-Alarm (9 Nodes) und Kennzahlen mit Wochenbericht als PDF (15 Nodes) · **getestet mit n8n 2.34.4** auf
 den Fassungen, deren Export hier liegt: 65 erfundene Belege über eine Testkopie des Kerns, drei Läufe über das Formular von außen
 (zweimal Text-PDF, einmal Scan), ein Bild (abgewiesen), Fehlerläufe des Fehler-Alarms in einer Testkopie · **das Formular liegt
 hinter Basic Auth** mit eigenen Zugangsdaten nur für die Demo · erfolgreiche Läufe werden nicht gespeichert. Alle Daten in diesem
 Ordner sind erfunden: Lieferant „Lieferant Beispiel“, Kunden „Kunde Beispiel 01“ und „Kunde Beispiel 02“, Artikel `VP-NNNN`.
 
 **Modell:** `Qwen/Qwen3.8-27B` über den IONOS AI Model Hub. Die Excel-Dateien unter [`beispiele/`](beispiele/) und die
-aufgezeichneten Antworten unter `tests/testdaten/` stammen aus einer früheren Fassung vom 01.12.2026 mit einem anderen Modell;
-das Bild oben aus einem Lauf vom 07.12.2026 vor dem Umbau. Die beiden Beispielbelege ergeben in der heutigen Fassung dieselben
+aufgezeichneten Antworten unter `tests/testdaten/` stammen aus einer früheren Fassung mit einem anderen Modell;
+das Bild oben aus einem Lauf vor dem Umbau. Die beiden Beispielbelege ergeben in der heutigen Fassung dieselben
 Status (siehe [Gemessen, nicht angenommen](#gemessen-nicht-angenommen)).
 
-## Stand 14.12.2026: zwei Lesungen je Beleg
+## Zwei Lesungen je Beleg
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ flowchart LR
   `PRÜFEN` mit beiden Werten. Dazu die Regel „Menge gleich Positionsnummer“ → `PRÜFEN` (`kern/pruefung.js`). Je Bestellung vier
   Anfragen an das Modell (zwei Lesungen, zwei Kopflesungen), bei ungültiger Antwort bis zu sechs; ist eine Antwort auch nach dem
   neuen Versuch ungültig, endet der Lauf mit einem Fehler statt mit einer Datei.
-- **Gemessen, selbst erstellte Belege, Stand 14.12.2026:** In über 300 Testläufen kein falsch grüner Beleg (grün = alle
+- **Gemessen, selbst erstellte Belege, mit den Fassungen des Exports:** In über 300 Testläufen kein falsch grüner Beleg (grün = alle
   Positionen `OK` ohne Hinweis, obwohl ein Wert falsch war); ohne die Sicherung wären es mindestens zwei gewesen (dieselben
   Antworten mit nur einer Lesung und ohne die Regel). Jede falsch gelesene kritische Zelle stand auf `PRÜFEN`; kritische Felder
   1444 von 1454 richtig.
@@ -170,7 +170,7 @@ flowchart TB
    sie **genau einmal** neu („Erneut vorbereiten“, „IONOS erneut fragen“, „Zweite Antwort prüfen“). Ist eine Lesung auch
    danach ungültig, wirft der Treiber von „Ergebnis bauen“ den Fehler „Verarbeitung fehlgeschlagen“: Der Lauf endet als
    Fehlerlauf, es entsteht keine Datei, der Fehler-Alarm meldet die feste Fehlerart „Verarbeitung fehlgeschlagen“ und setzt die
-   Zählzeile auf „Fehler“ (gemessen am 14.12.2026 mit einem Prüfrahmen, der eine Lesung absichtlich abschneidet). Antwortet das
+   Zählzeile auf „Fehler“ (gemessen mit einem Prüfrahmen, der eine Lesung absichtlich abschneidet). Antwortet das
    Modell auch nach drei Wiederholungen nicht (429 oder 5xx), endet der Lauf über „Modellfehler zurückgeben“ und „Modell
    geantwortet?“ im Formular mit der Fehlerart „Modell-Limit“ oder „Modell nicht erreichbar“. Ohne zwei gültige Lesungen wird
    keine Zeile `OK`.
@@ -196,7 +196,7 @@ flowchart TB
 | Doppelt | dieselbe Artikelnummer mehrmals mit unterschiedlichen Angaben: Zeile 5 nennt sie, die Positionen dazu stehen auf `PRÜFEN`; mit gleichen Angaben ohne Folge |
 | Unbrauchbar | keine Spalte für die Artikelnummer, beschädigte oder fremde Datei: kein Abbruch, oben die Meldung (gefundene Spalten, erwartete Namen), Abgleich ohne Liste, alle Positionen `PRÜFEN` |
 
-**Warum `json_object` und nicht `json_schema`:** Mit `json_schema` lief das Modell am 03.12.2026 nach einem typografischen
+**Warum `json_object` und nicht `json_schema`:** Mit `json_schema` lief das Modell in einer Messung nach einem typografischen
 Anführungszeichen in eine Schleife aus Leerraum, bis `max_tokens` erreicht war. Deshalb verlangt die Anfrage nur ein
 JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das Schema prüft der Code.
 
@@ -240,7 +240,7 @@ dieselben Dateien, `tools/pruefe-kern.py` den Gleichstand mit dem Export.
 [`artikelliste.csv`](beispiele/artikelliste.csv) ergeben drei Positionen `OK` (eine davon „Stück“ gegen „Stk“ in der Liste) und drei
 `PRÜFEN` — Einheit Rolle statt Karton, Artikelnummer nicht in der Liste, Menge fehlt. Der Scan
 [`bestellung-scan.pdf`](beispiele/bestellung-scan.pdf) ergibt fünf Positionen `OK`, Preis leer, Liefertermin „KW 51/2026“
-wörtlich. Die Excel-Dateien daneben sind die Ausgabe der Fassung vom 01.12.2026 (Status und Zahlen gleich, Gründe anders
+wörtlich. Die Excel-Dateien daneben sind die Ausgabe der früheren Fassung (Status und Zahlen gleich, Gründe anders
 formuliert).
 
 ## Kennzahlen und Wochenbericht
@@ -281,7 +281,7 @@ Montag bis Sonntag davor (`kern/bericht.js`, fester Textbaustein, jede Zahl aus 
 - Zahl der Bestellungen und Positionen, Anteil OK und PRÜFEN,
 - die drei häufigsten Prüfgründe im Klartext (Zahl der Positionen),
 - nicht lesbare und fehlgeschlagene Belege, Läufe ohne Abschluss (Zeile länger als eine Stunde auf „läuft“, zählt nicht als
-  fehlgeschlagen; seit 09.12.2026), mittlere Durchlaufzeit,
+  fehlgeschlagen), mittlere Durchlaufzeit,
 - Vergleich zur Vorwoche, Summe seit Beginn der Zählung,
 - „Geschätzte Zeitersparnis, auf Basis Ihrer Angabe von X Minuten je Bestellung“, nur wenn der Betrieb seine Minuten je
   Bestellung von Hand angegeben hat (Bestellungen × Minuten).
@@ -311,13 +311,13 @@ Seit Beginn der Zählung am 08.12.2026: 1 Bestellung, 6 Positionen.
 …
 ```
 
-(Wortlaut aus dem Prüfrahmen vom 08.12.2026, Betriebsname ersetzt.)
+(Wortlaut aus dem Prüfrahmen, Betriebsname ersetzt.)
 
-### Wochenbericht als PDF (seit 09.12.2026)
+### Wochenbericht als PDF
 
 [![Wochenbericht als PDF, Muster mit erfundenen Zahlen](bild/wochenbericht-muster.png)](bild/wochenbericht-muster.png)
 
-Seit 09.12.2026 bekommt jeder Betrieb montags eine kurze Mail mit diesem Bericht als PDF im Anhang (A4, eine Seite; Bild:
+Jeder Betrieb bekommt montags eine kurze Mail mit diesem Bericht als PDF im Anhang (A4, eine Seite; Bild:
 Muster mit erfundenen Zahlen). Die Seite kommt aus einer festen Vorlage
 ([`kern/wochenbericht_pdf.js`](kern/wochenbericht_pdf.js), `renderWochenbericht(D)`, ohne Abhängigkeiten; hier wie jeder Export
 mit `<ANSCHRIFT>` statt der Geschäftsanschrift im Fuß, ebenso das Bild); die Eingabe `D`
@@ -326,7 +326,7 @@ Berichtsnummer (Kalenderwochen ab dem Beginn je Betrieb, Spalte `betriebe.beginn
 Kalenderwoche nach ISO, die letzten acht Wochen, Vorwoche, Woche, Prüfgründe als Kategorie-Schlüssel aus `kern/zaehlung.js`
 (Bezeichnung und Hinweissatz setzt die Vorlage; eine Position darf mehrere Gründe haben, mehr als vier Gründe druckt sie als die
 drei häufigsten plus „Weitere Gründe“), Summen seit Beginn aus den aufbewahrten Zeilen und, nur wenn hinterlegt, die Minuten je
-Bestellung, auch mit Nachkommastelle (Vorlage Fassung 2 seit 09.12.2026).
+Bestellung, auch mit Nachkommastelle (Vorlage Fassung 2).
 
 ```
 Guten Morgen,
@@ -351,7 +351,7 @@ fester Liste, ohne Betrieb und ohne Zahlen. Kein PDF gibt es, wenn ein Betrieb w
 wenn der Beginn nach der Berichtswoche liegt oder die Vorlage die Seite verweigert. Läufe des Berichts werden nicht gespeichert,
 auch nicht im Fehlerfall; der Alarm sagt das, statt auf einen Lauf in n8n zu verweisen.
 
-**Gemessen am 09.12.2026:**
+**Gemessen:**
 - Vorlage Fassung 2: der Drucktest `kern/wochenbericht_pdf_test.js` meldet 27 × PASST und drei Gegenproben; die sechs Fälle der
   Fassung 1 ergeben byte-gleiches HTML. Ein Betrieb mit mehreren Gründen je Position bekommt jetzt ein PDF; jede Zahl darin ist
   gegen SQL geprüft (Glyph-Text des Mail-Anhangs gleich dem Druck aus SQL), kein Kategorie-Schlüssel ist sichtbar.
@@ -489,7 +489,7 @@ Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile
 12. **Fehler-Alarm, was er tut:** Endet ein Lauf von Formular oder Kennzahlen mit Fehler, setzt er bei der Bestellerfassung die
     Zählzeile des Laufs (oder seines Aufrufers) von „läuft“ auf „Fehler“ und schickt eine Mail. Über den zweiten Einstieg
     „Aufruf aus Bestellerfassung“ melden Kern („Zählzeile nicht geschrieben“) und Kennzahlen („Wochenbericht-PDF nicht
-    erzeugt“), ohne dass ihr Lauf scheitert. Meine Alarm-Mail nennt seit 09.12.2026 statt der Fehlermeldung nur eine feste
+    erzeugt“), ohne dass ihr Lauf scheitert. Meine Alarm-Mail nennt statt der Fehlermeldung nur eine feste
     Fehlerart (`kern/fehlerart.js`: etwa Zeitüberschreitung, KI-Dienst mit HTTP-Status, Beleg nicht lesbar, Datenbank, Zählzeile
     nicht geschrieben, Mailversand, Modell-Limit, Verarbeitung fehlgeschlagen, unbekannt): in einer Fehlermeldung kann
     Beleginhalt stehen.
@@ -501,7 +501,7 @@ Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile
 Alle Zahlen in diesem Abschnitt stammen aus selbst erstellten, erfundenen Belegen und gelten für das genannte Datum; sie sind
 Messwerte, keine Zusage.
 
-**Prüfstand mit 55 erfundenen Belegen** (07.12.2026): 40 Eingaben aus 38 Fällen eines eigenen Lesetests (Text-PDF, Scan, Fax;
+**Prüfstand mit 55 erfundenen Belegen**: 40 Eingaben aus 38 Fällen eines eigenen Lesetests (Text-PDF, Scan, Fax;
 Excel, CSV, Mailtext und HTML-Mail als gedrucktes PDF) und 15 künstlich verschlechterte Scans (schief, gedreht, 100 dpi,
 Fax-Optik, Handyfoto, blass, Stempel, handschriftliche Menge, Kaffeefleck, zwei Seiten, zwei Bestellungen in einer Datei,
 abgeschnittener Rand, ohne Tabellenlinien). Die Belege sind nicht veröffentlicht. Jeder Beleg ging durch denselben Kern und
@@ -526,17 +526,17 @@ Nach dem Umbau rechnet der Code „je 100“ um und bestimmt das Zahlenformat au
 geändert und in beiden Spalten gleich angewendet: ein Preis unter einem Kaffeefleck, den Menge × Preis = Positionsbetrag
 belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 
-- **Kaffeefleck über Preis und Positionsbetrag** derselben Zeile (08.12.2026): Das Modell lässt beide leer und nennt die
+- **Kaffeefleck über Preis und Positionsbetrag** derselben Zeile: Das Modell lässt beide leer und nennt die
   Position trotzdem sicher. Mit gedruckter Belegsumme setzt die Summenprobe den ganzen Beleg auf `PRÜFEN`. Ohne Belegsumme
   stand die Zeile vorher auf `OK` mit leerem Preis (gemessen); jetzt `PRÜFEN` über die Regel „Preis fehlt, andere Positionen
   haben einen“, mit und ohne Artikelliste, im Prüfstand und über das Formular. Alle 57 Eingaben erneut: 0 falsch `OK`,
   0 unnötig `PRÜFEN`, die Beispielbelege siebenmal wie erwartet; schlechter wurde nur ein Wunschtermin in einem Beleg, der
   ohnehin auf `PRÜFEN` steht (zwei Bestellungen in einer Datei).
-- **Verdeckte Felder vom Modell melden lassen** (08.12.2026, gemessen und nicht übernommen): Mit einer Zeile mehr im Systemtext
+- **Verdeckte Felder vom Modell melden lassen** (gemessen und nicht übernommen): Mit einer Zeile mehr im Systemtext
   („nenne je Position die verdeckten Felder“) erfand das Modell bei einem Beispielbeleg eine fehlende Menge und nannte die
   Position sicher (4 von 6 bzw. 2 von 6 Läufen in zwei Formulierungen, ohne die Zeile 0 von 9), und lesbare Werte unter einem
   Stempel oder Fleck kippten auf `PRÜFEN`. Die Regel steht deshalb nur im Code.
-- **Artikelliste und Flate-Scans** (08.12.2026, Fassung des Exports). 17 erzeugte Testlisten mit derselben Modellantwort zum
+- **Artikelliste und Flate-Scans** (Fassung des Exports). 17 erzeugte Testlisten mit derselben Modellantwort zum
   Beispielbeleg, vorher (Weg der Fassung davor: XLSX nur erstes Blatt mit Kopf in Zeile 1, CSV nur UTF-8) gegen nachher:
 
   | Testliste | vorher | nachher |
@@ -566,7 +566,7 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
   **Von außen über das Formular:** Liste mit fremden Spaltennamen wie erwartet, die Anfrage an das Modell enthält keinen Text
   der Liste (Laufdaten); Flate-Scan über „Fax-Bild umwandeln“, 30 von 30 Positionen; Liste mit 10.000 Zeilen in 0,6 s gelesen,
   Datei nach 22 s.
-- **Läufe von außen über das Formular** (07.12.2026, frühere Fassung): Fax mit CCITT Group 4 über „Fax-Bild umwandeln“
+- **Läufe von außen über das Formular** (frühere Fassung): Fax mit CCITT Group 4 über „Fax-Bild umwandeln“
   gelesen, die handschriftlich geänderte Menge auf `PRÜFEN`; Scan mit zwei Seiten: beide Bilder an das Modell, 30 von 30
   Positionen; Text-PDF mit 33 Positionen: 6 975 von 16 000 Token, Datei nach 31 s; Bildformat JBIG2: Datei mit der Meldung in
   Zeile 4, danach Fehlerlauf und die Mail des Fehler-Workflows. Alle Ergebnisse Zeile für Zeile gleich dem Prüfstand.
@@ -574,7 +574,7 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 - **Ungültige erste Antworten:** In zwei Mustern — die Antwort endet mitten im Denken ohne Inhalt, oder der Inhalt ist `{}`.
   Die Ursache ließ sich nicht klären; der neue Versuch war in allen gemessenen Fällen gültig.
 - **Erfolgreiche Läufe:** Solange die Abschlussseite wartet, steht der Lauf mit allen Daten in n8n; danach markiert n8n ihn als
-  gelöscht und entfernt ihn rund eine Stunde später endgültig (gemessen am 30.11.2026 in 4-Minuten-Abständen).
+  gelöscht und entfernt ihn rund eine Stunde später endgültig (gemessen in 4-Minuten-Abständen).
 - **Fehlertexte** der Code-Nodes enthalten kein „: “ vor dem Kern: Der Code-Node v2 in n8n 2.34.4 schneidet eine Meldung bis
   zum ersten „: “ ab.
 
@@ -598,8 +598,8 @@ belegt, gilt als `OK`; eine im Beleg fehlende Einheit bleibt leer und `PRÜFEN`.
 je Grund, kein Text aus dem Beleg, Schema-Sperre (`zaehlung`); Woche in Europe/Berlin über die Zeitumstellung, Zahlen,
 Vorwoche, Nullbericht, Zeitersparnis nur mit Angabe, Ton (`bericht`); feste Fehlerart ohne Text aus dem Lauf (`fehlerart`). Dazu
 Tests, die aus der
-  aufgezeichneten Antwort der Fassung vom 01.12.2026 Byte für Byte die damals heruntergeladene Excel-Datei bauen.
-- **Mutation:** am 01.12.2026 für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
+  aufgezeichneten Antwort der früheren Fassung Byte für Byte die damals heruntergeladene Excel-Datei bauen.
+- **Mutation:** mit der früheren Fassung für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
   `pruefung.js`, `liste.js`, `inflate.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
 - **In n8n:** die Läufe oben, von außen über das Formular. Nicht in n8n gemessen: Fax mit Group 3 (nur im Unit-Test), eine
   abgeschnittene Antwort (`finish_reason` `length`, kam nicht vor), der neue Versuch am Server.
@@ -725,7 +725,7 @@ fehlende Menge.*
     Verkaufsaufträge und -zeilen nur anlegen und lesen, nur eigene. Kontakte, Artikel, Einheiten nur lesen (Odoo-Standard für
     interne Benutzer).
 
-Gemessen am 09.12.2026 gegen das lokale Odoo: **49 Entwürfe** (47 Lesetest-Eingaben, 2 Demo-Belege) Feld für Feld gegen den
+Gemessen gegen das lokale Odoo: **49 Entwürfe** (47 Lesetest-Eingaben, 2 Demo-Belege) Feld für Feld gegen den
 Datensatz — Kunde, Artikel, Menge, Einheit, Preis, Vermerk `PRÜFEN` —, **0 Abweichungen in 1 985 Feldern**; Kontrolle mit
 zwei eingebauten Fehlern schlägt an. Die 7 Demo-Tests sind zwei Belege (sechs Läufe derselben Datei): ein Entwurf je Beleg, die
 fünf Wiederholungen „bereits vorhanden“, gegen den Entwurf ebenfalls 0 Abweichungen. Alle Aufträge danach im Zustand Entwurf
@@ -766,15 +766,15 @@ workflows/   bestellerfassung.json (Formular), kern.json, ionos-aufruf.json, feh
 postfach/    dienst.py und Dockerfile des Postfach-Dienstes, postfach-freigeben (Pause nach Fehlanmeldungen aufheben)
 kennzahlen/  schema.sql: Datenbank, Rollen und Tabellen der Zählzeile
 adapter/     odoo.js: Adapter für Odoo 20 (JSON-2-API, nur Entwürfe), nicht in der Live-Fassung
-kern/        zwanzig Module (seit 14.12.2026 auch lesungen.js und fehlerart.js), byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
+kern/        zwanzig Module (seit dem Umbau auf zwei Lesungen auch lesungen.js und fehlerart.js), byte-gleich mit den Code-Nodes (scan.js und ergebnis.js trägt auch der Belegabgleich;
              artikelliste.js steht seit liste.js nur noch dort); dazu wochenbericht_pdf_test.js, der Drucktest der Vorlage
              (Playwright und Inter nötig, nicht in CI; legt seine HTML- und PDF-Dateien neben sich ab)
 tests/       280 Tests (node --test "tests/**/*.test.js"), alle Werte erfunden; testdaten/ mit der aufgezeichneten Antwort und den Zeilen
-             der Fassung vom 01.12.2026, testdaten/listen/ mit 15 erzeugten Artikellisten
-beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der Fassung vom 01.12.2026
-bild/        Ergebnisbild aus einem Lauf vom 07.12.2026 (vor dem Umbau); wochenbericht-muster.png: PDF-Wochenbericht, Muster mit
+             der früheren Fassung, testdaten/listen/ mit 15 erzeugten Artikellisten
+beispiele/   erfundene Bestellung als Text-PDF und als Scan, Artikelliste als CSV, Excel-Ausgabe der früheren Fassung
+bild/        Ergebnisbild aus einem Lauf vor dem Umbau; wochenbericht-muster.png: PDF-Wochenbericht, Muster mit
              erfundenen Zahlen; entwurf-odoo.png: Angebots-PDF eines Entwurfs aus dem lokalen Odoo
-             (09.12.2026, erfundene Daten)
+             (erfundene Daten)
 ```
 
 Adressen, IDs und Prüfsummen sind in den Exporten und Dateien durch Platzhalter ersetzt (`<HC_PING_URL>`, `<FORMULAR_PFAD>`,

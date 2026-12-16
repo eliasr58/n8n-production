@@ -1,5 +1,5 @@
 {
- "messung": "Streuung der Endfassung Z2: die 24 mehrteiligen Entwicklungsfragen zweimal mit der eingefrorenen Einstellung (Lauf 1 R4Z2 am 15.12.2026, Lauf 2 R4Z2B am 16.12.2026; Zerlegungsaufruf, Einbettung, Reranker und Modell je live, Suche je Teil als wissen_app)",
+ "messung": "Streuung der Endfassung Z2: die 24 mehrteiligen Entwicklungsfragen zweimal mit der eingefrorenen Einstellung (Lauf 1 R4Z2, Lauf 2 R4Z2B am Tag darauf; Zerlegungsaufruf, Einbettung, Reranker und Modell je live, Suche je Teil als wissen_app)",
  "fragen": 24,
  "lauf1_richtig": 20,
  "lauf2_richtig": 18,

@@ -1,6 +1,6 @@
 # Eingangsrechnungen
 
-**Status:** nicht aktiv (zuletzt geändert am 04.09.2026) · 18 Nodes · lief auf **n8n 2.34.4** — am 30.08.2026 im
+**Status:** nicht aktiv (früherer Workflow) · 18 Nodes · lief auf **n8n 2.34.4** — zuletzt im
 30-Minuten-Takt mit Status `success` protokolliert; seit der Abschaltung nicht erneut getestet. In n8n selbst sind keine
 Ausführungen mehr gespeichert (Aufbewahrung 7 Tage).
 

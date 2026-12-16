@@ -6,7 +6,7 @@
 
 [![Hauptlauf des Mahnlaufs im n8n-Editor: drei Auslöser, dann eine Kette bis zur Sammelmeldung.](bild/hauptlauf.png)](bild/hauptlauf.png)
 
-**Status:** nicht aktiv · fünf Workflows, 129 Nodes · **getestet mit n8n 2.34.4** am 24. und 25.09.2026 (Testkatalog
+**Status:** nicht aktiv · fünf Workflows, 129 Nodes · **getestet mit n8n 2.34.4** (Testkatalog
 Version 1 im Modus `test`, Schattenbetrieb im Modus `trocken`, ein Lauf im Modus `scharf`) · **Modus `scharf` ist im Export
 gesperrt**, bewusst, siehe [Modi](#modi-trocken-test-scharf). Alle Daten in diesem Ordner sind erfunden: Betrieb
 „Tischlerei Beispiel GmbH“, Kunden, Rechnungen, IBANs, Kontoauszüge.
@@ -109,7 +109,7 @@ kommt die Sammelmeldung mit der Liste dessen, was er versendet hätte; der Betri
 **Modus `scharf` ist im Export gesperrt.** Der Knoten „Einstellungen prüfen“ im Hauptlauf wirft bei `scharf` mit „Modus scharf
 ist in dieser Fassung gesperrt – vor dem Scharfschalten Schattenbetrieb im Modus trocken, dann diese Zeile entfernen“. Das ist
 eine bewusste Grenze: Wer den Workflow importiert, entfernt diese eine Zeile erst nach dem Schattenbetrieb. Gemessen ist `scharf`
-trotzdem: am 25.09.2026 ein regulärer Lauf aus dem Zeitplan mit entfernter Sperrzeile, vier Kundenmails an Plus-Adressen einer
+trotzdem: ein regulärer Lauf aus dem Zeitplan mit entfernter Sperrzeile, vier Kundenmails an Plus-Adressen einer
 Testadresse (To-Kopf jeder Mail gleich der E-Mail ihrer Zeile, keine an eine andere Adresse), eine Sammelmeldung an die
 Meldeadresse, danach wieder gesperrt.
 
@@ -161,7 +161,7 @@ Meldeadresse, danach wieder gesperrt.
 14. **Schattenbetrieb** im Modus `trocken`, dann `test` mit der eigenen Adresse als Testempfänger, erst dann die Sperrzeile
     entfernen und `scharf`.
 
-Gemessen am 26.09.2026 auf einer leeren n8n 2.34.4: alle fünf nach diesen Schritten importiert und veröffentlicht, ohne
+Gemessen auf einer leeren n8n 2.34.4: alle fünf nach diesen Schritten importiert und veröffentlicht, ohne
 Fehlermeldung. Ein Probeaufruf aus einem zusätzlichen Workflow erreichte alle drei Unterworkflows über die neu gesetzten Verweise, und
 der Fehler eines Unterworkflows startete den Fehlerfänger. Ohne verbundenes Google-Konto endet jeder Lauf am ersten
 Google-Aufruf („Unable to sign without access token“).
@@ -277,7 +277,7 @@ Arbeitsbelegen.
   - *Eigenbetrieb durch den Betrieb* (eigene n8n-Instanz, eigene Konten): Das Data Processing Addendum kommt mit dem eigenen
     Workspace-Vertrag; die Drittlandübermittlung (Art. 44 ff. DSGVO) prüft der Betrieb selbst.
   - In beiden Fällen ergänzt der Betrieb seine Datenschutzhinweise um den Mahnlauf.
-  - Stand der Prüfung 27.09.2026; Arbeitsstand, keine Rechtsberatung.
+  - Geprüft für diese Fassung; Arbeitsstand, keine Rechtsberatung.
 
 ## Keine Rechtsberatung
 
