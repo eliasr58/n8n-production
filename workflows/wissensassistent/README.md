@@ -99,8 +99,11 @@ fremder Abteilung: abgesagt. Bewertet wird per Textvergleich, eher zu streng (si
 - **Kontrollsätze:** Jeden schrieb ein eigener KI-Lauf, der nur die Dokumente sah, nicht die Entwicklungsfragen und nicht den Code;
   gemessen wurde jeder genau einmal, nach dem Festlegen der Einstellung. **Die Kontrollsätze sind verschiedene Fragen und kein
   Vorher-Nachher-Vergleich:** 35, 37 und 39 von 40 liegen in der Spanne, die zwei Fragensätze ohnehin trennt. Der Beleg für die
-  Teilfragen sind die mehrteiligen Fragen: am Entwicklungssatz 16 gegen 20 von 24, in den beiden Zusatzblöcken 6 gegen 10 von 10
-  (zwei verschiedene Blöcke, der erste mit R+, der zweite mit der Endfassung).
+  Teilfragen sind die mehrteiligen Fragen: am Entwicklungssatz 16 gegen 20 von 24, im zweiten Lauf 18. Die Auswahlregel (mindestens
+  20) wäre im zweiten Lauf nicht erfüllt gewesen; die Endfassung blieb, weil sie vorher nach der Regel gewählt, eingefroren und am
+  Kontrollsatz gemessen war. In den unabhängigen Sätzen, jeweils verschiedene Fragen, löste die Endfassung die Fragen mit zwei oder
+  mehr nötigen Stellen in Kontrollsatz 4 zu 4 von 4 und in Zusatzblock 2 zu 10 von 10; R+ in Kontrollsatz 2 zu 4 von 4, in
+  Kontrollsatz 3 zu 2 von 4 und in Zusatzblock 1 zu 2 von 5.
 - **Fast gleiche Fragen:** Kontrollsatz 1 hatte 2 Fragen, die einer Entwicklungsfrage fast glichen; die Kontrollsätze 2 bis 4 haben keine
   (Prüfung auf Wort- und Zeichenähnlichkeit). Kontrollsatz 4 enthält aber eine Frage (P26), die nach derselben Stelle fragt wie die
   Entwicklungsfrage N45; die Prüfung vergleicht nur den Wortlaut.
@@ -200,10 +203,15 @@ Aus dem Entwicklungssatz (8 von 115 falsch) und dem Kontrollsatz 4 (1 von 40), U
 - **Absage im Code nicht immer:** Nicht beantwortbare Fragen sagt der Code mit R+ am Entwicklungssatz in 19 von 20 Fällen selbst ab,
   an den Kontrollsätzen 2 und 3 zusammen in 6 von 10; mit der Endfassung am Entwicklungssatz in 18 von 20, am Kontrollsatz 4 in 3 von 5.
   Die übrigen hat das Modell abgesagt, in allen Sätzen richtig. Der Wert 0,24 ist an den Entwicklungsfragen kalibriert.
+- **Gescheiterter Teilfragen-Aufruf bleibt unbemerkt:** Scheitert der Teilfragen-Aufruf, läuft die Frage ohne Zerlegung weiter;
+  das wird bisher weder gezählt noch gemeldet, ein Ausfall bliebe im Betrieb unbemerkt. Abhilfe: im Zähler mitzählen.
+- **Reranker ohne Ausweichweg bei Verzögerung:** Der Reranker bei IONOS hatte in der Messung vom 16.12.2026 Ausreißer (8,17 s und
+  4,16 s). Es gibt kein Zeitlimit mit Ausweichweg, die Frage wartet: je Reranker-Aufruf bis zur Zeitgrenze des Knotens von 30 s,
+  danach kommt der feste Fehlertext.
 - **Mehrteilige Fragen dauern länger:** Der Teilfragen-Aufruf und eine Suche je Teil kosten Zeit. Im Zusatzblock 2 (10 mehrteilige
   Fragen, ohne n8n gemessen) lag der Median bei 5,34 s, der 95-%-Wert bei 7,46 s; über die Demo siehe „Antwortzeit“ oben.
 - **Bestand von einer KI erzeugt,** mit bekannter Unstimmigkeit: AL-06 §2 nennt sechs Baureihen, AL-07 §2 und AL-08 §9 nennen
-  drei. Der Bestand wird nicht mehr geändert, damit beide Kontrollsätze für ihn gelten.
+  drei. Der Bestand wird nicht mehr geändert, damit alle Kontrollsätze für ihn gelten.
 - **Fragen von einem KI-Lauf geschrieben,** der nur die Dokumente sah. Echte Fragen von Beschäftigten klingen anders.
 - **Abteilung als Parameter:** Ein Datenbankzugang für alle Abteilungen; die Trennung macht die Funktion `wissen.suche` mit der
   Abteilung aus der Anmeldung, nicht eine eigene Datenbankrolle je Abteilung.
@@ -280,7 +288,7 @@ absichtlich auch ein Personal-Stück; es erreicht weder Reranker noch Modell noc
 4. **Datenschutz und Verträge:** Auftragsverarbeitung mit IONOS und Anthropic, Löschfristen, Hinweis an die Beschäftigten,
    Mitbestimmung, falls ein Betriebsrat besteht.
 5. **Betrieb:** Absagequote und Kosten je Abteilung beobachten, Vektorindex ab einem größeren Bestand, mehrdeutige Fragen
-   gezielt nachmessen.
+   gezielt nachmessen, gescheiterte Teilfragen-Aufrufe im Zähler mitzählen, damit ein Ausfall nicht unbemerkt bleibt.
 
 ## Kosten
 
