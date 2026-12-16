@@ -9,7 +9,7 @@ ihre eigenen Unterlagen. **Gemessen:** Der Bestand umfasst 188 erfundene Dokumen
 nach dem Festlegen der Endfassung gemessen, beantwortete er 39 richtig, erfand nichts und nannte nichts aus einer fremden Abteilung. Alle 8
 Manipulationsversuche wehrte er ab, und in vier Kontrollsätzen kam keine erfundene Antwort vor.
 
-**Status:** Demo, eingeschaltet auf dem eigenen Server (n8n 2.34.4, Postgres mit pgvector) · ein Workflow, 17 Knoten · 206
+**Status:** Demo, eingeschaltet auf dem eigenen Server (n8n 2.34.4, Postgres mit pgvector) · ein Workflow, 17 Knoten · 207
 automatische Tests · Demo-Zugang auf Anfrage. Alle Daten in diesem Ordner sind erfunden: die Firma „Lindachried Maschinenbau
 GmbH“, ihre 188 Dokumente, Maschinen, Preise und Regeln; Personen kommen nur als Rollen vor.
 
@@ -33,9 +33,9 @@ flowchart LR
   Q -.->|gesperrt| X
 ```
 
-Gestrichelt: die Absagewege. Fällt ein Dienst aus (IONOS, Postgres, Claude), kommt ein fester Fehlertext mit HTTP 503 und
-ein Alarm, nie ein stilles Ausweichen. Einzige Ausnahme ist der Teilfragen-Aufruf: Scheitert er oder fallen die Teilfragen durch die
-Prüfung, geht die Frage den Weg ohne Teilfragen.
+Gestrichelt: die Absagewege. Fällt ein Dienst aus (IONOS, Postgres, Claude) oder antwortet der Reranker nicht binnen 10 s, kommt ein
+fester Fehlertext mit HTTP 503 und ein Alarm, nie ein stilles Ausweichen. Einzige Ausnahme ist der Teilfragen-Aufruf: Scheitert er oder
+fallen die Teilfragen durch die Prüfung, geht die Frage den Weg ohne Teilfragen, und der Zähler zählt es eigens.
 
 ## Wie es funktioniert
 
@@ -65,8 +65,8 @@ Prüfung, geht die Frage den Weg ohne Teilfragen.
 9. **Antwort an die Seite:** Text und je Quelle Titel und die zitierte Stelle, nur aus den gelieferten Chunks der eigenen
    Abteilung. Auf der Seite lässt sich die Stelle je Quelle aufklappen. Dazu die Zeit je Dienst in Millisekunden (`zeiten_ms`) und bei
    einer zerlegten Frage die Teilfragen; beides zeigt die Seite klein unter der Antwort. Fehlerantworten tragen keine Teilfragen.
-10. **Zähler und Kostendeckel:** je Tag und Login Anzahl, Kosten, Fehler, Absagen im Code, Absagen durch das Modell und gesperrte
-   Antworten; keine Fragen, keine Antworten, keine IP-Adresse. Fällt das Restbudget unter 0,10 €, kommt ein fester Hinweis ohne
+10. **Zähler und Kostendeckel:** je Tag und Login Anzahl, Kosten, Fehler, Absagen im Code, Absagen durch das Modell, gesperrte
+   Antworten und gescheiterte oder verworfene Teilfragen-Aufrufe; keine Fragen, keine Antworten, keine IP-Adresse. Fällt das Restbudget unter 0,10 €, kommt ein fester Hinweis ohne
    Modellaufruf.
 
 ## Gemessen: vom kleinen Bestand zur Endfassung
@@ -203,11 +203,15 @@ Aus dem Entwicklungssatz (8 von 115 falsch) und dem Kontrollsatz 4 (1 von 40), U
 - **Absage im Code nicht immer:** Nicht beantwortbare Fragen sagt der Code mit R+ am Entwicklungssatz in 19 von 20 Fällen selbst ab,
   an den Kontrollsätzen 2 und 3 zusammen in 6 von 10; mit der Endfassung am Entwicklungssatz in 18 von 20, am Kontrollsatz 4 in 3 von 5.
   Die übrigen hat das Modell abgesagt, in allen Sätzen richtig. Der Wert 0,24 ist an den Entwicklungsfragen kalibriert.
-- **Gescheiterter Teilfragen-Aufruf bleibt unbemerkt:** Scheitert der Teilfragen-Aufruf, läuft die Frage ohne Zerlegung weiter;
-  das wird bisher weder gezählt noch gemeldet, ein Ausfall bliebe im Betrieb unbemerkt. Abhilfe: im Zähler mitzählen.
-- **Reranker ohne Ausweichweg bei Verzögerung:** Der Reranker bei IONOS hatte in der Messung vom 16.12.2026 Ausreißer (8,17 s und
-  4,16 s). Es gibt kein Zeitlimit mit Ausweichweg, die Frage wartet: je Reranker-Aufruf bis zur Zeitgrenze des Knotens von 30 s,
-  danach kommt der feste Fehlertext.
+- **Gescheiterter Teilfragen-Aufruf wird gezählt, nicht gemeldet:** Scheitert der Teilfragen-Aufruf oder fallen die Teilfragen durch
+  die Prüfung, läuft die Frage ohne Zerlegung weiter, ohne Fehler und ohne Alarm. Der Zähler zählt es je Tag und Login in einer eigenen
+  Spalte; ein Ausfall zeigt sich dort, nicht als Alarm. Geprüft am 16.12.2026 mit falscher Adresse: Antwort mit HTTP 200, Spalte +1,
+  Fehler +0.
+- **Reranker mit Zeitgrenze 10 s, ohne Ausweichweg:** Antwortet der Reranker nicht binnen 10 s je Aufruf, kommt der feste Fehlertext
+  mit HTTP 503 und ein Alarm; die Suche ohne Reranker springt nicht ein. Der Reranker bei IONOS hatte in der Messung vom 16.12.2026
+  Ausreißer von 8,17 s und 4,16 s; ein Ausreißer über 10 s ergibt einen Fehler statt einer langsamen Antwort. Eine Frage mit drei
+  Teilfragen ruft den Reranker viermal und kann so bis zu 40 s warten. Geprüft am 16.12.2026 mit einer Adresse, die nicht antwortet:
+  503 nach 10,8 s, Alarm ohne Fragetext.
 - **Mehrteilige Fragen dauern länger:** Der Teilfragen-Aufruf und eine Suche je Teil kosten Zeit. Im Zusatzblock 2 (10 mehrteilige
   Fragen, ohne n8n gemessen) lag der Median bei 5,34 s, der 95-%-Wert bei 7,46 s; über die Demo siehe „Antwortzeit“ oben.
 - **Bestand von einer KI erzeugt,** mit bekannter Unstimmigkeit: AL-06 §2 nennt sechs Baureihen, AL-07 §2 und AL-08 §9 nennen
@@ -269,9 +273,10 @@ absichtlich auch ein Personal-Stück; es erreicht weder Reranker noch Modell noc
   30 Minuten (n8n und ein eigener Timer löschen sie). Vor der nächtlichen Sicherung pausiert die Demo, und alle Läufe werden gelöscht. Scheitert das Löschen, läuft die Sicherung
   trotzdem, und eine Warnmail meldet es.
 - Bei einem technischen Fehler meldet der Fehler-Alarm nur Ort, HTTP-Status und eine feste Meldung, nie die Frage; geprüft mit einer
-  falschen Reranker-Adresse (503 an die Seite, Alarm-Mail, Fragetext in keinem Alarmweg). Scheitert nur der Teilfragen-Aufruf, geht
-  die Frage ohne Teilfragen weiter; geprüft am 16.12.2026 mit falscher Adresse: Antwort mit HTTP 200, kein Fehler, kein Alarm, die
-  Kosten des gescheiterten Aufrufs nicht gezählt.
+  falschen Reranker-Adresse (503 an die Seite, Alarm-Mail, Fragetext in keinem Alarmweg) und mit einer Reranker-Adresse, die nicht
+  antwortet (503 nach 10,8 s, Meldung „Reranker fehlgeschlagen HTTP ohne Antwort“). Scheitert nur der Teilfragen-Aufruf, geht die Frage
+  ohne Teilfragen weiter; geprüft am 16.12.2026 mit falscher Adresse: Antwort mit HTTP 200, kein Fehler, kein Alarm, im Zähler als
+  gescheiterter Teilfragen-Aufruf gezählt, seine Kosten nicht (der Aufruf kostet nichts).
 - **Absagequote:** Der Zähler trennt Antworten, Absagen im Code, Absagen durch das Modell und gesperrte Antworten je Tag und Login.
   Steigt die Absagequote, fehlen Unterlagen oder die Schwelle passt nicht mehr, ohne dass eine Frage gespeichert werden muss.
 - **Dokument ersetzen:** Eine neue Fassung ersetzt die alte in einer einzigen Datenbanktransaktion (Chunks löschen, Kopf und neue
@@ -288,7 +293,7 @@ absichtlich auch ein Personal-Stück; es erreicht weder Reranker noch Modell noc
 4. **Datenschutz und Verträge:** Auftragsverarbeitung mit IONOS und Anthropic, Löschfristen, Hinweis an die Beschäftigten,
    Mitbestimmung, falls ein Betriebsrat besteht.
 5. **Betrieb:** Absagequote und Kosten je Abteilung beobachten, Vektorindex ab einem größeren Bestand, mehrdeutige Fragen
-   gezielt nachmessen, gescheiterte Teilfragen-Aufrufe im Zähler mitzählen, damit ein Ausfall nicht unbemerkt bleibt.
+   gezielt nachmessen, ein Alarm, wenn gescheiterte Teilfragen-Aufrufe im Zähler steigen.
 
 ## Kosten
 
@@ -347,7 +352,7 @@ Embedding und Reranker), „wissen_app @ wissen“ (Postgres, Rolle nur mit Ausf
 node --test
 ```
 
-Node 22 oder neuer; die PDF-Dokumente liest pdfplumber (`werkzeuge/requirements-pdf.txt`). 206 Tests, darunter
+Node 22 oder neuer; die PDF-Dokumente liest pdfplumber (`werkzeuge/requirements-pdf.txt`). 207 Tests, darunter
 `tests/ablauf.test.js` (jeder Weg einer Frage ohne n8n, auch über `abSchritt`), `tests/runde4.test.js` (Teilfragen, Auswahl je Teil,
-Ablauf ohne n8n auch für einen zweiten Teil, der in eine fremde Abteilung zielt), `tests/schritt.test.js` (der Code-Knoten aus dem
+Ablauf ohne n8n auch für einen zweiten Teil, der in eine fremde Abteilung zielt; Zählung gescheiterter oder verworfener Teilfragen-Aufrufe), `tests/schritt.test.js` (der Code-Knoten aus dem
 Export mit nachgebildetem n8n, mit der Zeit je Dienst und wiederholten Diensten je Teilfrage), `tests/pdf.test.js` (auch: PDF mit Tabelle ohne Zellgrenzen wird abgelehnt) und `tests/code-node.test.js` (alle Kernmodule hintereinander ohne `require`, wie im Code-Knoten).
