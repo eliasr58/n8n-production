@@ -9,7 +9,7 @@
 //   gleich    zwei Lesungen muessen nach Normalisierung uebereinstimmen, sonst leer mit Hinweis (fing 5 von 6 falschen
 //             Kundennummern - meist die Lieferantennummer des Empfaengers)
 //   Anschrift und Lieferadresse nur mit fuenfstelliger Postleitzahl, die Anschrift dazu mit einem Teil aus Strasse und
-//             Hausnummer, sonst leer mit Hinweis samt gelesenem Text (fing "Landau", "94469 Deggendorf", "Wareneingang Tor 3")
+//             Hausnummer, sonst leer mit Hinweis samt gelesenem Text (fing einen Ort allein, Postleitzahl mit Ort, "Wareneingang Tor 3")
 //   Kundennummer  gelesen immer mit Hinweis "laut Beleg, nicht bestätigt" - bestaetigt nur die Kundenliste (kunden.js)
 //   woertlich (bei Text-PDF im Text) gemessen ohne Wirkung - jeder falsche Wert stand woertlich im Text; nicht eingeschaltet
 // Ergebnis je Feld: { wert, herkunft: 'gelesen' | 'leer', hinweis } - ein leeres Feld ist ein Hinweis, kein PRUEFEN.

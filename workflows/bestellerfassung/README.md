@@ -207,7 +207,7 @@ JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das
 | das Modell liest weniger Seiten, als die Datei hat, oder der Beleg nennt mehr Seiten („Seite 1 von 2“) | „Möglicherweise unvollständig – gelesen 1 von 2 Seiten“ |
 | die gemeldete Zahl der Positionen weicht von den übertragenen ab, oder sie fehlt | „Möglicherweise unvollständig – der Beleg nennt 5 Positionen, übertragen 4“ |
 | die gedruckte Belegsumme passt nicht zur Summe der Positionen, oder sie ist nicht prüfbar | „Möglicherweise unvollständig – Belegsumme 3.485,00 weicht von der Summe der Positionen 2595,00 ab“ |
-| keine Position erkannt; KI-Antwort ungültig | „Möglicherweise unvollständig – keine Position erkannt“ |
+| keine Position erkannt | „Möglicherweise unvollständig – keine Position erkannt“ |
 | mehr als eine Bestellung in der Datei | „Mehrere Bestellungen in einer Datei (2) – bitte einzeln erfassen“ |
 | Kunde leer oder gleich dem Empfänger (auch verstümmelt: enthalten oder zu 80 % ähnlich) | „Kunde unklar – erfasst ist der Empfänger …“ |
 
@@ -219,7 +219,6 @@ JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das
 | Preiseinheit „je 100“, „per C“, „/1000“: der Preis wird je Einheit umgerechnet | „Preis je 100 umgerechnet (92,00)“, Status bleibt |
 | Menge × Preis / Preiseinheit × (1 − Rabatt) ≠ Positionsbetrag | „Menge x Preis passt nicht zum Positionsbetrag (1.188,00)“ |
 | … passt nur mit einer anderen Preiseinheit | „Preiseinheit unklar – der Positionsbetrag passt nur zu Preis je 100“ |
-| Antwort auch nach dem neuen Versuch ungültig | „KI-Antwort unvollständig, bitte von Hand prüfen“ |
 | das Modell nennt die Position unsicher | der Grund des Modells |
 | Artikelnummer, Bezeichnung, Menge oder Einheit fehlt | „fehlt Menge“, bei mehreren „fehlt Artikelnummer, Menge“ |
 | Preis, Menge oder Positionsbetrag fehlt (oder steht ohne Ziffer da, etwa „lt. RV“), während eine andere Position desselben Belegs einen hat; ein Beleg ganz ohne Preise bleibt unberührt | „Preis fehlt – andere Positionen im Beleg haben einen Preis“ |
@@ -232,7 +231,7 @@ JSON-Objekt, der Systemtext verbietet Anführungszeichen in Textfeldern, und das
 Als Stück gelten „Stück“, „Stk“, „St“, „pcs“, „pc“, „EA“, „each“, im Beleg wie in der Artikelliste. Eine fehlende Einheit bleibt
 `PRÜFEN`. Ein fehlender Preis allein ändert den Status nicht; ein Preistext ohne Ziffern („lt. RV“) gilt als kein Preis.
 
-Die Logik steckt in acht JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau diese Bytes vor der Marke
+Die Logik steckt in JavaScript-Modulen unter [`kern/`](kern/). Die Code-Nodes tragen genau diese Bytes vor der Marke
 `// ==== Treiber, nicht Teil des Kerns ====`; dahinter steht nur, was n8n braucht. Die Tests unter [`tests/`](tests/) prüfen
 dieselben Dateien, `tools/pruefe-kern.py` den Gleichstand mit dem Export.
 
@@ -453,8 +452,15 @@ Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile
 
 1. **n8n 2.34.4.** Gemessen ist nur diese Version. „Edit Image“ braucht GraphicsMagick; im offiziellen Image von n8n 2.34.4
    ist es enthalten (gemessen: `GraphicsMagick 1.3.47`, TIFF mit Group 3/4 und Deflate, PNG mit libpng 1.6.58).
-2. **Kennzahlen-Datenbank:** Datenbank und Rollen nach [`kennzahlen/schema.sql`](kennzahlen/schema.sql) anlegen (Passwörter
-   der Rollen selbst wählen), Betriebe mit Minuten und Empfängern in `betriebe` eintragen.
+2. **Kennzahlen-Datenbank:** erst die drei Rollen anlegen, dann [`kennzahlen/schema.sql`](kennzahlen/schema.sql) als Superuser
+   mit `psql -v ON_ERROR_STOP=1` einspielen; ohne die Rollen bricht die Datei in der ersten Anweisung ab. Danach Betriebe mit
+   Minuten und Empfängern in `betriebe` eintragen.
+
+   ```sql
+   CREATE ROLE kennzahlen_owner NOLOGIN;
+   CREATE ROLE kennzahlen_app LOGIN PASSWORD '<eigenes Passwort>';
+   CREATE ROLE kennzahlen_cleanup LOGIN PASSWORD '<eigenes Passwort>';
+   ```
 3. **Credentials** anlegen:
    - „Basic Auth“ mit eigenem Benutzer und Passwort für das Formular (Node „Bestellung hochladen“ im Formular),
    - „Header Auth“ mit Name `Authorization` und Wert `Bearer <Token>` (Token des IONOS AI Model Hub) für den Node
@@ -467,8 +473,8 @@ Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile
    [`fehler-alarm.json`](workflows/fehler-alarm.json), [`ionos-aufruf.json`](workflows/ionos-aufruf.json),
    [`kern.json`](workflows/kern.json), [`bestellerfassung.json`](workflows/bestellerfassung.json) (Formular),
    [`kennzahlen.json`](workflows/kennzahlen.json). Erst kommt, was aufgerufen wird, dann der Aufrufer. Vor dem Import jeden
-   Platzhalter `<WEBHOOK_ID>` durch eine eigene UUID ersetzen (je Vorkommen eine neue, etwa mit `uuidgen`); ob n8n sie beim
-   Import selbst neu vergibt, ist nicht gemessen.
+   Platzhalter `<WEBHOOK_ID>` durch eine eigene UUID ersetzen (je Vorkommen eine neue, etwa mit `uuidgen`): n8n übernimmt
+   ihn sonst wörtlich, nur der Form Trigger „Bestellung hochladen“ bekam beim Import von selbst eine neue ID.
 5. **Credentials zuordnen** in den unter 3 genannten Nodes. Die IDs im Export sind durch `<CREDENTIAL_ID>` ersetzt.
 6. **„Execute Workflow“-Nodes auf die neuen IDs stellen.** Der Export trägt die IDs meiner Instanz: im Formular „Kern
    aufrufen“ → Kern; im Kern „IONOS fragen“, „IONOS erneut fragen“ und „IONOS Kopf fragen“ → IONOS-Aufruf und „Fehler-Alarm
@@ -495,6 +501,12 @@ Ergebnis leben nur für die Dauer des Laufs; dauerhaft bleibt nur die Zählzeile
     Beleginhalt stehen.
 13. **Probelauf** mit den Dateien aus [`beispiele/`](beispiele/) und dem Empfänger „Lieferant Beispiel“: Text-PDF drei `OK`, drei
     `PRÜFEN`; Scan fünf `OK`, Kopf „KW 51/2026“; kein Hinweis in Zeile 4.
+
+Gemessen auf einer leeren n8n 2.34.4 mit leerem Postgres 16: alle fünf nach diesen Schritten importiert, eingerichtet und
+veröffentlicht, ohne Fehlermeldung; jeder Code-Node nach dem Import gleich der Datei. Der Probelauf über das Formular ergab die
+Werte aus Schritt 13 und je Lauf eine Zählzeile; eine HTTP-400-Antwort des Modell-Endpunkts endete als Fehlerlauf mit Alarm-Mail und
+Zählzeile „Fehler“. An die Stelle von IONOS und Mailserver traten dabei Nachbauten mit festen Antworten; gemessen ist damit die
+Einrichtung, nicht das Lesen. Den Wochenbericht und den Druck mit Gotenberg umfasste der Durchgang nicht.
 
 ## Gemessen, nicht angenommen
 
@@ -601,8 +613,9 @@ Tests, die aus der
   aufgezeichneten Antwort der früheren Fassung Byte für Byte die damals heruntergeladene Excel-Datei bauen.
 - **Mutation:** mit der früheren Fassung für die damaligen Module (jede von 68 ausgebauten Regeln machte einen Test rot). `bilder.js`,
   `pruefung.js`, `liste.js`, `inflate.js` und die neuen Teile von `anfrage.js` und `excel.js` sind nicht mutationsgeprüft.
-- **In n8n:** die Läufe oben, von außen über das Formular. Nicht in n8n gemessen: Fax mit Group 3 (nur im Unit-Test), eine
-  abgeschnittene Antwort (`finish_reason` `length`, kam nicht vor), der neue Versuch am Server.
+- **In n8n:** die Läufe oben, von außen über das Formular. Dazu ein Prüfrahmen, der eine der
+  zwei Lesungen absichtlich abschneidet (`finish_reason` `length`): neuer Versuch nur für diese Lesung, wieder ungültig, Fehlerlauf
+  ohne Datei wie unter [Ablauf](#ablauf), Punkt 5. Nicht in n8n gemessen: Fax mit Group 3 (nur im Unit-Test).
 
 ## Grenzen
 
@@ -612,7 +625,7 @@ Tests, die aus der
   Predictor 2 unter 8 Bit. Der Beleg bekommt eine Meldung mit dem Grund statt eines Ergebnisses. Im Container gibt es dafür
   keinen Dekoder, der Code-Node darf keine Bibliothek laden.
 - **Kein seitenweises Lesen.** Sehr lange Belege gehen in einer Anfrage an das Modell; reicht `max_tokens` nicht, wird die
-  Antwort ungültig, alles `PRÜFEN` und oben „Möglicherweise unvollständig“. Ab wie vielen Positionen das passiert, ist nicht
+  Antwort ungültig, und der Lauf endet nach dem neuen Versuch als Fehlerlauf ohne Datei. Ab wie vielen Positionen das passiert, ist nicht
   ausgemessen (33 Positionen brauchten 6 975 Token).
 - **Ein verdeckter Wert, den das Modell trotzdem einträgt,** fällt nur auf, wenn die Rechenprobe (Menge × Preis =
   Positionsbetrag) oder die Belegsumme nicht passt. Das Modell meldet verdeckte Felder nicht einzeln (siehe oben, gemessen).
