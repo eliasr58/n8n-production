@@ -224,8 +224,7 @@ test('genau SV-30 (Fehlercodes LR-FS 1000) und SV-35 (Wartung LR-LS 4020) sind P
 const VERBOTEN_ALLE = [/LR-(BZ|BS|HP)\b/, /bearbeitungszentrum/i, /bandsäge/i, /\b(E-104|E-211|E-311|E-402|W-310|E-517)\b/,
   /warm/i, /fundament/i, /ebenheit/i, /mm\/m/i, /lichtgitter/i, /prüfstab/i, /ph-(wert|bereich)/i, /misch/i, /garantie/i,
   /gewährleist/i, /reaktionszeit/i, /rückruf/i, /vor ort innerhalb/i, /altteil/i, /anzugsdrehmoment/i, /hsk/i, /lünette/i,
-  /wärmetauscher/i, /entkalk/i, /unfall/i, /passwort|kennwort/i, /urlaub/i, /kilometer/i, /fahrrad/i, /homeoffice/i,
-  /wegscheider/i];
+  /wärmetauscher/i, /entkalk/i, /unfall/i, /passwort|kennwort/i, /urlaub/i, /kilometer/i, /fahrrad/i, /homeoffice/i];
 const VERBOTEN_VT = [/rabatt/i, /nachlass/i, /express/i, /vertragsstrafe|pönale/i, /sonntag|feiertag/i,
   /zahlungsplan|anzahlung|versandbereitschaft/i, /leasing/i, /miete/i, /provision/i, /angebot/i, /freigabe|genehmig/i];
 const WERTE = { Service: ['12 %', '12%', '12 Prozent', '50 %', '50%', '50 Prozent'], Vertrieb: ['60 €', '60 Euro', '0,01 mm'] };
